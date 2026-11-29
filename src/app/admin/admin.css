@@ -2130,3 +2130,30 @@ html:has(.adm[data-theme=dark]),html:has(.adm[data-theme=dark]) body{background:
 .adm .tt2 .tt-came{margin-left:auto;font:700 13px "Space Grotesk",sans-serif;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:1px 8px}
 .adm .tt2 .tt-came.on{background:var(--good-bg);color:var(--good);border-color:var(--good)}.adm .tt2 .tt-came.none{color:var(--muted);font-weight:500}
 .adm .fd-one{display:flex;gap:8px;align-items:center;white-space:nowrap}.adm .fd-all{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+/* 29 Nov: Finance → Accounts */
+.adm .acc-tiles{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.adm .acc-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.adm .acc-key{font-size:14px;color:var(--muted);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.adm .acc-key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-left:8px}
+.adm .acc-key i.inc,.adm .acc-chart .inc{background:var(--good);fill:var(--good)}
+.adm .acc-key i.cost,.adm .acc-chart .cost{background:var(--info);fill:var(--info)}
+.adm .acc-key i.due{background:repeating-linear-gradient(45deg,var(--muted) 0 2px,transparent 2px 5px);border:1px solid var(--muted)}
+.adm .acc-chart .due{opacity:.35}
+.adm .acc-chart{width:100%;height:auto;max-height:260px;margin:6px 0 10px;display:block}
+.adm .acc-chart text{font-size:11px;fill:var(--muted);font-variant-numeric:tabular-nums}.adm .acc-chart text.now{fill:var(--ink);font-weight:600}
+.adm .acc-chart .grid{stroke:var(--line);stroke-width:1}
+.adm .acc-table td,.adm .acc-table th,.adm .acc-wide td,.adm .acc-wide th{font-variant-numeric:tabular-nums}.adm .acc-table td.n,.adm .acc-table th.n{white-space:nowrap}
+.adm .acc-table tfoot th{border-top:2px solid var(--line);text-align:left}.adm .acc-table tfoot th.n,.adm .acc-wide tfoot th.n{text-align:right}
+.adm .acc-future .xrow>td{color:var(--muted)}
+.adm .acc-neg{color:var(--bad)}
+.adm .acc-sm{font-size:13.5px}
+.adm .acc-break{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;padding:6px 0}
+.adm .acc-break h3{margin:4px 0 6px;font-size:16px}
+.adm .acc-break dl,.adm .acc-dl{display:grid;grid-template-columns:1fr auto;gap:4px 14px;margin:0}
+.adm .acc-break dd,.adm .acc-dl dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.adm .acc-dl dd.acc-note{grid-column:1/-1;text-align:left;color:var(--muted);font-size:13.5px;margin-top:-2px}
+.adm .acc-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.adm .acc-vat{margin:8px 0}
+.adm .acc-wide th,.adm .acc-wide td{white-space:nowrap;font-size:14px}
+.adm .acc-add{align-items:flex-end;margin-bottom:12px}
+.adm .acc-row-acts{display:flex;gap:6px;justify-content:flex-end}.adm .acc-row-acts form{margin:0}

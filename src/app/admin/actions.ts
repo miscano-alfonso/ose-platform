@@ -2233,3 +2233,36 @@ export async function saveExamPartnerAction(f: FormData): Promise<void> {
   revalidatePath("/admin/resources");
   redirect(`/admin/resources?${err ? "err=" + encodeURIComponent(err) : "ok=" + encodeURIComponent("Exam partner saved.")}#dates`);
 }
+
+// 29 Nov (Alfonso): Finance → Accounts: other costs entered by hand, and the page's settings.
+const accBack = (y: string, msg: string, bad = false) => redirect(`/admin/accounts?${new URLSearchParams({ ...(/^\d{4}$/.test(y) ? { y } : {}), [bad ? "err" : "ok"]: msg })}#costs`);
+export async function addCostAction(f: FormData): Promise<void> {
+  const me = await requireStaff();
+  const { addCost, COST_CATEGORIES } = await import("@/lib/finance");
+  const y = str(f, "y", 4), day = str(f, "spent_on", 10), cat = str(f, "category", 60), desc = str(f, "description", 200), repeats = str(f, "repeats") === "monthly" ? "monthly" : "once";
+  const amount = Math.round(Number(str(f, "amount", 12).replace(/[£,\s]/g, "")) * 100), ends = str(f, "ends_on", 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) accBack(y, "Choose the date of the cost.", true);
+  if (!desc) accBack(y, "Say what the cost was for.", true);
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 100_000_000) accBack(y, "Enter the amount in pounds, e.g. 49.99.", true);
+  if (ends && (!/^\d{4}-\d{2}-\d{2}$/.test(ends) || ends < day)) accBack(y, "The end date must be after the start.", true);
+  await addCost(me.id, { spent_on: day, category: (COST_CATEGORIES as readonly string[]).includes(cat) ? cat : "Other", description: desc, amount_pence: amount, repeats, ends_on: ends || null });
+  accBack(y, repeats === "monthly" ? `Added: ${desc}, every month.` : `Added: ${desc}.`);
+}
+export async function costAction(f: FormData): Promise<void> {
+  await requireStaff();
+  const { deleteCost, endCost } = await import("@/lib/finance");
+  const y = str(f, "y", 4), id = str(f, "id", 40), op = str(f, "op", 10);
+  if (!/^[0-9a-f-]{36}$/i.test(id)) accBack(y, "That cost wasn’t found.", true);
+  if (op === "delete") { await deleteCost(id); accBack(y, "Cost deleted."); }
+  const ends = str(f, "ends_on", 10);
+  if (op === "end" && /^\d{4}-\d{2}-\d{2}$/.test(ends)) { await endCost(id, ends); accBack(y, "Monthly cost stopped."); }
+  accBack(y, "Nothing changed.", true);
+}
+export async function financeCfgAction(f: FormData): Promise<void> {
+  await requireStaff();
+  const { saveFinanceCfg } = await import("@/lib/finance");
+  const y = str(f, "y", 4);
+  const n = (k: string, lo: number, hi: number) => Math.min(hi, Math.max(lo, Number(str(f, k, 6)) || 0));
+  await saveFinanceCfg({ yearEnd: Math.round(n("yearEnd", 1, 12)) || 9, vat: f.get("vat") === "on", associated: Math.round(n("associated", 0, 50)), employerPct: Math.round(n("employerPct", 0, 50) * 10) / 10 });
+  redirect(`/admin/accounts?${new URLSearchParams({ ...(/^\d{4}$/.test(y) ? { y } : {}), ok: "Settings saved." })}#settings`);
+}
