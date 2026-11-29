@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { GuideSlides } from "./GuideSlides";
+import { ASSISTANT_GUIDES } from "./guides";
 
 type Proposal = { id: string; kind: string; params: Record<string, unknown>; summary: string; state?: "applied" | "dismissed" };
 type Msg = { role: "user" | "assistant" | "tool"; text: string };
@@ -8,7 +10,7 @@ const ADMIN_SUGGEST = ["Summarise what needs my attention this week", "Who is be
   "Draft an email to waiting-list families for KS3 Science", "Plan a free KS3 History workshop for half term", "Which classes are nearly full?"];
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
-const md = (t: string) => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/^[-•*] (.*)$/gm, '<span class="ag-li">$1</span>').replace(/\n/g, "<br>");
+const md = (t: string) => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/^[-•*] (.*)$/gm, '<span class="ag-li">$1</span>').replace(/<\/span>\n/g, "</span>").replace(/\n/g, "<br>");   // 30 Nov: no blank line after each bullet
 
 /** The floating ✦ Assistant (as in the prototype): looks things up and prepares changes; the admin approves every change. */
 // 30 Nov: the same panel serves the teacher Assistant (its own API, suggestions and wording)
@@ -53,9 +55,10 @@ export function Assistant({ who = "admin" }: { who?: "admin" | "teacher" }) {
   return <>
     <button className="ag-btn" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>✦ Assistant</button>
     {open && <aside className="ag" aria-label="Assistant">
-      <div className="ag-h"><div><b>✦ Assistant</b><span>Looks things up and prepares changes. You approve every change.</span></div>
-        <span style={{ display: "flex", gap: 6 }}>{msgs.length > 0 && !busy && <button className="abtn sm" type="button" onClick={() => { setMsgs([]); setProps([]); }}>New chat</button>}
-          <button className="abtn sm" type="button" onClick={() => setOpen(false)} aria-label="Close">✕</button></span></div>
+      <div className="ag-h"><b>✦ Assistant</b>
+        <span className="ag-acts">{/* 30 Nov (Alfonso): how-to slides in the panel itself */}<GuideSlides slides={[...ASSISTANT_GUIDES[who].slides]} title={ASSISTANT_GUIDES[who].title} label="Tips" />{msgs.length > 0 && !busy && <button className="abtn sm" type="button" onClick={() => { setMsgs([]); setProps([]); }}>New chat</button>}
+          <button className="abtn sm" type="button" onClick={() => setOpen(false)} aria-label="Close">✕</button></span>
+        <span className="ag-sub">Looks things up and prepares changes. You approve every change.</span></div>
       <div className="ag-body" ref={body}>
         {msgs.length === 0 && <div className="ag-hello"><p>{who === "teacher" ? "Ask about your classes and students, your next lesson, marking, reports or pay, or ask me to plan or draft something." : "Ask about families, attendance, payments, classes, tasters, 1:1s, workshops or reports, or ask me to draft something."}</p>
           <div className="ag-sugg">{SUGGEST.map((q) => <button type="button" key={q} onClick={() => ask(q)}>{q}</button>)}</div></div>}

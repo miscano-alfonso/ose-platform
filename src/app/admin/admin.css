@@ -2157,3 +2157,29 @@ html:has(.adm[data-theme=dark]),html:has(.adm[data-theme=dark]) body{background:
 .adm .acc-wide th,.adm .acc-wide td{white-space:nowrap;font-size:14px}
 .adm .acc-add{align-items:flex-end;margin-bottom:12px}
 .adm .acc-row-acts{display:flex;gap:6px;justify-content:flex-end}.adm .acc-row-acts form{margin:0}
+/* 30 Nov (Alfonso: "have all assistants from now on, in contrasting colour to the page background"): the Assistant panel
+   is the opposite of the page: dark (brand navy) on a light page, light on a dark page. Its own colours are set here, so
+   every assistant panel (.ag) follows. */
+.adm .ag{--panel:var(--brand,#0f1747);--ink:#ffffff;--muted:#c9cfe8;--line:rgba(255,255,255,.18);--soft:rgba(255,255,255,.09);--hover:rgba(255,255,255,.14);--track:rgba(255,255,255,.18);
+  background:var(--panel);color:var(--ink);border-color:var(--brand-accent,#e3cd4b);box-shadow:0 18px 48px rgba(10,12,24,.35)}
+.adm .ag .ag-m.u{background:var(--brand-accent,#e3cd4b);color:var(--brand-accent-ink,#0f1747)}
+.adm .ag .abtn:not(.pri){background:transparent;color:var(--ink);border-color:var(--line)}
+.adm .ag .ag-sugg button,.adm .ag .ag-in textarea,.adm .ag .ag-p{color:var(--ink)}
+.adm .ag .ag-in textarea::placeholder{color:var(--muted)}
+.adm .ag .pill.info{background:rgba(255,255,255,.16);color:#fff}
+.adm[data-theme=dark] .ag{--panel:#ffffff;--ink:#0f1747;--muted:#4b5274;--line:#dfe2ee;--soft:#f1f3f9;--hover:#e8ebf5;--track:#e2e4ee;border-color:var(--line)}
+.adm[data-theme=dark] .ag .ag-m.u{background:var(--brand,#0f1747);color:#fff}
+.adm[data-theme=dark] .ag .pill.info{background:#e6ecfb;color:#1f3a8a}
+@media (prefers-color-scheme:dark){
+  .adm:not([data-theme=light]) .ag{--panel:#ffffff;--ink:#0f1747;--muted:#4b5274;--line:#dfe2ee;--soft:#f1f3f9;--hover:#e8ebf5;--track:#e2e4ee;border-color:var(--line)}
+  .adm:not([data-theme=light]) .ag .ag-m.u{background:var(--brand,#0f1747);color:#fff}
+  .adm:not([data-theme=light]) .ag .pill.info{background:#e6ecfb;color:#1f3a8a}
+}
+.adm .ag .ag-acts{display:flex;gap:6px;align-items:center}
+.adm .ag .gv-btn{white-space:nowrap}
+.adm .ag .ag-h{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 10px}.adm .ag .ag-h>b{font-size:17px}
+.adm .ag .ag-sub{grid-column:1/-1;font-size:14px;color:var(--muted)}
+/* 30 Nov: with the Beta / Viewing-as strip along the bottom, the Assistant sits above it (it was hidden behind it) */
+.adm:has(.beta-strip) .ag-btn{bottom:74px}
+.adm:has(.beta-strip) .ag{bottom:130px;height:min(640px,calc(100vh - 150px))}
+.adm .ag .abtn.pri:hover{background:var(--ink);border-color:var(--ink);color:var(--panel)}

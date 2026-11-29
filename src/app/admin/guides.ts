@@ -49,3 +49,24 @@ export const FAMILY_GUIDES = {
   "s-rewards": { title: "Rewards: how it works", slides: deck("s-rewards", ["Rewards: Points from your teachers for great work","The leaderboard: the top students in the school this term.","Your points, with the reason and the teacher who gave them.","Great work, homework on time, helping others: teachers notice."]) },
 
 } as const;
+
+// 30 Nov (Alfonso: "can you create some tool tips slides here"): the Tips button inside the ✦ Assistant panel.
+// Filmed with scratch/qa/film-assistant.js; pictures in public/guides/assistant/ and public/guides/t-assistant/.
+export const ASSISTANT_GUIDES = {
+  admin: { title: "The Assistant: how it works", slides: deck("assistant", ["The Assistant: Ask about your school in plain English",
+    "Press ✦ Assistant, bottom right, on any page to open it.",
+    "Start with a suggestion, or type your own question and press Enter.",
+    "It looks up the real figures (shown in grey as it works), then answers in a few lines.",
+    "Ask it to draft or change something and it prepares a card. Nothing happens until you press its button.",
+    "Emails open in Email for you to check and send. Workshops are saved as drafts; class statuses and coupons change only when you press Apply.",
+    "New chat starts again. The conversation stays while you move between pages.",
+    "It only reads this school’s data and never sends anything by itself. It runs on the school’s Anthropic key (Social → AI searches)."]) },
+  teacher: { title: "Your Assistant: how it works", slides: deck("t-assistant", ["Your Assistant: Help with your classes, lessons and marking",
+    "Press ✦ Assistant, bottom right, on any page to open it.",
+    "Start with a suggestion, or type your own question and press Enter.",
+    "Ask who’s falling behind: it weighs attendance, missing and late work and marks, with a reason and a next step for each student.",
+    "Ask it to plan: a starter, homework, a quiz or a mark scheme, pitched at the class’s level.",
+    "Save it as a draft in Google Classroom: students can’t see it until you finish and assign it there.",
+    "A message for the class opens in Class chats for you to check and post.",
+    "It only sees your own classes and never parents’ contact details, and it won’t name a student’s marks or attendance in a class message."]) },
+} as const;

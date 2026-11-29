@@ -24,6 +24,12 @@ export const PAGES: Record<Role, Page> = {
       { id: "my-day", title: "My day", shot: "home", alt: "My day: the next lesson with a clock and countdown, this week’s lessons, Classroom stream, messages from the school, attendance, 1:1s and reports",
         text: "Your home page. It opens on your next lesson, with a countdown and the button to join its Google Meet.",
         points: ["The lesson’s slides, found by name in the class’s slides folder", "Under the lesson: birthdays coming up, tasters joining, and SEND notes for the students in that class, so you can welcome and plan for them", "Tips (top right): a short slideshow of the small things that make every student feel noticed", "Today’s lessons, and the latest posts from your Google Classrooms", "Messages from the office (and from families, when that’s switched on)", "Work to mark, attendance in your classes, 1:1s, reports to write and reward points"] },
+      // 30 Nov (Alfonso: "please add a section in the introduction web page for the assistant")
+      { id: "assistant", title: "Your Assistant", nav: "Assistant", shot: "assistant", alt: "The Assistant open beside My day: asked who is falling behind, it lists three students with the reason and a next step for each",
+        text: "Press ✦ Assistant, bottom right on any page, and ask about your classes in plain English. It looks up the real figures for you, and it can plan and draft. Nothing changes until you say so.",
+        points: ["Who’s falling behind, and why: attendance, missing and late work and marks together, with a next step for each student", "Before a lesson: who missed the last one, the recording, and the work set since",
+          "Planning: starters, homework, quizzes and mark schemes, pitched at the class’s level", "Save a task as a draft in Google Classroom, or a message for the class chat, to check before it goes out",
+          "Marking to do, reports to write and your pay, in one question", "It only sees your own classes, never parents’ contact details. Tips, in the Assistant, shows how it works"] },
       { id: "classes", title: "My classes", nav: "Classes", shot: "classes", alt: "My classes: each class with its times, students, attendance, SEND and next lesson",
         text: "Every class you teach, with its lesson times, how many students, attendance this term, SEND and the next lesson.",
         points: ["Switch between a list and cards", "Jump straight to a class’s students, assignments or attendance"] },
