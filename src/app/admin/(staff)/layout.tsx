@@ -14,6 +14,7 @@ import { menuFor } from "@/lib/menu-config";
 import { after } from "next/server";
 import { checkinsBackground } from "@/lib/checkins";
 import { TopBar, SideFoot } from "../TopBar";
+import { Assistant } from "../Assistant";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Staff", robots: { index: false, follow: false } };
@@ -80,7 +81,7 @@ export default async function StaffLayout({ children }: { children: React.ReactN
         return beta || view ? <div className="note beta-strip" role="note">{beta && <span className="bs-text" title={t.BETA.stripTeacher}>{t.BETA.stripTeacher}</span>}
           {view && <form action={stopViewingAction} className="bs-view"><span>Viewing as <b>{me.name}</b> (teacher)</span><button className="abtn sm" type="submit">Back to the admin</button></form>}</div> : null;
       })()}{children}</main>
-    </div></div>;
+    </div>{await import("@/lib/plan").then((m) => m.schoolPlan()).then((pl) => !pl.plan || pl.plan === "school").catch(() => false) ? <Assistant who="teacher" /> : null}</div>;
 }
 
 /** The teacher menu, with Class chats greyed when messaging families is switched off. */

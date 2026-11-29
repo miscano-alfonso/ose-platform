@@ -8,7 +8,7 @@ import { ChatThreads } from "../../../ChatThreads";
 export const dynamic = "force-dynamic";
 
 // Class chats as threads (31 Oct): pick a class, then a thread (?t=), or start a new one with a topic.
-export default async function Chats({ searchParams }: { searchParams: Promise<{ c?: string; t?: string; err?: string }> }) {
+export default async function Chats({ searchParams }: { searchParams: Promise<{ c?: string; t?: string; err?: string; dt?: string; db?: string }> }) {
   const [sp, me] = await Promise.all([searchParams, requireViewer()]);
   const chats = await myChats(me.id);
   const on = await familyMsgsOn();
@@ -27,7 +27,7 @@ export default async function Chats({ searchParams }: { searchParams: Promise<{ 
       <section className="card">{chats.map((c) => <Link key={c.id} href={`/admin/teacher/chats?c=${c.id}`} className="li" style={{ textDecoration: "none", color: "inherit", ...(c === sel ? { background: "var(--hover)", borderRadius: 10, paddingInline: 8 } : {}) }}>
         <div className="t"><b>👥 {c.name}</b><span>{c.messages} message{c.messages === 1 ? "" : "s"}</span></div></Link>)}</section>
       <section className="card"><h2>{sel?.name}</h2>
-        {sel && <ChatThreads threads={threads} open={open} msgs={msgs} href={href} action={teacherPostAction} hidden={{ chat: sel.id }} canPost={!me.viewing && on && !paused}
+        {sel && <ChatThreads threads={threads} open={open} msgs={msgs} href={href} action={teacherPostAction} hidden={{ chat: sel.id }} canPost={!me.viewing && on && !paused} draft={sp.db && !open ? { topic: (sp.dt ?? "").slice(0, 120), body: sp.db.slice(0, 1000) } : null}
           off={<p className="note">{!on ? FAMILY_MSGS_OFF : paused ? BETA.chat : `You’re viewing as ${me.name}, so posting is off.`}</p>} />}
       </section></div>}
   </>;

@@ -10,16 +10,16 @@ import { saveCoupon } from "./rules";
 // Runs on the school's own Anthropic key (Social › Connect to Social › AI searches).
 
 export class AsstError extends Error { constructor(msg: string, public status = 400) { super(msg); } }
-const fail = (m: string, s = 400): never => { throw new AsstError(m, s); };
+export const fail = (m: string, s = 400): never => { throw new AsstError(m, s); };
 type Q = <R = Record<string, unknown>>(sql: string, params?: unknown[]) => Promise<R[]>;
 const gbp = (p: number) => "£" + (p / 100).toLocaleString("en-GB", { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 });
 const YEAR = `(select id from academic_years where school_id = current_school() order by (current_date between starts_on and ends_on) desc, starts_on >= current_date desc, starts_on limit 1)`;
 const TERM = `(select id from terms where academic_year_id = ${YEAR} order by (current_date between starts_on and ends_on) desc, (starts_on > current_date), starts_on desc limit 1)`;
 
-export type Proposal = { id: string; kind: "email" | "workshop" | "status" | "coupon"; params: Record<string, unknown>; summary: string };
-type Tool = { name: string; description: string; input_schema: Record<string, unknown>; run: (x: Record<string, unknown>, ctx: { proposals: Proposal[] }) => Promise<unknown> };
-const obj = (props: Record<string, unknown> = {}, required: string[] = []) => ({ type: "object", properties: props, required });
-const propose = (ctx: { proposals: Proposal[] }, kind: Proposal["kind"], params: Record<string, unknown>, summary: string) => {
+export type Proposal = { id: string; kind: "email" | "workshop" | "status" | "coupon" | "chat" | "classwork"; params: Record<string, unknown>; summary: string };
+export type Tool = { name: string; description: string; input_schema: Record<string, unknown>; run: (x: Record<string, unknown>, ctx: { proposals: Proposal[] }) => Promise<unknown> };
+export const obj = (props: Record<string, unknown> = {}, required: string[] = []) => ({ type: "object", properties: props, required });
+export const propose = (ctx: { proposals: Proposal[] }, kind: Proposal["kind"], params: Record<string, unknown>, summary: string) => {
   const id = "pr" + Date.now().toString(36) + Math.floor(Math.random() * 1000);
   ctx.proposals.push({ id, kind, params, summary });
   return `Proposed (${id}): ${summary}. Waiting for the admin to approve.`;
@@ -114,20 +114,19 @@ You cannot change anything yourself. To suggest a change (an email, a workshop, 
 Never reveal one family's details in a message to another, and never put phone numbers or payment details in emails.`;
 
 type Msg = { role: "user" | "assistant"; content: unknown };
-export async function ask(history: { role: "user" | "assistant"; text: string }[]) {
+/** The tool loop shared by the admin and teacher Assistants (30 Nov): Claude asks for look-ups until it can answer. */
+export async function runAssistant(o: { system: string; tools: Tool[]; history: { role: "user" | "assistant"; text: string }[]; ctx: { proposals: Proposal[] } }) {
   const ai = await getAiConfig();
   if (!ai.key) fail("The assistant needs the Anthropic API key. Add it under Social › Connect to Social › AI searches.", 503);
-  const school = (await withSchool((q) => q<{ name: string }>(`select name from schools where id = current_school()`)))[0]?.name ?? "OH-SO ED";
-  const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" });
-  const msgs: Msg[] = history.slice(-12).filter((m) => m.text.trim()).map((m) => ({ role: m.role, content: m.text.slice(0, 8000) }));
+  const msgs: Msg[] = o.history.slice(-12).filter((m) => m.text.trim()).map((m) => ({ role: m.role, content: m.text.slice(0, 8000) }));
   if (!msgs.length || msgs[msgs.length - 1].role !== "user") fail("Ask a question first.");
-  const ctx = { proposals: [] as Proposal[] }, steps: string[] = [];
-  const tools = TOOLS.map(({ name, description, input_schema }) => ({ name, description, input_schema }));
+  const steps: string[] = [];
+  const tools = o.tools.map(({ name, description, input_schema }) => ({ name, description, input_schema }));
   let text = "";
   for (let round = 0; round < 8; round++) {
     const res = await fetch(process.env.ANTHROPIC_API_URL || "https://api.anthropic.com/v1/messages", {
       method: "POST", headers: { "x-api-key": ai.key!, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: ai.model || "claude-sonnet-5-5", max_tokens: 2000, system: RULES(school, today), messages: msgs, tools }), signal: AbortSignal.timeout(110000),
+      body: JSON.stringify({ model: ai.model || "claude-sonnet-5-5", max_tokens: 3000, system: o.system, messages: msgs, tools }), signal: AbortSignal.timeout(110000),
     }).catch((e) => fail("Couldn’t reach Claude: " + String((e as Error).message), 502));
     const j = await (res as Response).json().catch(() => ({})) as { content?: { type: string; text?: string; id?: string; name?: string; input?: Record<string, unknown> }[]; stop_reason?: string; error?: { message?: string } };
     if (!(res as Response).ok) fail("Claude said: " + (j.error?.message ?? (res as Response).status), 502);
@@ -138,15 +137,20 @@ export async function ask(history: { role: "user" | "assistant"; text: string }[
     msgs.push({ role: "assistant", content });
     const results = [];
     for (const u of uses) {
-      const tool = TOOLS.find((t) => t.name === u.name);
+      const tool = o.tools.find((t) => t.name === u.name);
       steps.push(u.name!.startsWith("propose_") ? "Preparing a proposal" : "Looking up " + u.name!.replace(/_/g, " "));
       let out: unknown;
-      try { out = tool ? await tool.run(u.input ?? {}, ctx) : "Unknown tool"; } catch (e) { out = "Error: " + (e as Error).message; }
+      try { out = tool ? await tool.run(u.input ?? {}, o.ctx) : "Unknown tool"; } catch (e) { out = "Error: " + (e as Error).message; }
       results.push({ type: "tool_result", tool_use_id: u.id, content: JSON.stringify(out).slice(0, 20000) });
     }
     msgs.push({ role: "user", content: results });
   }
-  return { text: text || "(No answer.)", steps, proposals: ctx.proposals };
+  return { text: text || "(No answer.)", steps, proposals: o.ctx.proposals };
+}
+export async function ask(history: { role: "user" | "assistant"; text: string }[]) {
+  const school = (await withSchool((q) => q<{ name: string }>(`select name from schools where id = current_school()`)))[0]?.name ?? "OH-SO ED";
+  const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" });
+  return runAssistant({ system: RULES(school, today), tools: TOOLS, history, ctx: { proposals: [] } });
 }
 
 // ---------- applying a proposal (only when an admin presses Apply) ----------
