@@ -14,16 +14,30 @@ const md = (t: string) => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(
 
 /** The floating ✦ Assistant (as in the prototype): looks things up and prepares changes; the admin approves every change. */
 // 30 Nov: the same panel serves the teacher Assistant (its own API, suggestions and wording)
-const TEACHER_SUGGEST = ["Who's falling behind in my classes, and why?", "What do I need to know before my next lesson?", "Who missed my last lesson, and what should they catch up on?",
-  "What's overdue to mark?", "Make a 10-minute starter for my next lesson", "Write an online quiz for my next lesson"];
+// 30 Nov (Alfonso chose these six)
+const TEACHER_SUGGEST = ["Make a catch-up task for the students who missed my last lesson", "Suggest adjustments for my students with SEND", "Who hasn’t had any reward points this term?",
+  "Write a message to my class about next week’s homework", "Explain a topic in simple steps I can put on a slide", "Write an online quiz for my next lesson"];
 export function Assistant({ who = "admin" }: { who?: "admin" | "teacher" }) {
   const api = who === "teacher" ? "/admin/teacher-assistant-api" : "/admin/assistant-api", key = who === "teacher" ? "ose-assistant-t" : "ose-assistant";
   const SUGGEST = who === "teacher" ? TEACHER_SUGGEST : ADMIN_SUGGEST;
   const [open, setOpen] = useState(false), [msgs, setMsgs] = useState<Msg[]>([]), [props, setProps] = useState<Proposal[]>([]), [busy, setBusy] = useState(false), [text, setText] = useState("");
   const [prev, setPrev] = useState<Proposal | null>(null);   // 30 Nov: the card being previewed
+  // 30 Nov (Alfonso: "can the assistant have a chat history?"): each chat is saved for its person; History lists them
+  const [chatId, setChatId] = useState<string | null>(null), [view, setView] = useState<"chat" | "history">("chat");
+  const [chats, setChats] = useState<{ id: string; title: string; updated_at: string; n: number }[] | null>(null), [histNote, setHistNote] = useState("");
+  const post = async (action: string, b: unknown) => { const r = await fetch(`${api}?action=${action}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }); return r.json().catch(() => ({})); };
+  useEffect(() => {
+    if (busy || !msgs.some((m) => m.role === "user") || msgs.some((m) => m.role === "assistant" && !m.text)) return;
+    const t = setTimeout(() => { post("save", { id: chatId, messages: msgs, proposals: props }).then((j) => { if (j?.id && j.id !== chatId) setChatId(j.id); }).catch(() => null); }, 600);
+    return () => clearTimeout(t);
+  }, [msgs, props, busy]);   // eslint-disable-line react-hooks/exhaustive-deps
+  async function showHistory() { setView("history"); setChats(null); const j = await post("history", {}).catch(() => ({})); setChats(j.chats ?? []); setHistNote(j.note ?? ""); }
+  async function openChat(id: string) { const j = await post("load", { id }); if (j.chat) { setMsgs(j.chat.messages ?? []); setProps(j.chat.proposals ?? []); setChatId(j.chat.id); setView("chat"); } }
+  async function dropChat(id: string) { await post("delete", { id }); setChats((c) => (c ?? []).filter((x) => x.id !== id)); if (id === chatId) { setChatId(null); setMsgs([]); setProps([]); } }
+  const newChat = () => { setMsgs([]); setProps([]); setChatId(null); setView("chat"); };
   const body = useRef<HTMLDivElement>(null), router = useRouter(), ctl = useRef<AbortController | null>(null);
-  useEffect(() => { try { const s = JSON.parse(sessionStorage.getItem(key) || "null"); if (s) { setMsgs(s.msgs || []); setProps(s.props || []); } } catch { /* fresh */ } }, []);
-  useEffect(() => { try { sessionStorage.setItem(key, JSON.stringify({ msgs: msgs.slice(-40), props: props.slice(-20) })); } catch { /* private mode */ } body.current?.scrollTo(0, 1e6); }, [msgs, props, open]);
+  useEffect(() => { try { const s = JSON.parse(sessionStorage.getItem(key) || "null"); if (s) { setMsgs(s.msgs || []); setProps(s.props || []); setChatId(s.chatId ?? null); } } catch { /* fresh */ } }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { try { sessionStorage.setItem(key, JSON.stringify({ msgs: msgs.slice(-40), props: props.slice(-20), chatId })); } catch { /* private mode */ } body.current?.scrollTo(0, 1e6); }, [msgs, props, open, chatId, key]);
 
   async function ask(q: string) {
     if (busy || !q.trim()) return;
@@ -58,10 +72,19 @@ export function Assistant({ who = "admin" }: { who?: "admin" | "teacher" }) {
     <button className="ag-btn" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>✦ Assistant</button>
     {open && <aside className="ag" aria-label="Assistant">
       <div className="ag-h"><b>✦ Assistant</b>
-        <span className="ag-acts">{/* 30 Nov (Alfonso): how-to slides in the panel itself */}<GuideSlides slides={[...ASSISTANT_GUIDES[who].slides]} title={ASSISTANT_GUIDES[who].title} label="Tips" />{msgs.length > 0 && !busy && <button className="abtn sm" type="button" onClick={() => { setMsgs([]); setProps([]); }}>New chat</button>}
+        <span className="ag-acts">{/* 30 Nov (Alfonso): how-to slides in the panel itself */}<GuideSlides slides={[...ASSISTANT_GUIDES[who].slides]} title={ASSISTANT_GUIDES[who].title} label="Tips" />
+          {!busy && (view === "history" ? <button className="abtn sm" type="button" onClick={() => setView("chat")}>Back</button> : <button className="abtn sm" type="button" onClick={showHistory}>History</button>)}
+          {(msgs.length > 0 || view === "history") && !busy && <button className="abtn sm" type="button" onClick={newChat}>New chat</button>}
           <button className="abtn sm" type="button" onClick={() => setOpen(false)} aria-label="Close">✕</button></span>
         <span className="ag-sub">Looks things up and prepares changes. You approve every change.</span></div>
-      <div className="ag-body" ref={body}>
+      {view === "history" ? <div className="ag-body ag-hist">
+        <p className="ag-note">Your chats with the Assistant, newest first. Only you can see them; they’re kept for 6 months.</p>
+        {histNote && <p className="ag-note">{histNote}</p>}
+        {chats === null ? <p className="ag-note">Loading…</p> : chats.length === 0 ? <p className="ag-note">No saved chats yet.</p>
+          : <ul>{chats.map((c) => <li key={c.id} className={c.id === chatId ? "on" : ""}><button type="button" className="ag-hi" onClick={() => openChat(c.id)}><b>{c.title}</b>
+              <span>{new Date(c.updated_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span></button>
+              <button type="button" className="abtn sm" aria-label={`Delete “${c.title}”`} title="Delete this chat" onClick={() => dropChat(c.id)}>✕</button></li>)}</ul>}
+      </div> : <div className="ag-body" ref={body}>
         {msgs.length === 0 && <div className="ag-hello"><p>{who === "teacher" ? "Ask about your classes and students, your next lesson, marking, reports or pay, or ask me to plan or draft something." : "Ask about families, attendance, payments, classes, tasters, 1:1s, workshops or reports, or ask me to draft something."}</p>
           <div className="ag-sugg">{SUGGEST.map((q) => <button type="button" key={q} onClick={() => ask(q)}>{q}</button>)}</div></div>}
         {msgs.map((m, i) => m.role === "user" ? <div className="ag-m u" key={i}>{m.text}</div> : m.role === "tool" ? <div className="ag-t" key={i}>{m.text}</div>
@@ -76,8 +99,8 @@ export function Assistant({ who = "admin" }: { who?: "admin" | "teacher" }) {
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}><button className="abtn sm" type="button" onClick={() => setPrev(p)}>Preview</button>
             <button className="abtn sm pri" type="button" onClick={() => applyP(p)}>{applyLabel(p.kind)}</button>
             <button className="abtn sm" type="button" onClick={() => setProps((all) => all.map((x) => x.id === p.id ? { ...x, state: "dismissed" } : x))}>Dismiss</button></div></>}</div>)}
-      </div>
-      <form className="ag-in" onSubmit={(e) => { e.preventDefault(); ask(text); }}>
+      </div>}
+      <form className="ag-in" onSubmit={(e) => { e.preventDefault(); setView("chat"); ask(text); }}>
         <textarea rows={2} value={text} placeholder="Ask the assistant…" disabled={busy} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(text); } }} />
         {busy ? <button type="button" className="abtn sm" onClick={() => ctl.current?.abort()}>Stop</button> : <button className="abtn sm pri" type="submit">Send</button>}

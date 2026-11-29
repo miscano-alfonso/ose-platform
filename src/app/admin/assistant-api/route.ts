@@ -13,7 +13,9 @@ export async function POST(req: NextRequest) {
   const o = req.headers.get("origin"); if (o && new URL(o).host !== req.headers.get("host")) return out({ error: "Not allowed." }, 403);
   const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   try {
-    if (req.nextUrl.searchParams.get("action") === "apply") return out(await apply(me.id, b as { kind: string; params: Record<string, unknown> }));
+    const action = req.nextUrl.searchParams.get("action") ?? "";
+    if (["history", "load", "save", "delete"].includes(action)) return out(await (await import("@/lib/assistant-history")).historyAction(action, me.id, "admin", b));   // 30 Nov: chat history
+    if (action === "apply") return out(await apply(me.id, b as { kind: string; params: Record<string, unknown> }));
     const hist = Array.isArray(b.messages) ? (b.messages as { role: string; text: string }[]).filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.text === "string") as { role: "user" | "assistant"; text: string }[] : [];
     return out(await ask(hist));
   } catch (e) {

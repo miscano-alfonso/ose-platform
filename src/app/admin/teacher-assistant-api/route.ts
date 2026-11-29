@@ -16,7 +16,12 @@ export async function POST(req: NextRequest) {
   if (me.role !== "teacher" && !(await import("@/lib/staff-mode").then((m) => m.teachesSelf(me.id)).catch(() => false))) return out({ error: "The teacher assistant is for teachers." }, 403);
   const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   try {
-    if (req.nextUrl.searchParams.get("action") === "apply") {
+    const action = req.nextUrl.searchParams.get("action") ?? "";
+    if (["history", "load", "save", "delete"].includes(action)) {   // 30 Nov: chat history (not kept while an admin is viewing as the teacher)
+      if (me.viewing) return out(action === "history" ? { chats: [], note: "Chat history isn’t kept while viewing as a teacher." } : { id: null });
+      return out(await (await import("@/lib/assistant-history")).historyAction(action, me.id, "teacher", b));
+    }
+    if (action === "apply") {
       if (me.viewing) return out({ error: `You’re viewing as ${me.name}, so changes are off.` }, 403);
       return out(await applyTeacher(me.id, b as { kind: string; params: Record<string, unknown> }));
     }
