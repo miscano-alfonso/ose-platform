@@ -16,7 +16,7 @@ const gbp = (p: number) => "£" + (p / 100).toLocaleString("en-GB", { minimumFra
 const YEAR = `(select id from academic_years where school_id = current_school() order by (current_date between starts_on and ends_on) desc, starts_on >= current_date desc, starts_on limit 1)`;
 const TERM = `(select id from terms where academic_year_id = ${YEAR} order by (current_date between starts_on and ends_on) desc, (starts_on > current_date), starts_on desc limit 1)`;
 
-export type Proposal = { id: string; kind: "email" | "workshop" | "status" | "coupon" | "chat" | "classwork"; params: Record<string, unknown>; summary: string };
+export type Proposal = { id: string; kind: "email" | "workshop" | "status" | "coupon" | "chat" | "classwork" | "quiz"; params: Record<string, unknown>; summary: string };
 export type Tool = { name: string; description: string; input_schema: Record<string, unknown>; run: (x: Record<string, unknown>, ctx: { proposals: Proposal[] }) => Promise<unknown> };
 export const obj = (props: Record<string, unknown> = {}, required: string[] = []) => ({ type: "object", properties: props, required });
 export const propose = (ctx: { proposals: Proposal[] }, kind: Proposal["kind"], params: Record<string, unknown>, summary: string) => {

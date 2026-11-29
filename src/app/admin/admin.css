@@ -2183,3 +2183,66 @@ html:has(.adm[data-theme=dark]),html:has(.adm[data-theme=dark]) body{background:
 .adm:has(.beta-strip) .ag-btn{bottom:74px}
 .adm:has(.beta-strip) .ag{bottom:130px;height:min(640px,calc(100vh - 150px))}
 .adm .ag .abtn.pri:hover{background:var(--ink);border-color:var(--ink);color:var(--panel)}
+/* 30 Nov: quizzes in OH-SO ED's look: the subject's colour (--qc) and roundel */
+.adm .qz{max-width:860px;display:grid;gap:16px}
+.adm .qz-head{display:flex;gap:18px;align-items:center;background:var(--panel);border:1px solid var(--line);border-left:10px solid var(--qc);border-radius:16px;padding:18px 22px}
+.adm .qz-roundel{width:84px;height:84px;flex:none;border-radius:50%}
+.adm .qz-k{margin:0;font:600 14px "Space Grotesk","Jost",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.adm .qz-head h1{margin:2px 0 4px;font-size:clamp(24px,3vw,32px);line-height:1.15}
+.adm .qz-meta{margin:0;color:var(--muted);font-size:15px}.adm .qz-intro{margin:10px 0 0;white-space:pre-wrap}
+.adm .qz-score{display:flex;gap:20px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px 22px}
+.adm .qz-score h2{margin:0 0 4px}.adm .qz-score p{margin:0}.adm .qz-small{font-size:14px;color:var(--muted);margin-top:6px!important}
+.adm .qz-ring{--p:0%;width:108px;height:108px;flex:none;border-radius:50%;display:grid;place-content:center;text-align:center;background:radial-gradient(closest-side,var(--panel) 78%,transparent 79%),conic-gradient(var(--qc) var(--p),var(--track) 0)}
+.adm .qz-ring b{font:700 30px/1 "Space Grotesk","Jost",sans-serif}.adm .qz-ring span{font-size:13px;color:var(--muted)}
+.adm .qz-form{display:grid;gap:12px}
+.adm .qz-q{margin:0;border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:var(--panel);min-width:0}
+.adm .qz-q[disabled]{opacity:1}
+.adm .qz-q legend{display:flex;gap:12px;align-items:flex-start;width:100%;padding:0;margin-bottom:10px;float:left}.adm .qz-q legend+*{clear:both}
+.adm .qz-n{flex:none;width:32px;height:32px;border-radius:50%;background:var(--qc);color:var(--qc-ink);display:grid;place-items:center;font:700 16px "Space Grotesk","Jost",sans-serif}
+.adm .qz-text{flex:1;font-size:17px;line-height:1.45;font-weight:500;white-space:pre-wrap;padding-top:4px}
+.adm .qz-marks{flex:none;font-size:13px;color:var(--muted);padding-top:7px}
+.adm .qz-hint{margin:0 0 8px;font-size:14px;color:var(--muted);clear:both}
+.adm .qz-opts{display:grid;gap:8px;clear:both}
+.adm .qz-opt{display:flex;gap:10px;align-items:center;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;background:var(--panel)}
+.adm .qz-opt:hover{border-color:var(--qc)}.adm .qz-opt:has(input:checked){border-color:var(--qc);background:color-mix(in srgb,var(--qc) 12%,var(--panel))}
+.adm .qz-opt input{accent-color:var(--qc);width:18px;height:18px;flex:none}
+.adm .qz-opt span{flex:1}
+.adm .qz-opt.correct{border-color:var(--good);background:var(--good-bg)}.adm .qz-opt.picked:not(.correct){border-color:var(--bad);background:var(--bad-bg)}
+.adm .qz-tag{font-style:normal;font-size:12.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--good);color:#fff}.adm .qz-tag.no{background:var(--bad)}
+.adm .qz-in{width:100%;max-width:420px;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:16px;background:var(--panel);color:var(--ink);clear:both;display:block}
+.adm .qz-in:focus{outline:2px solid var(--qc);outline-offset:1px}
+.adm .qz-ans{margin:8px 0 0;font-size:15px}
+.adm .qz-explain{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--soft);font-size:15px;border-left:4px solid var(--qc);white-space:pre-wrap}
+.adm .qz-q.right{border-color:color-mix(in srgb,var(--good) 55%,var(--line))}.adm .qz-q.wrong{border-color:color-mix(in srgb,var(--bad) 45%,var(--line))}
+.adm .qz-submit{display:flex;gap:14px;align-items:center;justify-content:flex-end;flex-wrap:wrap;padding:6px 0 20px}.adm .qz-submit p{margin:0;color:var(--muted);font-size:15px}
+.adm .qz-submit .abtn{font-size:17px;padding:10px 22px}
+@media (max-width:600px){.adm .qz-head{flex-direction:column;align-items:flex-start}.adm .qz-roundel{width:64px;height:64px}}
+/* 30 Nov: the quiz editor */
+.adm .qe-list{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.adm .qe-q{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--soft);display:grid;gap:8px}
+.adm .qe-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.adm .qe-top .grow{flex:1}
+.adm .qe-n{width:28px;height:28px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:700;flex:none}
+.adm .qe-top select,.adm .qe-marks input,.adm .qe-text,.adm .qe-opt input:not([type=radio]):not([type=checkbox]),.adm .qe-q textarea,.adm .qe-q .eform input{border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit;background:var(--panel);color:var(--ink)}
+.adm .qe-marks{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--muted)}.adm .qe-marks input{width:64px}
+.adm .qe-text{width:100%;font-size:16px}
+.adm .qe-opts{display:grid;gap:6px}.adm .qe-opt{display:flex;gap:8px;align-items:center}.adm .qe-opt input:not([type=radio]):not([type=checkbox]){flex:1}
+.adm .qe-opt label{font-size:13.5px;color:var(--muted);display:flex;gap:4px;align-items:center;white-space:nowrap}.adm .qe-opt.right input:not([type=radio]):not([type=checkbox]){border-color:var(--good);background:var(--good-bg)}
+.adm .qe-wide{display:block}.adm .qe-wide textarea{width:100%;margin-top:4px}
+.adm .qe-add{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.adm .qe-save{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap;margin-top:12px}.adm .qe-save .muted{margin-right:auto}
+/* 30 Nov: Assistant cards stay once done (with a link), and Preview shows the whole piece of work */
+.adm .ag .ag-p.done{border-color:color-mix(in srgb,var(--good) 60%,var(--line))}.adm .ag .ag-note{margin:0;font-size:14px;color:var(--muted)}
+.adm .ag .ag-p .abtn.pri[href]{justify-self:start}
+.adm .ag-prev{position:fixed;inset:0;z-index:60;background:rgba(10,12,24,.55);display:grid;place-items:center;padding:20px}
+.adm .ag-prev-box{width:min(760px,100%);max-height:calc(100vh - 40px);display:grid;grid-template-rows:auto 1fr auto;background:var(--panel);color:var(--ink);border-radius:16px;box-shadow:0 24px 60px rgba(10,12,24,.4);overflow:hidden}
+.adm .ag-prev-h{display:flex;gap:10px;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}.adm .ag-prev-h b{flex:1;font-size:16px}
+.adm .ag-prev-body{overflow:auto;padding:18px 22px}.adm .ag-prev-body h3{margin:2px 0 10px;font-size:22px}
+.adm .ag-pv-k{margin:0;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.adm .ag-pv-text{white-space:pre-wrap;font-size:16px;line-height:1.55}
+.adm .ag-pv-q{padding-left:22px;display:grid;gap:14px}.adm .ag-pv-q ul{margin:6px 0 0;padding-left:18px}.adm .ag-pv-q li.right{color:var(--good);font-weight:600}
+.adm .ag-pv-a{margin:6px 0 0;color:var(--good);font-weight:600}.adm .ag-pv-x{margin:6px 0 0;font-size:14.5px;color:var(--muted)}
+.adm .ag-pv-dl div{display:flex;gap:10px}.adm .ag-pv-dl dt{min-width:120px;color:var(--muted);text-transform:capitalize}.adm .ag-pv-dl dd{margin:0}
+.adm .ag-prev-f{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap;padding:12px 18px;border-top:1px solid var(--line)}.adm .ag-prev-f .muted{margin-right:auto;font-size:14px}
+.adm .qz-opt.correct,.adm .qz-opt.correct:has(input:checked){border-color:var(--good);background:var(--good-bg)}
+.adm .qe-opts>button,.adm .ag .ag-p a.abtn{justify-self:start}
+.adm .qe textarea,.adm .qe input,.adm .qe select{font:inherit;font-weight:400}

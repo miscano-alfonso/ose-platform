@@ -22,7 +22,7 @@ async function beta(back: string, why: keyof typeof import("@/lib/test-mode").BE
 /** Where a parent was heading when they went to sign in or register (only the taster page so far), kept for an hour. */
 const NEXT_COOKIE = "ose_next";
 export async function rememberNext(next: string) {
-  const join = /^\/join\/[0-9a-f-]{36}$/i.test(next) ? next : null;   // back to the lesson after signing in (5 Nov)
+  const join = /^\/(join|student\/quiz)\/[0-9a-f-]{36}$/i.test(next) ? next : null;   // back to the lesson (5 Nov) or the quiz (30 Nov) after signing in
   const taster = (await import("@/lib/taster-link")).safeTaster(next);   // the taster form, with the course chosen on its page (21 Nov)
   if (taster || join) (await cookies()).set(NEXT_COOKIE, join ?? taster!, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 3600, secure: process.env.VERCEL === "1" });
 }
@@ -37,7 +37,7 @@ export async function redeemLinkAction(f: FormData): Promise<void> {
   const kind = await redeemSignInLink(str(f, "t", 100));
   const { cartCodes } = await import("@/lib/cart");
   const jar = await cookies(), back = jar.get(NEXT_COOKIE)?.value; if (back) jar.delete(NEXT_COOKIE);
-  redirect(kind === "parent" ? (back?.startsWith("/taster") ? ((await import("@/lib/taster-link")).safeTaster(back) ?? "/taster") : (await cartCodes()).length ? "/cart" : "/parent") : kind === "student" ? (back?.startsWith("/join/") ? back : "/student") : "/account?expired=1");
+  redirect(kind === "parent" ? (back?.startsWith("/taster") ? ((await import("@/lib/taster-link")).safeTaster(back) ?? "/taster") : (await cartCodes()).length ? "/cart" : "/parent") : kind === "student" ? (back?.startsWith("/join/") || back?.startsWith("/student/quiz/") ? back : "/student") : "/account?expired=1");
 }
 export async function familySignOutAction(): Promise<void> {
   const f = await currentFamily();
@@ -225,4 +225,17 @@ export async function setFamilyLocationAction(f: FormData): Promise<void> {
   const back = str(f, "back", 80) === "/student/resources" ? "/student/resources" : "/parent/resources";
   if (fam && !fam.viewer) { const { setFamilyLocation } = await import("@/lib/family-location"); await setFamilyLocation(fam.parentId, str(f, "place", 40)); }
   redirect(`${back}?tab=info`);
+}
+
+// 30 Nov: a student hands in a quiz. It's marked at once; the mark goes to the Classroom gradebook straight after.
+export async function submitQuizAction(f: FormData): Promise<void> {
+  const id = str(f, "quiz", 40), back = `/student/quiz/${id}`;
+  const st = await student(back);
+  const answers: Record<string, unknown> = {};
+  for (const k of new Set([...f.keys()].filter((k) => k.startsWith("q_")))) {
+    if (k.endsWith("[]")) answers[k.slice(2, -2)] = f.getAll(k).map(String); else answers[k.slice(2)] = String(f.get(k) ?? ""); }
+  const { submitQuiz, syncGrade } = await import("@/lib/quizzes");
+  const r = await submitQuiz(st.id, id, answers);
+  if (r.attemptId) { const { after } = await import("next/server"); const aid = r.attemptId; after(() => syncGrade(aid).then(() => null).catch(() => null)); }
+  go(back, r.error ? null : "Handed in. Your mark is below.", r.error ?? null);
 }

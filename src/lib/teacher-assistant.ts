@@ -87,6 +87,15 @@ function tools(userId: string): Tool[] {
       input_schema: obj({ class_code: { type: "string" }, topic: { type: "string", description: "Short thread title" }, body: { type: "string", description: "The message, max 1000 characters" } }, ["class_code", "topic", "body"]),
       run: async (x, ctx) => { const cls = await findClass(userId, x.class_code);
         return propose(ctx, "chat", { group: cls.id, topic: String(x.topic ?? "").slice(0, 120), body: String(x.body ?? "").slice(0, 1000) }, `Class chat for ${cls.level} ${cls.subject}: ${String(x.topic ?? "").slice(0, 80)}`); } },
+    { name: "propose_quiz", description: "Propose an online quiz for one of the teacher's classes, in OH-SO ED's branded quiz page (it marks itself; when the teacher opens it, it goes into Google Classroom and marks go to the gradebook). It is saved as a DRAFT for the teacher to check. Question types: choice (one right option; answer = option index from 0), multi (answer = array of indexes), short (answer = array of accepted answers, keep them short), number (answer = { value, within }). Give each question marks and a one-line explain. Prefer choice and number questions; use short only for one-word answers.",
+      input_schema: obj({ class_code: { type: "string" }, title: { type: "string" }, intro: { type: "string" }, due_date: { type: "string", description: "Optional YYYY-MM-DD" },
+        questions: { type: "array", items: { type: "object", properties: { type: { type: "string", enum: ["choice", "multi", "short", "number"] }, text: { type: "string" }, options: { type: "array", items: { type: "string" } },
+          answer: {}, marks: { type: "number" }, explain: { type: "string" } }, required: ["type", "text", "answer"] } } }, ["class_code", "title", "questions"]),
+      run: async (x, ctx) => { const cls = await findClass(userId, x.class_code);
+        const { cleanQuestions, totalMarks } = await import("./quizzes"); const qs = cleanQuestions(x.questions);
+        if (!qs.length) return "None of those questions could be used: check each has text, and options for multiple choice.";
+        return propose(ctx, "quiz", { group: cls.id, title: String(x.title ?? "Quiz").slice(0, 200), intro: String(x.intro ?? "").slice(0, 2000), due_date: /^\d{4}-\d{2}-\d{2}$/.test(String(x.due_date ?? "")) ? x.due_date : null, questions: qs },
+          `Quiz for ${cls.level} ${cls.subject}: ${String(x.title ?? "Quiz").slice(0, 80)} (${qs.length} questions, ${totalMarks(qs)} marks)`); } },
     { name: "propose_classroom_draft", description: "Propose a DRAFT assignment in the class's Google Classroom (students don't see drafts; the teacher finishes and assigns it in Classroom). title, instructions (plain text, can include the questions), optional max_points and due_date YYYY-MM-DD.",
       input_schema: obj({ class_code: { type: "string" }, title: { type: "string" }, instructions: { type: "string" }, max_points: { type: "number" }, due_date: { type: "string" } }, ["class_code", "title", "instructions"]),
       run: async (x, ctx) => { const cls = await findClass(userId, x.class_code);
@@ -98,7 +107,7 @@ function tools(userId: string): Tool[] {
 
 const RULES = (school: string, teacher: string, today: string) => `You are the assistant in ${teacher}'s teacher dashboard at ${school}, an online school for home-educated secondary students (KS3, Pre-GCSE, GCSE, iGCSE and A-Level). Today is ${today}. Terms are always called Term 1 to Term 6, never by season. British English.
 Help the teacher with their own classes: who needs support, lesson preparation and catch-up, marking, reports, planning and their timetable or pay. Use the tools to look up real data; never invent students, marks, dates or numbers. If a tool returns nothing, say so plainly. Be brief and practical: a short answer, then bullets if useful. When asked who is falling behind, weigh attendance, missing and late work and marks together, give a reason per student, and suggest one next step for each.
-For planning (starters, homework, quizzes, worksheets, mark schemes, explanations), write the material yourself in the reply, pitched at the class's level; if the exam board matters and isn't known, keep it board-neutral and say so. You may offer to put it in Classroom as a draft with propose_classroom_draft.
+For planning (starters, homework, quizzes, worksheets, mark schemes, explanations), write the material yourself in the reply, pitched at the class's level; if the exam board matters and isn't known, keep it board-neutral and say so. For a quiz students take online, use propose_quiz (OH-SO ED's branded, self-marking quiz page; marks go to Classroom). For written work, offer propose_classroom_draft.
 You cannot change anything yourself. To suggest a class chat message or a Classroom draft, call the matching propose_ tool; the teacher sees a card and decides. Say what you proposed in one line.
 Privacy: you only see this teacher's classes. Never name a student's marks, attendance, missing work or SEND in a message to the whole class. Treat SEND details as confidential guidance for the teacher's own planning.`;
 
@@ -123,6 +132,11 @@ export async function applyTeacher(userId: string, p: { kind: string; params: Re
     const qs = new URLSearchParams({ c: chat!, dt: String(x.topic ?? "").slice(0, 120), db: String(x.body ?? "").slice(0, 1000) });
     return { message: "Message ready in the class chat: check it and press Start thread.", href: `/admin/teacher/chats?${qs}` };
   }
+  if (p.kind === "quiz") {
+    const { createQuiz } = await import("./quizzes");
+    const id = await createQuiz(userId, { groupId: gid, title: String(x.title ?? "Quiz"), intro: String(x.intro ?? "") || null, questions: x.questions, due_on: (x.due_date as string | null) ?? null });
+    return { message: "Quiz saved as a draft. Check it, then open it to students.", href: `/admin/teacher/quizzes/${id}` };
+  }
   if (p.kind === "classwork") {
     const course = (await withSchool((q) => q<{ c: string | null }>(`select google_course_id as c from course_groups where id = $1`, [gid])))[0]?.c;
     if (!course) fail("This class has no Google Classroom linked.");
@@ -138,7 +152,7 @@ export async function applyTeacher(userId: string, p: { kind: string; params: Re
     if (!r?.ok) fail(`Classroom didn’t accept the draft${j?.error?.message ? `: ${j.error.message.slice(0, 160)}` : ""}.`, 502);
     await withSchool((q) => q(`insert into audit_log (school_id, actor_user_id, action, entity, entity_id, detail) values (current_school(), $1, 'create', 'classroom_draft', $2, $3)`,
       [userId, gid, JSON.stringify({ title: body.title, via: "teacher assistant" })])).catch(() => null);
-    return { message: "Draft saved in Classroom (students can’t see it). Open it there to finish and assign.", href: j?.alternateLink ?? `https://classroom.google.com/c/${Buffer.from(course!).toString("base64").replace(/=+$/, "")}` };
+    return { message: `Saved as a draft in the ${mine!.level} ${mine!.subject} Classroom. In Classroom it’s on the Classwork tab, marked Draft: only the class’s teachers can see it until it’s assigned.`, href: j?.alternateLink ?? `https://classroom.google.com/c/${Buffer.from(course!).toString("base64").replace(/=+$/, "")}` };
   }
   return fail("Unknown proposal.");
 }

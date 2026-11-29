@@ -2266,3 +2266,42 @@ export async function financeCfgAction(f: FormData): Promise<void> {
   await saveFinanceCfg({ yearEnd: Math.round(n("yearEnd", 1, 12)) || 9, vat: f.get("vat") === "on", associated: Math.round(n("associated", 0, 50)), employerPct: Math.round(n("employerPct", 0, 50) * 10) / 10 });
   redirect(`/admin/accounts?${new URLSearchParams({ ...(/^\d{4}$/.test(y) ? { y } : {}), ok: "Settings saved." })}#settings`);
 }
+
+// 30 Nov: teachers' quizzes (My quizzes): make one, edit it, open it to students (and Classroom), close it, see results.
+const quizBack = (id: string | null, msg: string, bad = false, hash = ""): never => redirect(`/admin/teacher/quizzes${id ? `/${id}` : ""}?${bad ? "err" : "ok"}=${encodeURIComponent(msg)}${hash}`);
+async function quizTeacher(id: string | null) {
+  const me = await requireViewer();
+  if (me.viewing) quizBack(id, `You’re viewing as ${me.name}, so changes are off.`, true);
+  return me;
+}
+export async function createQuizAction(f: FormData): Promise<void> {
+  const me = await quizTeacher(null);
+  const { createQuiz } = await import("@/lib/quizzes");
+  let id: string;
+  try { id = await createQuiz(me.id, { groupId: str(f, "group", 40), title: str(f, "title", 200) || "Quiz" }); } catch (e) { return quizBack(null, (e as Error).message, true); }
+  redirect(`/admin/teacher/quizzes/${id}`);
+}
+export async function saveQuizAction(f: FormData): Promise<void> {
+  const id = str(f, "id", 40); const me = await quizTeacher(id);
+  const { saveQuiz, openQuiz } = await import("@/lib/quizzes");
+  let qs: unknown = []; try { qs = JSON.parse(String(f.get("questions") ?? "[]")); } catch { quizBack(id, "The questions couldn’t be read. Try again.", true); }
+  const err = await saveQuiz(me.id, id, { title: str(f, "title", 200), intro: String(f.get("intro") ?? "").slice(0, 2000) || null, questions: qs, due_on: str(f, "due_on", 10) || null, show_answers: f.get("show_answers") === "on" });
+  if (err) quizBack(id, err, true);
+  if (str(f, "then") === "open") {
+    const h = await headers(); const { siteBase } = await import("@/lib/social");
+    const r = await openQuiz(me.id, id, await siteBase(`${h.get("x-forwarded-proto") || "https"}://${h.get("x-forwarded-host") || h.get("host")}`));
+    if (r.error) quizBack(id, r.error, true);
+    quizBack(id, `Saved and open to students.${r.note ? " " + r.note : ""}`);
+  }
+  quizBack(id, "Saved.");
+}
+export async function quizOpAction(f: FormData): Promise<void> {
+  const id = str(f, "id", 40), op = str(f, "op", 12); const me = await quizTeacher(id);
+  const Z = await import("@/lib/quizzes");
+  if (op === "close" || op === "reopen") { const e = await Z.setQuizStatus(me.id, id, op === "close" ? "closed" : "open"); quizBack(id, e ?? (op === "close" ? "Closed: students can see their marks but can’t hand it in now." : "Open again."), !!e); }
+  if (op === "copy") { const n = await Z.copyQuiz(me.id, id); if (n) redirect(`/admin/teacher/quizzes/${n}?ok=${encodeURIComponent("Copied. Change it and open it when you’re ready.")}`); quizBack(id, "Couldn’t copy it.", true); }
+  if (op === "delete") { const e = await Z.deleteQuiz(me.id, id); if (e) quizBack(id, e, true); quizBack(null, "Quiz deleted."); }
+  if (op === "reset") { const e = await Z.resetAttempt(me.id, id, str(f, "attempt", 40)); quizBack(id, e ?? "Done: the student can take it again.", !!e, "#results"); }
+  if (op === "resync") { const n = await Z.resyncQuiz(me.id, id); quizBack(id, n ? `${n} mark${n === 1 ? "" : "s"} sent to Classroom.` : "No marks could be sent: see the notes beside each student.", !n, "#results"); }
+  quizBack(id, "Nothing changed.", true);
+}

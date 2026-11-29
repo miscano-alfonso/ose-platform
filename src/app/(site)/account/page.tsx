@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 export default async function Account({ searchParams }: { searchParams: Promise<{ sent?: string; err?: string; expired?: string; out?: string; next?: string }> }) {
   const sp = await searchParams;
   const f = await currentFamily();
-  const join = /^\/join\/[0-9a-f-]{36}$/i.test(sp.next ?? "") ? sp.next! : null;   // 5 Nov: sent here by a lesson's Join link
+  const join = /^\/(join|student\/quiz)\/[0-9a-f-]{36}$/i.test(sp.next ?? "") ? sp.next! : null;   // 5 Nov: sent here by a lesson's Join link (30 Nov: or a quiz)
   if (f && join) redirect(f.kind === "student" ? join : `/lesson-join?why=parent`);
   const taster = safeTaster(sp.next);   // 21 Nov: back to the taster form, course already chosen
   if (f && !sp.out) redirect(f.kind === "parent" ? (sp.next === "cart" ? "/cart" : taster ?? "/parent") : "/student");
@@ -26,7 +26,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
         {sp.expired && <p className="note" role="alert">That sign-in link has expired or was already used. Ask for a new one below.</p>}
         {sp.out && <p className="note">You’re signed out.</p>}
         {sp.err && <p className="note" role="alert">{sp.err}</p>}
-        {join && <div className="note" style={{ marginBottom: 12 }}><b>Sign in to join your lesson.</b> Use your own email address (the Google account we have for you), not a parent’s. We’ll email you a link; once you’re signed in, the Join button takes you straight in for 30 days. Staff: open lessons from your register.</div>}
+        {join?.startsWith("/student/quiz/") ? <div className="note" style={{ marginBottom: 12 }}><b>Sign in to do your quiz.</b> Use your own email address (the Google account we have for you), not a parent’s. We’ll email you a link; once you’re signed in, you’ll go straight to the quiz.</div> : join && <div className="note" style={{ marginBottom: 12 }}><b>Sign in to join your lesson.</b> Use your own email address (the Google account we have for you), not a parent’s. We’ll email you a link; once you’re signed in, the Join button takes you straight in for 30 days. Staff: open lessons from your register.</div>}
         {sp.next && <input type="hidden" name="next" value={join ?? taster ?? sp.next.slice(0, 20)} />}
         <label>Email<input type="email" name="email" autoComplete="email" required /></label>
         <button className="btn btn-brand" type="submit">Email me a sign-in link</button>

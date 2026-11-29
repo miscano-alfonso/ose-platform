@@ -110,7 +110,8 @@ export async function requireParent(): Promise<Family> {
 }
 export async function requireStudent(): Promise<Family> {
   const f = await currentFamily();
-  if (!f) redirect("/account");
+  // 30 Nov: a quiz link from Classroom comes back to the quiz after signing in
+  if (!f) { const p = (await headers()).get("x-ose-path") ?? ""; redirect(/^\/student\/quiz\/[0-9a-f-]{36}$/i.test(p) ? `/account?next=${encodeURIComponent(p)}` : "/account"); }
   if (f.kind !== "student") redirect("/parent");
   return f;
 }

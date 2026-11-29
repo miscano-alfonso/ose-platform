@@ -57,7 +57,7 @@ export const ASSISTANT_GUIDES = {
     "Press ✦ Assistant, bottom right, on any page to open it.",
     "Start with a suggestion, or type your own question and press Enter.",
     "It looks up the real figures (shown in grey as it works), then answers in a few lines.",
-    "Ask it to draft or change something and it prepares a card. Nothing happens until you press its button.",
+    "Ask it to draft or change something and it prepares a card. Preview shows the whole thing; nothing happens until you press its button.",
     "Emails open in Email for you to check and send. Workshops are saved as drafts; class statuses and coupons change only when you press Apply.",
     "New chat starts again. The conversation stays while you move between pages.",
     "It only reads this school’s data and never sends anything by itself. It runs on the school’s Anthropic key (Social → AI searches)."]) },
@@ -66,7 +66,7 @@ export const ASSISTANT_GUIDES = {
     "Start with a suggestion, or type your own question and press Enter.",
     "Ask who’s falling behind: it weighs attendance, missing and late work and marks, with a reason and a next step for each student.",
     "Ask it to plan: a starter, homework, a quiz or a mark scheme, pitched at the class’s level.",
-    "Save it as a draft in Google Classroom: students can’t see it until you finish and assign it there.",
+    "Preview reads it in full. Save it as a draft in Google Classroom (Classwork tab, marked Draft): students can’t see it until you assign it there.",
     "A message for the class opens in Class chats for you to check and post.",
     "It only sees your own classes and never parents’ contact details, and it won’t name a student’s marks or attendance in a class message."]) },
 } as const;
