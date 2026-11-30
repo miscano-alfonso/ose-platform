@@ -1396,3 +1396,15 @@ html[data-theme=dark] .bt .nd-d{display:block}html[data-theme=dark] .bt .nd-l{di
   .bh-home .bh-hero .btns{margin-top:clamp(8px,2vh,24px);gap:14px}   /* 26 Nov: just under the words (not at the bottom of the window) */
   .bh-home .bh-hero .btns .btn{font-size:clamp(18px,1.35vw,21px);padding:clamp(16px,2vh,20px) clamp(28px,2.4vw,38px);min-height:60px}
 }
+/* 30 Nov: homepage calls to action for the Parent and Student Dashboards, with a peek at each */
+.bh-dash{margin-top:0}
+.bh-dash .bh-t{position:relative;overflow:hidden;padding-bottom:0}
+.bh-dash .bh-t b{position:relative;z-index:1}
+.bh-dash-parent{background:var(--b-tile)}.bh-dash-parent .k{color:var(--b-sky)}
+.bh-dash-student{background:var(--b-pop);border-color:var(--b-pop);color:var(--b-pop-ink)}.bh-dash-student .k,.bh-dash-student b{color:var(--b-pop-ink)}
+.bh-dash-shot{display:block;margin:6px -26px 0 18%;border-radius:14px 0 0 0;overflow:hidden;box-shadow:0 -10px 30px -18px rgba(0,0,0,.5);border:1px solid var(--b-line);border-bottom:0;border-right:0}
+.bh-dash-shot img{display:block;width:100%;height:auto}
+.bh-dash-shot .d{display:none}
+@media (prefers-color-scheme:dark){html:not([data-theme=light]) .bh-dash-shot .l{display:none}html:not([data-theme=light]) .bh-dash-shot .d{display:block}}
+html[data-theme=dark] .bh-dash-shot .l{display:none}html[data-theme=dark] .bh-dash-shot .d{display:block}
+@media (max-width:760px){.bh-dash{grid-template-columns:minmax(0,1fr)}}

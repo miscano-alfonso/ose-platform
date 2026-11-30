@@ -83,7 +83,7 @@ export const PAGES: Record<Role, Page> = {
   },
   parent: {
     role: "parent", label: "Parents",
-    title: "Your new parent dashboard",
+    title: "Parent Dashboards",   // 30 Nov (Alfonso): renamed
     lead: "From January, your family’s OH-SO ED dashboard shows each child’s timetable, attendance, work and reports, and lets you message us, report an absence, book 1:1s and see your payments, all in one place.",
     highlights: [
       { t: "Each child at a glance", d: "Next lessons, attendance and their classes for every child, on one page." },
@@ -128,7 +128,7 @@ export const PAGES: Record<Role, Page> = {
   },
   student: {
     role: "student", label: "Students",
-    title: "Your new student dashboard",
+    title: "Student Dashboards",   // 30 Nov (Alfonso): renamed
     lead: "From January, you have your own OH-SO ED dashboard: join your lessons, see your work and marks, chat with your classes and collect reward points. Your lessons are still in Google Meet and your work is still in Google Classroom.",
     highlights: [
       { t: "Join in one click", d: "Your next lesson is at the top, with a countdown and the button to join." },
