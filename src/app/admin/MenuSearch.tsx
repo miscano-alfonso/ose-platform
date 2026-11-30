@@ -15,6 +15,7 @@ export function MenuSearch({ area, page }: { area: "admin" | "teacher"; page: st
   const t = useRef<ReturnType<typeof setTimeout> | null>(null), seq = useRef(0);
   const flat = groups.flatMap((g) => g.hits);
   const [pos, setPos] = useState<{ left: number; top: number; width: number } | null>(null);
+  const [mob, setMob] = useState(false);   // 30 Nov (Alfonso): on a phone, just a magnifying glass; pressing it shows the search bar
   // the side menu scrolls (overflow), so the list is placed on the page, under the box, rather than inside the menu
   useEffect(() => {
     if (!open) return;
@@ -54,7 +55,11 @@ export function MenuSearch({ area, page }: { area: "admin" | "teacher"; page: st
   const all = () => q.trim() && go(`${page}?q=${encodeURIComponent(q.trim())}`);
 
   let i = -1;
-  return <div className="msr" ref={box} role="search">
+  return <div className={`msr${mob ? " mob-open" : ""}`} ref={box} role="search">
+    <button type="button" className="msr-mob sf-icon" aria-label={mob ? "Close search" : "Search"} aria-expanded={mob}
+      onClick={() => { const n = !mob; setMob(n); if (n) setTimeout(() => input.current?.focus(), 30); else { setOpen(false); } }}>
+      {mob ? <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+        : <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M8.5 3a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11 M12.6 12.6L17 17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>}</button>
     <svg className="msr-i" viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 3a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11 M12.6 12.6L17 17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
     <input ref={input} value={q} onChange={(e) => look(e.target.value)} onFocus={() => groups.length && setOpen(true)}
       onKeyDown={(e) => {

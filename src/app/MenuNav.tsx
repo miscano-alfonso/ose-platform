@@ -68,7 +68,9 @@ export function MenuNav({ id, label, groups, counts = {}, root, alias = {}, tabb
     <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[x.icon] ?? ICONS.home} /></svg>
     <span>{x.label}</span>{counts[x.href] ? <b className="cnt">{counts[x.href]}</b> : null}</Link>)}</div>;
   return <>
-    <button className="abtn side-btn menu-toggle" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>{open ? "Close menu" : "Menu"}</button>
+    <button className="abtn side-btn menu-toggle" aria-expanded={open} aria-controls={id} aria-label={open ? "Close menu" : "Menu"} onClick={() => setOpen(!open)}>
+      {/* 30 Nov (Alfonso): a hamburger on phones */}<svg className="mt-i" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d={open ? "M5 5l10 10M15 5L5 15" : "M3.5 5.5h13M3.5 10h13M3.5 14.5h13"} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+      <span className="mt-t">{open ? "Close menu" : "Menu"}</span></button>
     <nav id={id} className={`nav${open ? " open" : ""}${tabbed && groups.length > 1 ? " tabbed" : ""}`} aria-label={label}>
       {groups.length === 1 ? list(groups[0]) : stacked ? groups.map((g, i) => i === 0 ? <div key={i} className="ngrp-st">{list(g)}</div>
         // 26 Nov: the later sections (Settings) open and close; open when you're on one of their pages
