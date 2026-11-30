@@ -1438,3 +1438,7 @@ html[data-theme=dark] .bh-dash-shot .l{display:none}html[data-theme=dark] .bh-da
   .bh-girl .bg-box{height:min(80%,calc(70vw * 1438 / 1546))}
 }
 @media (min-width:761px) and (max-aspect-ratio:1/1){.bh-girl{--sx:1.25;--sy:1.25}.bh-girl .bg-box{height:min(58%,calc(96vw * 1438 / 1546))}}
+/* 30 Nov (Alfonso: "can this text box extend a bit more"): the hero's paragraph runs as wide as the headline, a little larger */
+.bh-home .bh-hero>p:not(.k){max-width:min(64ch,46vw);font-size:clamp(18px,1.25vw,22px)}
+@media (max-aspect-ratio:1/1){.bh-home .bh-hero>p:not(.k){max-width:min(64ch,82vw)}}
+@media (max-width:760px){.bh-home .bh-hero>p:not(.k){max-width:none}}
