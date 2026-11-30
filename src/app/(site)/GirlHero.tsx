@@ -35,7 +35,10 @@ export function GirlHero({ marks, edit = false }: { marks: GirlMarks; edit?: boo
   }, [edit]);
 
   const sym = (l: Layer, s: Sym, i: number) => <img key={`${l}${i}`} className={`bg-sym${l === "extra" ? " bg-extra" : ""}${sel && sel.l === l && sel.i === i ? " on" : ""}`} src={`/hero/girl/${s.f}.webp`} alt={edit ? SPRITES[s.f] : ""} draggable={false}
-    style={{ left: `${s.x}%`, top: `${s.y}%`, width: l === "box" ? `${s.w}%` : `${s.w}px`, ["--d" as string]: `${s.d}s`, ["--dl" as string]: `${s.dl}s` }}
+    // 30 Nov (Alfonso: "when the page is portrait or square, can the elements from the drawing spread out more"): the symbols
+    // left of and above the girl's head move further out by --sx / --sy (1 = as placed; set larger in bento.css for squarer windows)
+    style={{ left: l === "box" ? `calc(${s.x}% + min(0%, ${s.x - 55}%) * (var(--sx, 1) - 1))` : `${s.x}%`, top: l === "box" ? `calc(${s.y}% + min(0%, ${s.y - 45}%) * (var(--sy, 1) - 1))` : `${s.y}%`,
+      width: l === "box" ? `${s.w}%` : `${s.w}px`, ["--d" as string]: `${s.d}s`, ["--dl" as string]: `${s.dl}s` }}
     onPointerDown={edit ? (e) => { e.preventDefault(); const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); drag.current = { l, i, dx: e.clientX - r.left, dy: e.clientY - r.top }; document.body.style.userSelect = "none"; setSel({ l, i }); } : undefined} />;
   const save = (v: GirlMarks | null, done: string) => start(async () => { const r = await saveGirlMarksAction(v); if (r.ok) { setDirty(false); setMsg(done); router.refresh(); } else setMsg("Your editing time ran out. Open it again from Admin → Website → Home page symbols."); });
   const cur = sel ? m[sel.l][sel.i] : null;

@@ -1415,3 +1415,26 @@ html[data-theme=dark] .bh-dash-shot .l{display:none}html[data-theme=dark] .bh-da
 .bt .nd-other span{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#68bbe4}
 .bt .nd-other b{font-size:clamp(17px,1.4vw,20px);font-weight:600}
 @media (max-width:760px){.bt .nd-other{justify-self:start}}
+/* 30 Nov (Alfonso: "on landscape the hero is good enough. When the page is portrait or square, can the elements from the
+   drawing spread out more, and make better use of the space"): from 3:2 down to square, the girl is bigger and rests on the
+   bottom, the buttons drop to the bottom level with her, and the symbols round her spread up and to the left. On a
+   portrait window the words sit at the top and the girl fills the lower part, with her symbols spread into the space between. */
+@media (min-width:761px) and (max-aspect-ratio:3/2){
+  .bh-girl{--sx:1.7;--sy:1.45}
+  .bh-girl.edit{--sx:1;--sy:1}
+  .bh-girl .bg-box{bottom:0;height:min(84%,calc(62vw * 1438 / 1546))}
+  .bh-home .bh-hero{justify-content:flex-start;padding-top:calc(var(--navh,96px) + clamp(16px,4vh,48px))}
+  .bh-home .bh-hero .btns{margin-top:auto}
+  .bh-home .bh-hero{background:radial-gradient(circle min(40vw,58svh) at 74% 62%,#16386a 0%,#0b1d45 55%,#050f2d 100%)}
+}
+@media (min-width:761px) and (max-aspect-ratio:1/1){
+  .bh-girl{--sx:1.45;--sy:1.9}
+  .bh-girl .bg-box{height:min(52%,calc(92vw * 1438 / 1546))}
+  .bh-home .bh-hero .btns{margin-top:clamp(8px,2vh,24px)}
+  .bh-home .bh-hero{background:radial-gradient(circle min(62vw,40svh) at 62% 74%,#16386a 0%,#0b1d45 55%,#050f2d 100%)}
+}
+@media (min-width:761px) and (max-aspect-ratio:5/4) and (min-aspect-ratio:1/1){
+  .bh-girl{--sx:1.9;--sy:1.8}
+  .bh-girl .bg-box{height:min(80%,calc(70vw * 1438 / 1546))}
+}
+@media (min-width:761px) and (max-aspect-ratio:1/1){.bh-girl{--sx:1.25;--sy:1.25}.bh-girl .bg-box{height:min(58%,calc(96vw * 1438 / 1546))}}
