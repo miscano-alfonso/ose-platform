@@ -2282,3 +2282,19 @@ html:has(.adm[data-theme=dark]),html:has(.adm[data-theme=dark]) body{background:
   /* the page's own Tips button: just the icon */
   .adm .main .gv-btn{font-size:0;gap:0;width:34px;height:34px;padding:0;border-radius:50%;justify-content:center}.adm .main .gv-btn svg{width:17px;height:17px}
 }
+/* 30 Nov: a quiz one question at a time, like slides */
+.adm .qz-form.qz-stepping .qz-q{min-height:240px}
+.adm .qz-steps{display:grid;gap:12px;padding:4px 0 24px}
+.adm .qz-prog{height:8px;border-radius:999px;background:var(--track);overflow:hidden}.adm .qz-prog i{display:block;height:100%;background:var(--qc);border-radius:999px;transition:width .25s}
+.adm .qz-nav{display:flex;align-items:center;gap:10px}.adm .qz-nav .abtn{font-size:16px;padding:9px 18px}
+.adm .qz-pos{flex:1;text-align:center;font-weight:600;display:grid}.adm .qz-pos small{font-weight:400;color:var(--muted);font-size:13.5px}
+.adm .qz-dots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.adm .qz-dots button{width:30px;height:30px;border-radius:50%;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);font:600 13px inherit;cursor:pointer}
+.adm .qz-dots button.a{background:color-mix(in srgb,var(--qc) 22%,var(--panel));border-color:var(--qc)}.adm .qz-dots button.on{outline:2px solid var(--qc);outline-offset:2px}
+.adm .qz-rev{display:grid;gap:8px;justify-items:start;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+.adm .qz-rev b{font-size:18px}.adm .qz-rev span{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.adm .qz-jump{border:1px solid var(--bad);color:var(--bad);background:var(--bad-bg);border-radius:999px;padding:3px 10px;font:inherit;font-size:14px;cursor:pointer}
+.adm .qz-form.qz-stepping[data-review="1"]~.qz-steps .qz-dots{display:none}
+@media (prefers-reduced-motion:reduce){.adm .qz-prog i{transition:none}}
+.adm .qz-submit[hidden],.adm .qz-q[hidden]{display:none!important}
+.adm .qz-form.qz-stepping[data-review="1"] .qz-q{min-height:0}

@@ -156,7 +156,13 @@ export async function getWriteSheet(cycleId: string, groupId: string) {
             'term', cs.graded_at::date between c.marks_from and c.marks_to and not outside_round(cw.title, (select t.number from terms t where t.id = c.term_id)), 'assess', exists (select 1 from report_assessment_parts(e.id) p where p.title = cw.title)) order by coalesce(cw.due_at, cs.graded_at))
           from classroom_submissions cs join classroom_coursework cw on cw.id = cs.coursework_id
           where cw.group_id = e.group_id and cs.student_id = e.student_id and cs.state = 'returned' and cs.points is not null and cw.max_points is not null
-            and cs.graded_at::date <= c.marks_to and cs.graded_at::date >= c.marks_to - 330), '[]') as marks
+            and cs.graded_at::date <= c.marks_to and cs.graded_at::date >= c.marks_to - 330
+            and not exists (select 1 from quizzes z where z.coursework_id = cw.coursework_id)), '[]')::jsonb
+        -- 30 Nov: and the class's online quizzes (counted once even when the mark also went to Classroom)
+        || coalesce((select json_agg(json_build_object('pct', round(a.score / a.max_score * 100, 1), 'at', a.submitted_at::date::text,
+            'term', a.submitted_at::date between c.marks_from and c.marks_to, 'assess', false) order by a.submitted_at)
+          from quiz_attempts a join quizzes z on z.id = a.quiz_id where z.group_id = e.group_id and a.student_id = e.student_id and a.max_score > 0
+            and a.submitted_at::date <= c.marks_to and a.submitted_at::date >= c.marks_to - 330), '[]')::jsonb as marks
       from report_entries e join report_cycles c on c.id = e.cycle_id join report_lines rl on rl.id = e.id join students s on s.id = e.student_id cross join lateral report_assessment(e.id) a
       where e.cycle_id = $1 and e.group_id = $2 order by s.first_name, s.last_name`, [cycleId, groupId]);
     return { head, rows };

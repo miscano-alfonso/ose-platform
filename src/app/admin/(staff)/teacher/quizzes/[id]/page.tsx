@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireViewer } from "@/lib/auth";
-import { teacherQuiz, totalMarks } from "@/lib/quizzes";
+import { teacherQuiz, totalMarks, markAnswers } from "@/lib/quizzes";
 import { withSchool } from "@/lib/db";
 import { roundelSrc, subjectColour } from "../../../../../(site)/CourseCard";
 import { QuizView } from "../../../../../(family)/student/quiz/[id]/QuizView";
-import { saveQuizAction, quizOpAction } from "../../../../actions";
+import { saveQuizAction, quizOpAction, tryQuizAction } from "../../../../actions";
 import { QuizEditor } from "./QuizEditor";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +13,7 @@ const when = (d: string) => new Date(d).toLocaleString("en-GB", { day: "numeric"
 const ST: Record<string, [string, string]> = { draft: ["Draft: only you can see it", "mute"], open: ["Open to students", "good"], closed: ["Closed", "info"] };
 
 // 30 Nov: one quiz for its teacher: Edit, Preview (as students see it, with the answers) and Results.
-export default async function QuizPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; ok?: string; err?: string }> }) {
+export default async function QuizPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; ok?: string; err?: string; mode?: string; t?: string }> }) {
   const [{ id }, sp, me] = await Promise.all([params, searchParams, requireViewer()]);
   const t = await teacherQuiz(me.id, id).catch(() => null);
   if (!t) notFound();
@@ -35,10 +35,24 @@ export default async function QuizPage({ params, searchParams }: { params: Promi
       <Link href={href("edit")} aria-current={tab === "edit" ? "true" : undefined}>Edit</Link><Link href={href("preview")} aria-current={tab === "preview" ? "true" : undefined}>Preview</Link>
       <Link href={href("results")} aria-current={tab === "results" ? "true" : undefined}>Results{quiz.status !== "draft" ? ` (${attempts.length}/${students.length})` : ""}</Link></div>
 
-    {tab === "edit" && <section className="card"><QuizEditor id={id} title0={quiz.title} intro0={quiz.intro ?? ""} due0={quiz.due_on ?? ""} show0={quiz.show_answers} questions0={quiz.questions} locked={quiz.status !== "draft"} action={saveQuizAction} />
+    {tab === "edit" && <section className="card"><QuizEditor id={id} title0={quiz.title} intro0={quiz.intro ?? ""} due0={quiz.due_on ?? ""} show0={quiz.show_answers} steps0={quiz.one_at_a_time} questions0={quiz.questions} locked={quiz.status !== "draft"} action={saveQuizAction} />
       {quiz.status === "draft" && <p className="muted" style={{ fontSize: 14, marginBottom: 0 }}>{cls.course_id ? "Opening it adds an assignment with the quiz’s link to the class’s Google Classroom (a draft while test mode is on), and each mark goes to the Classroom gradebook." : "This class has no Google Classroom linked: students find the quiz on their class page."}</p>}</section>}
 
-    {tab === "preview" && <QuizView preview d={{ quiz, cls, attempt: null, enrolled: true }} roundel={roundelSrc(cls.subject, demo)} colour={subjectColour(cls.subject, cls.colour)} />}
+    {tab === "preview" && (() => {
+      // 30 Nov: "With answers" (the teacher's check) or "Try it as a student" (take it, see the mark; nothing is saved)
+      const tryIt = sp.mode === "try";
+      let tried: Record<string, unknown> | null = null;
+      if (tryIt && sp.t) { try { tried = JSON.parse(Buffer.from(sp.t, "base64url").toString()); } catch { tried = null; } }
+      const m = tried ? markAnswers(quiz.questions, tried) : null;
+      const attempt = tried && m ? { score: m.score, max_score: m.max, submitted_at: new Date().toISOString(), answers: tried, marks: m.marks } : null;
+      return <>
+        <div className="segl" role="group" aria-label="Preview" style={{ marginBottom: 12 }}>
+          <Link href={href("preview")} aria-current={!tryIt ? "true" : undefined}>With answers</Link>
+          <Link href={`${href("preview")}&mode=try`} aria-current={tryIt ? "true" : undefined}>Try it as a student</Link></div>
+        {tryIt && attempt && <p><Link className="abtn sm" href={`${href("preview")}&mode=try`}>Try again</Link></p>}
+        {tryIt ? <QuizView trial d={{ quiz, cls, attempt, enrolled: true }} roundel={roundelSrc(cls.subject, demo)} colour={subjectColour(cls.subject, cls.colour)} action={tryQuizAction} />
+          : <QuizView preview d={{ quiz, cls, attempt: null, enrolled: true }} roundel={roundelSrc(cls.subject, demo)} colour={subjectColour(cls.subject, cls.colour)} />}
+      </>; })()}
 
     {tab === "results" && <section className="card" id="results">
       {quiz.status === "draft" ? <p className="empty">Open the quiz to students to see results here.</p> : <>

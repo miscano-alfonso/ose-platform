@@ -9,7 +9,7 @@ const TYPES: [QType, string][] = [["choice", "Multiple choice (one answer)"], ["
 const rid = () => Math.random().toString(36).slice(2, 10);
 const blank = (type: QType = "choice"): Q => ({ id: rid(), type, text: "", marks: 1, ...(type === "choice" ? { options: ["", ""], answer: 0 } : type === "multi" ? { options: ["", "", ""], answer: [] } : type === "number" ? { answer: { value: 0, within: 0 } } : { answer: [] }) });
 
-export function QuizEditor({ id, title0, intro0, due0, show0, questions0, locked, action }: { id: string; title0: string; intro0: string; due0: string; show0: boolean; questions0: Q[]; locked: boolean; action: (f: FormData) => Promise<void> }) {
+export function QuizEditor({ id, title0, intro0, due0, show0, steps0, questions0, locked, action }: { id: string; title0: string; intro0: string; due0: string; show0: boolean; steps0: boolean; questions0: Q[]; locked: boolean; action: (f: FormData) => Promise<void> }) {
   const [qs, setQs] = useState<Q[]>(questions0.length ? questions0 : [blank()]);
   const then = useRef<HTMLInputElement>(null);   // which button was pressed (set before the form is read)
   const set = (i: number, p: Partial<Q>) => setQs((all) => all.map((q, k) => k === i ? { ...q, ...p } : q));
@@ -23,6 +23,7 @@ export function QuizEditor({ id, title0, intro0, due0, show0, questions0, locked
       <label className="fld" style={{ flex: "1 1 320px" }}>Title<input name="title" defaultValue={title0} maxLength={200} required /></label>
       <label className="fld">Due (optional)<input type="date" name="due_on" defaultValue={due0} /></label>
       <label className="chk" style={{ alignSelf: "center" }}><input type="checkbox" name="show_answers" defaultChecked={show0} /> Show the answers once a student finishes</label>
+      <label className="chk" style={{ alignSelf: "center" }}><input type="checkbox" name="one_at_a_time" defaultChecked={steps0} /> One question at a time, like slides</label>
     </div>
     <label className="fld" style={{ display: "block", margin: "10px 0 14px" }}>Introduction (optional)<textarea name="intro" rows={2} defaultValue={intro0} maxLength={2000} placeholder="e.g. 10 minutes. Show your working on paper." style={{ width: "100%" }} /></label>
     {locked && <p className="note">Students can take this quiz now, so its questions and answers are locked. You can still change the title, introduction, due date and explanations.</p>}

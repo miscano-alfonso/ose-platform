@@ -10,7 +10,7 @@ import { myClasses } from "./teacher-area";
 
 export type QType = "choice" | "multi" | "short" | "number";
 export type Question = { id: string; type: QType; text: string; options?: string[]; answer: number | number[] | string[] | { value: number; within: number }; marks: number; explain?: string };
-export type Quiz = { id: string; group_id: string; title: string; intro: string | null; questions: Question[]; status: "draft" | "open" | "closed"; show_answers: boolean; due_on: string | null;
+export type Quiz = { id: string; group_id: string; title: string; intro: string | null; questions: Question[]; status: "draft" | "open" | "closed"; show_answers: boolean; one_at_a_time: boolean; due_on: string | null;
   coursework_id: string | null; classroom_link: string | null; classroom_state: string | null; created_at: string; opened_at: string | null };
 export type QuizClass = { code: string; level: string; subject: string; colour: string; course_id: string | null; teacher: string | null };
 type Q = <T = Record<string, unknown>>(s: string, p?: unknown[]) => Promise<T[]>;
@@ -60,7 +60,7 @@ async function ownClass(userId: string, groupId: string) {
   if (!c) throw new Error("That isn’t one of your classes.");
   return c;
 }
-const QUIZ_COLS = `q.id, q.group_id, q.title, q.intro, q.questions, q.status, q.show_answers, q.due_on::text, q.coursework_id, q.classroom_link, q.classroom_state, q.created_at::text, q.opened_at::text`;
+const QUIZ_COLS = `q.id, q.group_id, q.title, q.intro, q.questions, q.status, q.show_answers, q.one_at_a_time, q.due_on::text, q.coursework_id, q.classroom_link, q.classroom_state, q.created_at::text, q.opened_at::text`;
 const CLASS_SQL = `select g.code, l.name as level, coalesce(sj.short_name, sj.name) as subject, coalesce(sj.colour, '') as colour, g.google_course_id as course_id, u.name as teacher
   from course_groups g join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id left join teachers t on t.id = g.teacher_id left join users u on u.id = t.user_id where g.id = $1`;
 
@@ -102,13 +102,13 @@ export async function createQuiz(userId: string, d: { groupId: string; title: st
     [d.groupId, d.title.trim().slice(0, 200) || "Quiz", d.intro?.trim().slice(0, 2000) || null, JSON.stringify(qs), /^\d{4}-\d{2}-\d{2}$/.test(d.due_on ?? "") ? d.due_on : null, userId])))[0].id;
 }
 /** Save the editor. Questions can only change while it's a draft (marks already given would no longer match). */
-export async function saveQuiz(userId: string, id: string, d: { title: string; intro: string | null; questions: unknown; due_on: string | null; show_answers: boolean }): Promise<string | null> {
+export async function saveQuiz(userId: string, id: string, d: { title: string; intro: string | null; questions: unknown; due_on: string | null; show_answers: boolean; one_at_a_time: boolean }): Promise<string | null> {
   const t = await teacherQuiz(userId, id); if (!t) return "That quiz wasn’t found.";
   const qs = cleanQuestions(d.questions);
   if (t.quiz.status !== "draft" && JSON.stringify(qs.map(({ id, type, options, answer, marks }) => ({ id, type, options, answer, marks }))) !== JSON.stringify(t.quiz.questions.map(({ id, type, options, answer, marks }) => ({ id, type, options, answer, marks }))))
     return "Questions and answers can’t change once students can take the quiz. Close it and make a copy instead.";
-  await withSchool((q) => q(`update quizzes set title = $2, intro = $3, questions = $4, due_on = $5, show_answers = $6, updated_at = now() where id = $1`,
-    [id, d.title.trim().slice(0, 200) || "Quiz", d.intro?.trim().slice(0, 2000) || null, JSON.stringify(qs), /^\d{4}-\d{2}-\d{2}$/.test(d.due_on ?? "") ? d.due_on : null, d.show_answers]));
+  await withSchool((q) => q(`update quizzes set title = $2, intro = $3, questions = $4, due_on = $5, show_answers = $6, one_at_a_time = $7, updated_at = now() where id = $1`,
+    [id, d.title.trim().slice(0, 200) || "Quiz", d.intro?.trim().slice(0, 2000) || null, JSON.stringify(qs), /^\d{4}-\d{2}-\d{2}$/.test(d.due_on ?? "") ? d.due_on : null, d.show_answers, d.one_at_a_time]));
   return null;
 }
 export async function copyQuiz(userId: string, id: string): Promise<string | null> {
@@ -219,4 +219,9 @@ export async function classQuizzes(studentId: string, groupId: string) {
       (select a.score::float from quiz_attempts a where a.quiz_id = z.id and a.student_id = $2) as score,
       (select coalesce(sum((x->>'marks')::int), 0)::int from jsonb_array_elements(z.questions) x) as max
     from quizzes z where z.group_id = $1 and z.status <> 'draft' order by coalesce(z.opened_at, z.created_at) desc limit 20`, [groupId, studentId]));
+}
+
+/** 30 Nov: a class's quizzes on the teacher's class page: done of how many, average. */
+export async function classQuizSummary(userId: string, groupId: string) {
+  return (await teacherQuizzes(userId)).filter((z) => z.group_id === groupId);
 }

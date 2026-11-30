@@ -14,13 +14,14 @@ type Ctx = {
   previous: { cycle: string; klass: string; comment: string; effort: number | null; working: number | null; predicted: number | null }[];
   work: { title: string; due: string | null; max: number | null; points: number | null; state: string; late: boolean; missing: boolean; rubric: unknown }[];
   rewards: { points: number; reason: string; on: string }[];
+  quizzes: { title: string; score: number; max: number; on: string }[];   // 30 Nov: online quizzes in the class
   att: number | null; lessons: number; gender: string | null;
   style: string[];   // the teacher's own writing (their earlier report comments, messages to families, class-chat posts), to match their voice
 };
 
 async function context(actor: { id: string; role: string }, entryId: string): Promise<Ctx | null> {
   return withSchool(async (q) => {
-    const e = (await q<Omit<Ctx, "previous" | "work" | "rewards" | "style"> & { student_id: string; teacher_user: string | null; teacher_id: string | null }>(`
+    const e = (await q<Omit<Ctx, "previous" | "work" | "rewards" | "style" | "quizzes"> & { student_id: string; teacher_user: string | null; teacher_id: string | null }>(`
       select e.student_id, nullif(s.gender, '') as gender, t.user_id as teacher_user, t.id as teacher_id, s.first_name || ' ' || s.last_name as student, coalesce(nullif(s.known_as, ''), s.first_name) as first, l.name || ' ' || sj.name as klass,
         c.name as cycle, coalesce(tu.name, '') as teacher, (l.name ilike '%GCSE%' and l.name not ilike 'Pre-%' and pp.year_of_course >= pp.course_years) as gcse, e.group_id, c.marks_from::text, c.comments_due::text,
         (select round(100.0 * count(*) filter (where m.mark in ('present','late')) / nullif(count(*) filter (where m.mark <> 'approved_absence'), 0))::int
@@ -40,7 +41,11 @@ async function context(actor: { id: string; role: string }, entryId: string): Pr
         (coalesce(cs.state::text, 'assigned') = 'assigned' and cw.due_at < now()) as missing, cs.rubric
       from classroom_coursework cw left join classroom_submissions cs on cs.coursework_id = cw.id and cs.student_id = $1
       where cw.group_id = $2 and coalesce(cw.due_at::date, cw.created_at::date) between $3::date - 14 and $4::date + 7
+        and not exists (select 1 from quizzes z where z.coursework_id = cw.coursework_id)
       order by cw.due_at nulls last limit 25`, [e.student_id, e.group_id, e.marks_from, e.comments_due]);
+    const quizzes = await q<Ctx["quizzes"][number]>(`select z.title, a.score::float as score, a.max_score::float as max, a.submitted_at::date::text as on
+      from quiz_attempts a join quizzes z on z.id = a.quiz_id where a.student_id = $1 and z.group_id = $2 and a.submitted_at::date between $3::date - 14 and $4::date + 7
+      order by a.submitted_at limit 15`, [e.student_id, e.group_id, e.marks_from, e.comments_due]).catch(() => []);
     const rewards = await q<Ctx["rewards"][number]>(`select points, reason, awarded_on::text as on from reward_points
       where student_id = $1 and group_id = $2 and awarded_on >= $3::date - 14 order by awarded_on desc limit 15`, [e.student_id, e.group_id, e.marks_from]);
     // the teacher's own words, newest first: report comments for other students, messages to parents, class-chat posts
@@ -52,7 +57,7 @@ async function context(actor: { id: string; role: string }, entryId: string): Pr
          where th.teacher_id = $1 and m.sender = 'teacher' and char_length(m.body) > 60 order by m.created_at desc limit 4)
       union all (select cm.body, cm.created_at from student_chat_messages cm where cm.sender_teacher_id = $1 and char_length(cm.body) > 40 order by cm.created_at desc limit 4)
       order by 2 desc limit 10`, [e.teacher_id, e.student_id, e.group_id]).catch(() => [])).map((r) => r.t.slice(0, 500)) : [];   // 27 Nov: this subject's comments first
-    return { ...e, previous, work, rewards, style };
+    return { ...e, previous, work, rewards, style, quizzes };
   });
 }
 
@@ -90,6 +95,7 @@ export async function draftComment(actor: { id: string; role: string }, entryId:
     `Scores chosen by the teacher (1-5, 5 = exceeding): effort ${scores.effort ?? "not chosen yet"}, progress ${scores.progress ?? "not chosen yet"}.${c.gcse ? ` GCSE grades: working ${scores.working ?? "-"}, predicted ${scores.predicted ?? "-"}.` : ""}`,
     c.lessons ? `Attendance this term: ${c.att != null && c.att >= 95 ? "excellent" : c.att != null && c.att >= 85 ? "good" : "some lessons missed"} (${c.lessons} lessons registered).` : "",
     c.work.length ? `Classroom work this term:\n${c.work.map((w) => `- "${w.title}"${w.due ? `, due ${w.due}` : ""}: ${w.state === "returned" ? `marked${pct(w)}` : w.state === "turned_in" ? "handed in, not marked yet" : w.missing ? "not handed in" : "not due yet"}${w.late ? ", handed in late" : ""}${w.rubric ? `; rubric: ${JSON.stringify(w.rubric).slice(0, 400)}` : ""}`).join("\n")}` : "No Classroom work recorded this term.",
+    c.quizzes.length ? `Online quizzes this term (marked automatically):\n${c.quizzes.map((z) => `- "${z.title}" on ${z.on}: ${z.score}/${z.max} (${Math.round(z.max ? z.score / z.max * 100 : 0)}%)`).join("\n")}` : "",
     c.rewards.length ? `Reward points from the teacher, with reasons:\n${c.rewards.map((r) => `- ${r.on}: +${r.points} for "${r.reason}"`).join("\n")}` : "",
     chat.length ? `Things ${c.first} wrote in the lesson chat (Google Meet) recently, as evidence of how they take part:\n${chat.map((l) => `- ${l.day}: "${l.text}"`).join("\n")}` : "",
     // 27 Nov (Alfonso: "the comments should not all sound the same for each subject"): this class's earlier reports to build on, others as background

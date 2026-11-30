@@ -2285,7 +2285,7 @@ export async function saveQuizAction(f: FormData): Promise<void> {
   const id = str(f, "id", 40); const me = await quizTeacher(id);
   const { saveQuiz, openQuiz } = await import("@/lib/quizzes");
   let qs: unknown = []; try { qs = JSON.parse(String(f.get("questions") ?? "[]")); } catch { quizBack(id, "The questions couldn’t be read. Try again.", true); }
-  const err = await saveQuiz(me.id, id, { title: str(f, "title", 200), intro: String(f.get("intro") ?? "").slice(0, 2000) || null, questions: qs, due_on: str(f, "due_on", 10) || null, show_answers: f.get("show_answers") === "on" });
+  const err = await saveQuiz(me.id, id, { title: str(f, "title", 200), intro: String(f.get("intro") ?? "").slice(0, 2000) || null, questions: qs, due_on: str(f, "due_on", 10) || null, show_answers: f.get("show_answers") === "on", one_at_a_time: f.get("one_at_a_time") === "on" });
   if (err) quizBack(id, err, true);
   if (str(f, "then") === "open") {
     const h = await headers(); const { siteBase } = await import("@/lib/social");
@@ -2304,4 +2304,12 @@ export async function quizOpAction(f: FormData): Promise<void> {
   if (op === "reset") { const e = await Z.resetAttempt(me.id, id, str(f, "attempt", 40)); quizBack(id, e ?? "Done: the student can take it again.", !!e, "#results"); }
   if (op === "resync") { const n = await Z.resyncQuiz(me.id, id); quizBack(id, n ? `${n} mark${n === 1 ? "" : "s"} sent to Classroom.` : "No marks could be sent: see the notes beside each student.", !n, "#results"); }
   quizBack(id, "Nothing changed.", true);
+}
+/** 30 Nov: the teacher tries the quiz as a student: it's marked, nothing is saved, and the result shows in Preview. */
+export async function tryQuizAction(f: FormData): Promise<void> {
+  await requireViewer();
+  const id = str(f, "quiz", 40), answers: Record<string, unknown> = {};
+  for (const k of new Set([...f.keys()].filter((k) => k.startsWith("q_")))) {
+    if (k.endsWith("[]")) answers[k.slice(2, -2)] = f.getAll(k).map((x) => String(x).slice(0, 10)); else answers[k.slice(2)] = String(f.get(k) ?? "").slice(0, 200); }
+  redirect(`/admin/teacher/quizzes/${id}?tab=preview&mode=try&t=${Buffer.from(JSON.stringify(answers)).toString("base64url")}`);
 }
