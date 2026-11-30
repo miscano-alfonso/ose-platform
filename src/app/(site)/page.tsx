@@ -87,7 +87,7 @@ async function BentoHome({ txt }: { txt: Record<string, string> }) {
       {/* 30 Nov (Alfonso): calls to action for the Parent and Student Dashboards (the introduction pages) */}
       <div className="bh-three bh-two bh-dash">
       {([["parent", "Parent Dashboards", "Lessons, attendance, payments, reports and messages, all in one place →"],
-        ["student", "Student Dashboards", "Your lessons, work, marks, quizzes and rewards, all in one place →"]] as const).map(([r, k, b]) =>
+        ["student", "Student Dashboards", "Your timetable, classes and resources, all in one place →"]] as const).map(([r, k, b]) =>
         <Link key={r} className={`bh-t bh-cta bh-dash-${r}`} href={`/newdashboard/${r}`}><p className="k">{k}</p><b>{b}</b>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <span className="bh-dash-shot" aria-hidden="true"><img className="l" src={`/newdashboard/${r}-home-light.webp`} alt="" loading="lazy" width={1600} height={1000} /><img className="d" src={`/newdashboard/${r}-home-dark.webp`} alt="" loading="lazy" width={1600} height={1000} /></span></Link>)}

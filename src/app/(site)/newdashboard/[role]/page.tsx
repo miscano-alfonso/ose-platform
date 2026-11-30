@@ -53,6 +53,9 @@ export default async function NewDashboard({ params }: { params: Promise<{ role:
           <h1>{p.title}</h1>
           <p>{p.lead}</p>
         </div>
+        {/* 30 Nov (Alfonso): the parent and student pages link to each other */}
+        {(p.role === "parent" || p.role === "student") && (() => { const o = p.role === "parent" ? "student" : "parent", op = page(o)!;
+          return <a className="nd-other" href={`/newdashboard/${o}`}><span>{o === "parent" ? "For parents" : "For students"}</span><b>{op.title} →</b></a>; })()}
       </div>
     </div></section>
     <div className="s-sec nd-body"><div className="wrap">

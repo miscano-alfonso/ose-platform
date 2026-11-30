@@ -1408,3 +1408,10 @@ html[data-theme=dark] .bt .nd-d{display:block}html[data-theme=dark] .bt .nd-l{di
 @media (prefers-color-scheme:dark){html:not([data-theme=light]) .bh-dash-shot .l{display:none}html:not([data-theme=light]) .bh-dash-shot .d{display:block}}
 html[data-theme=dark] .bh-dash-shot .l{display:none}html[data-theme=dark] .bh-dash-shot .d{display:block}
 @media (max-width:760px){.bh-dash{grid-template-columns:minmax(0,1fr)}}
+/* 30 Nov: the parent and student introduction pages link to each other (bottom right of the header) */
+.bt .nd-hgrid{align-items:end}
+.bt .nd-other{display:grid;gap:2px;justify-items:start;padding:14px 20px;border-radius:18px;border:1px solid rgba(104,187,228,.45);background:rgba(104,187,228,.1);color:#fff;text-decoration:none;transition:background .15s,transform .15s}
+.bt .nd-other:hover{background:rgba(104,187,228,.22);transform:translateY(-2px)}
+.bt .nd-other span{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#68bbe4}
+.bt .nd-other b{font-size:clamp(17px,1.4vw,20px);font-weight:600}
+@media (max-width:760px){.bt .nd-other{justify-self:start}}
