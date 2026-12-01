@@ -100,8 +100,8 @@ export function StyleBuilder({ saved, kind = "site", who = "admin", own = false,
       </details>
       {STYLE_GROUPS.map((g) => <details key={g} className="sb-grp" open={g === "Headings"} onToggle={g === "Navigation & buttons" ? (e) => setNavOpen(e.currentTarget.open) : undefined}>
         <summary>{g}</summary>
-        {TOKENS.filter((t) => t.group === g).map((t) => {
-          const v = styles[device][t.id]; const seen = t.choices ? t.dflt : sizes[t.id]; const shown = v ?? seen ?? Math.round((t.min + t.max) / 2);
+        {TOKENS.filter((t) => t.group === g && (!t.only || t.only === device)).map((t) => {
+          const v = styles[device][t.id]; const seen = t.choices || t.noCss ? t.dflt : t.upTo ? (styles.desktop.nav ?? sizes.nav) != null ? Math.round((styles.desktop.nav ?? sizes.nav)! * 0.85 * 2) / 2 : undefined : sizes[t.id]; const shown = v ?? seen ?? Math.round((t.min + t.max) / 2);
           const off = v == null && seen == null;
           return <div key={t.id} className={`sb-row${v != null ? " set" : ""}`}>
             <div className="sb-lab"><label htmlFor={`sb-${t.id}`}>{t.label}</label>{t.hint && <small>{t.hint}</small>}{off && <small>Not on this preview page</small>}</div>
@@ -109,7 +109,7 @@ export function StyleBuilder({ saved, kind = "site", who = "admin", own = false,
             : <><input id={`sb-${t.id}`} type="range" min={t.min} max={t.max} step={t.step} value={shown} onChange={(e) => set(t.id, Number(e.target.value))} />
             <span className="sb-val">{off ? "–" : t.unit ? `${Math.round(shown * 10) / 10}px` : Math.round(shown * 100) / 100}</span></>}
             {v != null ? <button type="button" className="abtn sm" onClick={() => set(t.id, null)} title="Back to the default">Reset</button> : <span className="sb-def">Default</span>}
-            {t.prop === "font-size" && FontPick({ id: t.id, def: HEAD_IDS.test(t.id) ? "Same as headings font" : `Same as ${noun} font` })}
+            {t.prop === "font-size" && !t.upTo && FontPick({ id: t.id, def: HEAD_IDS.test(t.id) ? "Same as headings font" : `Same as ${noun} font` })}
           </div>;
         })}
       </details>)}

@@ -44,7 +44,10 @@ export type StyleToken = { id: string; group: string; label: string; hint?: stri
   /** a pick-list instead of a slider: each value and its label, and the CSS each one writes */
   choices?: { v: number; label: string; css: string }[]; dflt?: number; important?: boolean;
   /** the width the item changes to its phone version at, when that isn't 820px (the website menu turns into a list at 1080px) */
-  bp?: number };
+  bp?: number;
+  /** 1 Dec: shown for one device only */ only?: Device;
+  /** 1 Dec: a setting that writes no CSS of its own (e.g. a screen width other settings use) */ noCss?: boolean;
+  /** 1 Dec: applies only on screens from `from` px up to the width saved in token `to` (or that token's default) */ upTo?: { from: number; to: string } };
 
 export const STYLE_GROUPS = ["Headings", "Text", "Navigation & buttons", "Spacing"] as const;
 
@@ -65,6 +68,9 @@ export const STYLE_TOKENS: StyleToken[] = [
   { id: "footer", group: "Text", label: "Footer text", sel: ".s-foot", prop: "font-size", min: 11, max: 22, step: 0.5, unit: "px" },
 
   { id: "nav", group: "Navigation & buttons", label: "Menu links", hint: "On phones and tablets: the text in the opened menu list", sel: ".s-nav .s-links, .s-nav .s-links a", prop: "font-size", min: 10, max: 28, step: 0.5, unit: "px", bp: 1080 },
+  // 1 Dec (Alfonso asked for 1180px; at the menu size he set it wraps up to ~1230px, so it starts at 1240px), the menu links get smaller so they stay on one line
+  { id: "nav_squeeze_w", group: "Navigation & buttons", label: "Smaller menu below this width", hint: "On screens narrower than this (down to 1081px, where the menu becomes a list), the menu links use the size below so they stay on one line", sel: ".s-nav .s-links", prop: "--nav-squeeze-w", min: 1100, max: 1600, step: 10, unit: "px", dflt: 1240, only: "desktop", noCss: true },
+  { id: "nav_squeeze", group: "Navigation & buttons", label: "Menu links below that width", hint: "Not set: 85% of the menu links size. It shrinks a little more as the window narrows. The preview is 1440px wide, so make your browser window narrower to see it on the site", sel: ".s-nav .s-links, .s-nav .s-links a", prop: "font-size", min: 10, max: 28, step: 0.5, unit: "px", only: "desktop", upTo: { from: 1081, to: "nav_squeeze_w" } },
   { id: "nav_gap", group: "Navigation & buttons", label: "Space between menu links", hint: "On phones and tablets: the space between the rows of the opened menu list", sel: ".s-nav .s-links", prop: "--nav-gap", min: 0, max: 60, step: 1, unit: "px", bp: 1080 },
   { id: "logo_h", group: "Navigation & buttons", label: "Logo size", hint: "Height of the logo in the menu bar", sel: ".s-logo img", prop: "height", min: 24, max: 160, step: 1, unit: "px", important: true },
   { id: "nav_depth", group: "Navigation & buttons", label: "Menu bar depth", hint: "Space above and below the logo and menu", sel: ".s-nav .wrap", prop: "padding-block", min: 4, max: 80, step: 1, unit: "px", important: true },
@@ -163,6 +169,20 @@ export function stylesCss(s: SiteStyles, kind: StyleKind = "site"): string {
   for (const d of ["desktop", "phone"] as Device[]) {
     const byMedia = new Map<string, string[]>();
     for (const t of tokens) {
+      if (t.noCss) continue;
+      if (t.upTo) {   // 1 Dec: e.g. the smaller menu between 1081px and the chosen width
+        if (d !== "desktop") continue;
+        const base = tokens.find((x) => x.id === "nav" && t.id === "nav_squeeze") ? s.desktop.nav : undefined;
+        const v = s.desktop[t.id] ?? (base != null ? Math.round(base * 0.85 * 2) / 2 : undefined);
+        if (v == null) continue;
+        const top = s.desktop[t.upTo.to] ?? tokens.find((x) => x.id === t.upTo!.to)?.dflt; if (!top) continue;
+        const media = `(min-width:${t.upTo.from}px) and (max-width:${top}px)`;
+        // the size shrinks a little more as the window narrows (v at the chosen width), and the links sit closer, so they stay on one line
+        const fluid = `min(${v}px,${Math.round(v / top * 100 * 1000) / 1000}vw)`;
+        byMedia.set(media, [...(byMedia.get(media) ?? []), `${pre(t.sel)}{${t.prop}:${t.prop === "font-size" ? fluid : `${v}${t.unit}`}${t.important ? "!important" : ""}}`,
+          ...(t.id === "nav_squeeze" ? [`${pre(".s-nav .s-links a")}{padding-left:6px!important;padding-right:6px!important}`] : [])]);
+        continue;
+      }
       if (s[d]?.[t.id] == null) continue;
       const media = t.bp ? (d === "phone" ? `(max-width:${t.bp}px)` : `(min-width:${t.bp + 1}px)`) : MEDIA[d];
       const rule = `${pre(t.sel)}{${t.choices ? (t.choices.find((c) => c.v === s[d][t.id])?.css ?? "") : `${t.prop}:${s[d][t.id]}${t.unit}${t.important ? "!important" : ""}`}}`;
