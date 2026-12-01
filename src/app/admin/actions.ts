@@ -1631,7 +1631,7 @@ export async function saveAutomationAction(f: FormData): Promise<void> {
   const me = await requireStaff();
   const A = await import("@/lib/automations");
   const key = str(f, "key", 40), m = str(f, "minutes", 6);
-  const d = { enabled: f.get("enabled") === "on", subject: str(f, "subject", 200), body: String(f.get("body") ?? "").slice(0, 5000), minutes: m === "" ? null : Number(m), to_parent: f.get("to_parent") === "on", to_student: f.get("to_student") === "on" };
+  const d = { enabled: f.get("enabled") === "on", subject: str(f, "subject", 200), body: String(f.get("body") ?? "").slice(0, 5000), minutes: m === "" ? null : Number(m), to_parent: f.get("to_parent") === "on", to_student: f.get("to_student") === "on", footer: f.getAll("foot").map(String) };
   if (f.get("test")) {
     const r = await A.testAutomation(key, { name: me.name, email: me.email }, d);
     redirect(`/admin/automations?open=${key}&${r.ok ? "ok=" + encodeURIComponent(`Test sent to ${me.email}.`) : "err=" + encodeURIComponent(r.error ?? "Couldn’t send the test.")}#${key}`);

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireStaff } from "@/lib/auth";
-import { automations } from "@/lib/automations";
+import { automations, withFooter } from "@/lib/automations";
 import { approvals, approvalState, sampleVars, wordingHash } from "@/lib/automation-review";
 import { emailDesign, senderName } from "@/lib/email";
 import { approveAutomationAction } from "../../../actions";
@@ -65,7 +65,7 @@ export default async function ReviewAutomations({ searchParams }: { searchParams
               <textarea name="note" rows={3} maxLength={1000} required placeholder="What should change? e.g. say “lesson” not “session”" className="mini" style={{ width: "100%" }} defaultValue={r.st === "changes" ? r.a?.note : ""} />
               <button className="abtn" type="submit">Ask for changes</button></form></details>}
         </div>
-        <EmailPreview design={design} from={from} vars={sampleVars(r.key, design.school, base)} sample={{ subject: r.subject, body: r.body }} />
+        <EmailPreview design={design} from={from} vars={sampleVars(r.key, design.school, base)} sample={{ subject: r.subject, body: withFooter(r.body, r.footer) }} />
       </section>; })}
     <p className="note">Examples use made-up details (Laura and Sam). Real emails fill in each family’s own names, class, dates and links. “Send me a test” on the other tab sends one to your inbox.</p>
   </>;

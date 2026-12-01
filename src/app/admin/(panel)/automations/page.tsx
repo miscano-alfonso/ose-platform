@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { automations, DEFS, SEND_NOW_KEYS, sendNowCandidates } from "@/lib/automations";
+import { automations, DEFS, FOOTERS, SEND_NOW_KEYS, sendNowCandidates } from "@/lib/automations";
 import { saveAutomationAction, runAutomationsAction, sendAllTestsAction, sendNowAction } from "../../actions";
 import { emailDesign, senderName } from "@/lib/email";
 import { EmailPreview } from "../../EmailPreview";
@@ -18,6 +18,7 @@ export default async function Automations({ searchParams }: { searchParams: Prom
   const toApprove = rows.filter((r) => st[r.key] !== "approved").length;
   const AP = { approved: ["good", "Approved"], changed: ["warn", "Changed since approved"], changes: ["bad", "Changes asked for"], none: ["mute", "Not approved"] } as const;
   const on = rows.filter((r) => r.enabled).length;
+  const foots = FOOTERS.map((x) => ({ id: x.id, label: x.label, text: x.text() }));   // 1 Dec: footer lines to tick
   const canNow = (k: string) => (SEND_NOW_KEYS as readonly string[]).includes(k);
   const nowList = sp.now && canNow(sp.now) ? await sendNowCandidates(sp.now) : null;   // 1 Dec: Send now, who it would go to
   return <>
@@ -54,8 +55,11 @@ export default async function Automations({ searchParams }: { searchParams: Prom
           <FieldInserter fields={r.fields} />
           <label className="fld">Message<textarea name="body" defaultValue={r.body} rows={8} maxLength={5000} required className="mini" style={{ width: "100%" }} /></label>
           <p className="note" style={{ margin: 0 }}>Links show as words in the email (e.g. “Join Google Meet”). Words between ** ** are bold.</p>
+          <fieldset className="foot-opts"><legend>Footer: add after the message</legend>
+            {foots.map((x) => <label key={x.id} className="chk"><input type="checkbox" name="foot" value={x.id} defaultChecked={r.footer.includes(x.id)} /> <span>{x.label}<small>{x.text.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")}</small></span></label>)}
+          </fieldset>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button className="abtn pri" type="submit">Save</button><button className="abtn" type="submit" name="test" value="1">Send me a test</button></div>
-        </div><EmailPreview design={design} from={from} vars={sampleVars(r.key, design.school, base)} /></form>
+        </div><EmailPreview design={design} from={from} vars={sampleVars(r.key, design.school, base)} footers={foots} /></form>
       </details>
       {sp.now === r.key && nowList && <form action={sendNowAction} className="sn-box">
         <input type="hidden" name="key" value={r.key} />

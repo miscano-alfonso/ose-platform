@@ -11,7 +11,21 @@ import { classroomUrl } from "./week-timetable";
 // Brevo for the exact minute (Brevo holds scheduled emails up to 72 hours ahead, so timed reminders are booked up to 2 days ahead).
 
 type Q = <T = Record<string, unknown>>(s: string, p?: unknown[]) => Promise<T[]>;
-type Cfg = { enabled: boolean; subject: string; body: string; minutes: number | null; to_parent: boolean; to_student: boolean };
+type Cfg = { enabled: boolean; subject: string; body: string; minutes: number | null; to_parent: boolean; to_student: boolean; footer?: string[] };
+
+// 1 Dec (Alfonso): footer lines the school can tick for each automatic email (added after the message).
+const SITE = () => (process.env.SITE_URL || "").replace(/\/$/, "");
+export const FOOTERS: { id: string; label: string; text: () => string }[] = [
+  { id: "auto", label: "This is an automated email: tell us if anything is wrong",
+    text: () => `This is an automated email. If any of the information in it is wrong, please let us know by replying to this email${SITE() ? ` or [contacting us](${SITE()}/contact)` : ""}.` },
+  { id: "private", label: "Meant only for them: tell us if it reached the wrong person", text: () => "This email is meant only for the person it’s addressed to. If it reached you by mistake, please let us know and delete it." },
+  { id: "settings", label: "How to choose which emails they get", text: () => "You can choose which emails you get under Settings in your dashboard." },
+];
+/** The message with the ticked footer lines after it. */
+export const withFooter = (body: string, footer: string[] | null | undefined) => {
+  const lines = FOOTERS.filter((f) => (footer ?? []).includes(f.id)).map((f) => f.text());
+  return lines.length ? `${body.trimEnd()}\n\n—\n${lines.join("\n")}` : body;
+};
 export type Timing = { label: string; unit: "minutes" | "hours" | "days"; default: number } | null;
 export type AutoDef = { key: string; name: string; when: string; timing: Timing; to_parent: boolean; to_student: boolean; to_teacher?: boolean; parent_only?: boolean; subject: string; body: string; fields: string[]; default_on?: boolean };
 
@@ -127,11 +141,11 @@ export const DEFS: AutoDef[] = [
     body: "Hello {{teacher}},\n\nA reminder that this handed-in work needs marking and returning in Google Classroom within the 7-day turnaround:\n\n{{list}}\n\nWork comes off this list once it’s returned to the student in Classroom. Your dashboard shows the countdown: {{dashboard_link}}\n\nThank you,\n{{school}}" },
 ];
 
-export type AutoRow = AutoDef & { enabled: boolean; minutes: number | null; custom: boolean; sent7: number; scheduled: number; failed7: number };
+export type AutoRow = AutoDef & { enabled: boolean; minutes: number | null; footer: string[]; custom: boolean; sent7: number; scheduled: number; failed7: number };
 export type SendRow = { key: string; to: string; at: string; status: string; ref: string; error: string | null };
 export async function automations(): Promise<{ rows: AutoRow[]; ready: boolean; recent: SendRow[] }> {
   const { saved, stats, recent } = await withSchool(async (q) => ({
-    saved: await q<Cfg & { key: string }>(`select key, enabled, subject, body, minutes, to_parent, to_student from automations`),
+    saved: await q<Cfg & { key: string }>(`select key, enabled, subject, body, minutes, to_parent, to_student, footer from automations`),
     stats: await q<{ key: string; sent7: number; scheduled: number; failed7: number }>(`select key, count(*) filter (where status = 'sent' and created_at > now() - interval '7 days')::int as sent7,
       count(*) filter (where status = 'scheduled' and scheduled_for > now())::int as scheduled, count(*) filter (where status = 'failed' and created_at > now() - interval '7 days')::int as failed7
       from automation_sends group by key`),
@@ -140,19 +154,20 @@ export async function automations(): Promise<{ rows: AutoRow[]; ready: boolean; 
   }));
   return { ready: await emailReady(), recent, rows: DEFS.map((d) => { const r = saved.find((x) => x.key === d.key), st = stats.find((x) => x.key === d.key);
     return { ...d, enabled: r?.enabled ?? d.default_on ?? false, subject: r?.subject ?? d.subject, body: r?.body ?? d.body, minutes: r ? r.minutes : d.timing?.default ?? null,
-      to_parent: r?.to_parent ?? d.to_parent, to_student: r?.to_student ?? d.to_student, custom: !!r, sent7: st?.sent7 ?? 0, scheduled: st?.scheduled ?? 0, failed7: st?.failed7 ?? 0 }; }) };
+      to_parent: r?.to_parent ?? d.to_parent, to_student: r?.to_student ?? d.to_student, footer: r?.footer ?? [], custom: !!r, sent7: st?.sent7 ?? 0, scheduled: st?.scheduled ?? 0, failed7: st?.failed7 ?? 0 }; }) };
 }
 
-export async function saveAutomation(actorId: string, key: string, d: { enabled: boolean; subject: string; body: string; minutes: number | null; to_parent: boolean; to_student: boolean }): Promise<string | null> {
+export async function saveAutomation(actorId: string, key: string, d: { enabled: boolean; subject: string; body: string; minutes: number | null; to_parent: boolean; to_student: boolean; footer?: string[] }): Promise<string | null> {
   const def = DEFS.find((x) => x.key === key); if (!def) return "Unknown automation.";
   if (!d.subject.trim() || !d.body.trim()) return "Write a subject and a message.";
   if (def.parent_only) d = { ...d, to_student: false, to_parent: true };   // e.g. Attendance this week goes to parents only
   if (!def.to_teacher && !d.to_parent && !d.to_student) return "Choose who it goes to.";
   const minutes = def.timing ? Math.max(0, Math.min(def.timing.unit === "days" ? 14 : def.timing.unit === "hours" ? 72 : 1440, Math.round(d.minutes ?? def.timing.default))) : null;
   await withSchool(async (q) => {
-    await q(`insert into automations (school_id, key, enabled, subject, body, minutes, to_parent, to_student, updated_by) values (current_school(), $1, $2, $3, $4, $5, $6, $7, $8)
+    await q(`insert into automations (school_id, key, enabled, subject, body, minutes, to_parent, to_student, updated_by, footer) values (current_school(), $1, $2, $3, $4, $5, $6, $7, $8, $9)
       on conflict (school_id, key) do update set enabled = excluded.enabled, subject = excluded.subject, body = excluded.body, minutes = excluded.minutes,
-        to_parent = excluded.to_parent, to_student = excluded.to_student, updated_at = now(), updated_by = excluded.updated_by`, [key, d.enabled, d.subject.trim(), d.body.trim(), minutes, d.to_parent, d.to_student, actorId]);
+        to_parent = excluded.to_parent, to_student = excluded.to_student, updated_at = now(), updated_by = excluded.updated_by, footer = excluded.footer`,
+      [key, d.enabled, d.subject.trim(), d.body.trim(), minutes, d.to_parent, d.to_student, actorId, (d.footer ?? []).filter((x) => FOOTERS.some((f) => f.id === x))]);
     await q(`insert into audit_log (school_id, actor_user_id, action, entity, entity_id, detail) values (current_school(), $1, 'save', 'automation', null, $2)`, [actorId, JSON.stringify({ key, enabled: d.enabled })]);
   });
   return null;
@@ -213,9 +228,9 @@ export async function runAutomations(limit = 150): Promise<{ sent: number }> {
   await holdBooked().catch((e) => console.error("test mode", e));   // test mode: take back reminders booked for families before it was switched on
   const budget = { n: limit };
   await withSchool(async (q) => {
-    const saved = await q<Cfg & { key: string }>(`select key, enabled, subject, body, minutes, to_parent, to_student from automations`);
+    const saved = await q<Cfg & { key: string }>(`select key, enabled, subject, body, minutes, to_parent, to_student, footer from automations`);
     // 27 Nov: an automation that's on by default (e.g. payment chase) runs with its standard wording until the school saves it
-    const cfg = (key: string): Cfg | null => { const r = saved.find((s) => s.key === key); if (r) return r.enabled ? r : null;
+    const cfg = (key: string): Cfg | null => { const r = saved.find((s) => s.key === key); if (r) return r.enabled ? { ...r, body: withFooter(r.body, r.footer) } : null;
       const d = DEFS.find((x) => x.key === key); return d?.default_on ? { enabled: true, subject: d.subject, body: d.body, minutes: d.timing?.default ?? null, to_parent: d.to_parent, to_student: d.to_student } : null; };
     const [sc] = await q<{ name: string; base: string | null }>(`select name, (select value #>> '{}' from social_kv where key = 'base') as base from schools where id = current_school()`).catch(() => [{ name: "OH-SO ED", base: null }]);
     const school = sc?.name ?? "OH-SO ED", base = (process.env.SITE_URL || sc?.base || "").replace(/\/$/, ""), book = base ? `${base}/courses` : "our website", tasterLink = base ? `${base}/taster` : "our website";
@@ -534,8 +549,8 @@ export async function runAutomations(limit = 150): Promise<{ sent: number }> {
  *  whether the office's "Email the class" tick starts ticked (unless the automation is saved as switched off). */
 export async function lessonChangeEmail(key: "lesson_moved" | "lesson_cancelled"): Promise<{ subject: string; body: string; to_parent: boolean; to_student: boolean; on: boolean }> {
   const d = DEFS.find((x) => x.key === key)!;
-  const r = (await withSchool((q) => q<Cfg>(`select enabled, subject, body, minutes, to_parent, to_student from automations where key = $1`, [key])).catch(() => []))[0];
-  return { subject: r?.subject ?? d.subject, body: r?.body ?? d.body, to_parent: r?.to_parent ?? d.to_parent, to_student: r?.to_student ?? d.to_student, on: r ? r.enabled : true };
+  const r = (await withSchool((q) => q<Cfg>(`select enabled, subject, body, minutes, to_parent, to_student, footer from automations where key = $1`, [key])).catch(() => []))[0];
+  return { subject: r?.subject ?? d.subject, body: r ? withFooter(r.body, r.footer) : d.body, to_parent: r?.to_parent ?? d.to_parent, to_student: r?.to_student ?? d.to_student, on: r ? r.enabled : true };
 }
 export const fillEmail = (t: string, v: Record<string, string>) => fill(t, v);
 export const fillBody = (t: string, v: Record<string, string>) => fill(linkWords(t), v);
@@ -550,14 +565,14 @@ export async function cancelLessonReminders(eventId: string) {
 }
 
 /** Send a test of one automation to the signed-in admin, with example details. */
-export async function testAutomation(key: string, to: Recipient, d: { subject: string; body: string }) {
+export async function testAutomation(key: string, to: Recipient, d: { subject: string; body: string; footer?: string[] }) {
   const school = (await withSchool((q) => q<{ name: string }>(`select name from schools where id = current_school()`)))[0]?.name ?? "OH-SO ED";
   const vars = { parent: to.name.split(" ")[0], child: "Sam", class: "KS3 Maths", date: fmtDate(new Date(Date.now() + 864e5).toISOString().slice(0, 10)), time: "16:00", teacher: "Becky",
     meet_link: "https://meet.google.com/abc-defg-hij", book_link: (process.env.SITE_URL || "") + "/courses", amount: "£150.00", hours: "48", report: "Term 1 Progress Report", school,
     how: "collected by Direct Debit", payments_link: (process.env.SITE_URL || "") + "/parent/payments", count: "2 pieces of work", list: "• Essay plan (iGCSE English Language) · 3 to mark · 2 days left\n• Poetry comparison (iGCSE English Language) · 1 to mark · 1 day overdue", dashboard_link: (process.env.SITE_URL || "") + "/admin/teacher" };
   const { sampleVars } = await import("./automation-review");   // 27 Nov: the same examples as the previews, for anything not set above
   const all = { ...sampleVars(key, school, process.env.SITE_URL || ""), ...vars, ...(key.startsWith("lesson_") || key.startsWith("trial") || key.startsWith("waitlist") ? sampleVars(key, school, process.env.SITE_URL || "") : {}), parent: vars.parent };
-  return sendOne([to], `[Test] ${fill(d.subject, all)}`, fill(linkWords(d.body), all), { tag: `auto-test-${key}` });
+  return sendOne([to], `[Test] ${fill(d.subject, all)}`, fill(linkWords(withFooter(d.body, d.footer)), all), { tag: `auto-test-${key}` });
 }
 
 let last = 0;
@@ -577,8 +592,8 @@ export type SendNowPerson = { id: string; name: string; email: string; detail: s
 
 async function savedCfg(key: string): Promise<Cfg> {
   const d = DEFS.find((x) => x.key === key)!;
-  const r = (await withSchool((q) => q<Cfg>(`select enabled, subject, body, minutes, to_parent, to_student from automations where key = $1`, [key])))[0];
-  return r ?? { enabled: false, subject: d.subject, body: d.body, minutes: d.timing?.default ?? null, to_parent: d.to_parent, to_student: d.to_student };
+  const r = (await withSchool((q) => q<Cfg>(`select enabled, subject, body, minutes, to_parent, to_student, footer from automations where key = $1`, [key])))[0];
+  return r ? { ...r, body: withFooter(r.body, r.footer) } : { enabled: false, subject: d.subject, body: d.body, minutes: d.timing?.default ?? null, to_parent: d.to_parent, to_student: d.to_student };
 }
 
 /** Who a "Send now" would go to, with what their email would list. Ticked to start: the people the daily run would email. */

@@ -5,7 +5,8 @@ import { emailHtml, linkWords, type EmailDesign } from "@/lib/email-layout";
 const fill = (s: string, vars: Record<string, string>) => s.replace(/\{\{\s*(\w+)\s*\}\}/g, (m, k) => vars[k] ?? m);
 /** A live preview of the email being written in the surrounding form, as it will look on a desktop or a phone.
  *  Reads the form's subject and body (and, on Email design, its logo, colour and footer) as you type. */
-export function EmailPreview({ design, from, vars = {}, sample, marketing = false }: { design: EmailDesign; from: string; vars?: Record<string, string>; sample?: { subject: string; body: string }; marketing?: boolean }) {
+export function EmailPreview({ design, from, vars = {}, sample, marketing = false, footers }: { design: EmailDesign; from: string; vars?: Record<string, string>; sample?: { subject: string; body: string }; marketing?: boolean;
+  /** 1 Dec: an automation's footer lines; the ticked ones ("foot" boxes in the form) are added after the message */ footers?: { id: string; text: string }[] }) {
   const box = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<"desktop" | "phone">("desktop");
   const [v, setV] = useState({ subject: sample?.subject ?? "", body: sample?.body ?? "", d: design });
@@ -14,12 +15,14 @@ export function EmailPreview({ design, from, vars = {}, sample, marketing = fals
     const form = box.current?.closest("form"); if (!form) return;
     const read = () => {
       const f = new FormData(form), s = (k: string) => (f.get(k) as string | null);
-      setV({ subject: s("subject") ?? sample?.subject ?? "", body: s("body") ?? sample?.body ?? "",
+      const ticked = footers?.filter((x) => f.getAll("foot").includes(x.id)).map((x) => x.text) ?? [];
+      const body = s("body") ?? sample?.body ?? "";
+      setV({ subject: s("subject") ?? sample?.subject ?? "", body: ticked.length ? `${body.trimEnd()}\n\n—\n${ticked.join("\n")}` : body,
         d: { ...design, ...(form.querySelector("[name=footer]") ? { footer: s("footer") ?? "", color: s("color") ?? design.color, logo: f.get("logo") === "on" } : {}) } });
     };
     read(); form.addEventListener("input", read); form.addEventListener("change", read);
     return () => { form.removeEventListener("input", read); form.removeEventListener("change", read); };
-  }, [design, sample?.subject, sample?.body]);
+  }, [design, sample?.subject, sample?.body, footers]);
   useEffect(() => { const el = box.current; if (!el) return; const ro = new ResizeObserver(() => setW(el.clientWidth)); ro.observe(el); return () => ro.disconnect(); }, []);
   const doc = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}</style></head><body>${emailHtml(fill(linkWords(v.body), vars), marketing, v.d)}</body></html>`;
   const DESK = 720, scale = Math.min(1, (w - 2) / DESK);

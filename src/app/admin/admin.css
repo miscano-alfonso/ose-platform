@@ -2305,3 +2305,10 @@ html:has(.adm[data-theme=dark]),html:has(.adm[data-theme=dark]) body{background:
 .adm .sn-list label{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
 .adm .sn-list input{margin-top:4px}.adm .sn-what summary{cursor:pointer;font-size:13.5px;color:var(--muted)}.adm .sn-what pre{white-space:pre-wrap;font:inherit;font-size:14px;margin:6px 0 0}
 .adm .sn-acts{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+
+/* 1 Dec: an automation's footer lines to tick */
+.foot-opts{border:1px solid var(--line);border-radius:12px;padding:10px 14px 12px;margin:0;display:grid;gap:8px}
+.foot-opts legend{font-weight:700;padding:0 6px}
+.foot-opts .chk{display:flex;gap:8px;align-items:flex-start}
+.foot-opts .chk input{margin-top:4px}
+.foot-opts small{display:block;color:var(--muted);font-size:13.5px;line-height:1.4;margin-top:2px}
