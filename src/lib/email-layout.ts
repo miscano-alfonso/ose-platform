@@ -14,7 +14,7 @@ const linkify = (s: string) => esc(s).replace(/\b((?:https?:\/\/|www\.)[^\s<]+|[
 // **text** is bold. A link field on its own ({{meet_link}}) is shown as words too, using LINK_FIELDS' label.
 export const LINK_FIELDS: Record<string, string> = {
   meet_link: "Join Google Meet", book_link: "Book a place", join_link: "Join the waiting list", taster_link: "Book another taster lesson",
-  payments_link: "Update how you pay", dashboard_link: "Open your dashboard", classroom_link: "Open Google Classroom",
+  payments_link: "Update how you pay", dashboard_link: "Open your dashboard", classroom_link: "Open Google Classroom", report_link: "Read the report",
 };
 /** Turns a bare link field into a worded link: "Join here: {{meet_link}}" → "Join here: [Join Google Meet]({{meet_link}})". */
 export function linkWords(body: string): string {

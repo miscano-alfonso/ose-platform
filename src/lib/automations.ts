@@ -15,6 +15,11 @@ type Cfg = { enabled: boolean; subject: string; body: string; minutes: number | 
 
 // 1 Dec (Alfonso: "are the assignments in the email linked to the work"): each piece of work in the marking reminder is a
 // link to the assignment in Google Classroom (where its handed-in work is), when we have that link.
+/** [text](url) when there's a usable https link, otherwise the text (brackets in the text can't break the link). */
+export const mdLink = (text: string, url: string | null | undefined) => {
+  const t = text.replace(/[[\]]/g, (x) => x === "[" ? "(" : ")");
+  return url && /^https:\/\/[^\s()]+$/.test(url) ? `[${t}](${url})` : t;
+};
 export const MARKING_KEYS = ["marking_reminder", "marking_overdue"] as const;
 /** Whether a piece of work belongs in that marking email: overdue → only past the deadline; due soon → 0 to the set days left. */
 export const markingFits = (key: string, daysLeft: number, within: number | null | undefined) =>
@@ -116,9 +121,9 @@ export const DEFS: AutoDef[] = [
     subject: "Reminder: your {{term}} payment of {{amount}} is still unpaid",
     body: "Dear {{parent}},\n\nYour {{term}} payment of {{amount}} is now {{days}} days overdue. It’s for:\n\n{{courses}}\n\nYour bank or card declined it when we tried to take it. Please check your account, or [update how you pay]({{payments_link}}), and we’ll try again.\n\nIf something’s wrong, just reply to this email and we’ll help.\n\n{{school}}" },
   { key: "report_published", name: "Report ready", when: "When a progress report is published.", timing: null, to_parent: true, to_student: false,
-    fields: ["parent", "child", "report", "school"],
+    fields: ["parent", "child", "report", "report_link", "school"],
     subject: "{{child}}’s {{report}} is ready",
-    body: "Dear {{parent}},\n\n{{child}}’s {{report}} is ready. Sign in to your account to read it.\n\n{{school}}" },
+    body: "Dear {{parent}},\n\n{{child}}’s {{report}} is ready.\n\n👉 [Read the report]({{report_link}})\n\n{{school}}" },
   // 27 Nov (Alfonso): Classroom work, attendance and reward points, for families
   { key: "assignment_due", name: "Classroom work due soon", when: "Once for each piece of Google Classroom work that isn’t handed in yet, a set number of days before it’s due (all of a student’s pieces in one email).", timing: { label: "days before it’s due", unit: "days", default: 1 }, to_parent: true, to_student: true,
     fields: ["name", "child", "list", "count", "assignments_link", "school"],
@@ -418,9 +423,10 @@ export async function runAutomations(limit = 150): Promise<{ sent: number }> {
       c = cfg(key);
       if (!c) continue;
       const days = Math.max(0, c.minutes ?? 1), due = key === "assignment_due";
-      const rows = await q<{ ref: string; sid: string; child: string; semail: string | null; parent: string | null; pemail: string | null; title: string; class: string; due: string; sent_back: boolean }>(`
+      const rows = await q<{ ref: string; sid: string; child: string; semail: string | null; parent: string | null; pemail: string | null; title: string; class: string; due: string; sent_back: boolean; link: string | null; course: string | null }>(`
         select sa.id::text as ref, st.id as sid, coalesce(nullif(st.known_as, ''), st.first_name) as child, st.email::text as semail, p.first_name as parent, p.email::text as pemail,
-          sa.title, l.name || ' ' || coalesce(sj.short_name, sj.name) as class, sa.due_at::text as due, coalesce(sa.sent_back, false) as sent_back
+          sa.title, l.name || ' ' || coalesce(sj.short_name, sj.name) as class, sa.due_at::text as due, coalesce(sa.sent_back, false) as sent_back,
+          cw.link, g.google_course_id as course
         from student_assignments sa join enrolments e on e.group_id = sa.group_id and e.student_id = sa.student_id and e.status = 'active' and not e.is_taster
           join students st on st.id = sa.student_id left join parents p on p.id = st.parent_id
           join course_groups g on g.id = sa.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
@@ -433,11 +439,15 @@ export async function runAutomations(limit = 150): Promise<{ sent: number }> {
       for (const r of rows) byKid.set(r.sid, [...(byKid.get(r.sid) ?? []), r]);
       for (const list of byKid.values()) {
         const k = list[0];
-        const lines = list.map((r) => ({ ref: r.ref, line: `• ${r.title} (${r.class}) · ${due ? "due" : r.sent_back ? "sent back to redo, was due" : "was due"} ${fmtDate(r.due)} at ${fmtTime(r.due)}` }));
+        // 1 Dec (Alfonso): each piece links to it. Students: the work and the class in Google Classroom. Parents (who aren't
+        // in Classroom): the work on their dashboard.
+        const when = (r: typeof k) => `${due ? "due" : r.sent_back ? "sent back to redo, was due" : "was due"} ${fmtDate(r.due)} at ${fmtTime(r.due)}`;
+        const lines = list.map((r) => ({ ref: r.ref, line: `• ${mdLink(r.title, r.link)} (${mdLink(r.class, r.course ? classroomUrl(r.course) : null)}) · ${when(r)}` }));
+        const parentLines = list.map((r) => ({ ref: r.ref, line: `• ${mdLink(r.title, base ? `${base}/parent/assignments` : null)} (${r.class}) · ${when(r)}` }));
         const vars = (who: "parent" | "student", name: string) => (got: { line: string }[]) => ({ name, child: k.child, list: got.map((g) => g.line).join("\n"), count: `${got.length} piece${got.length === 1 ? "" : "s"} of work`,
           assignments_link: who === "parent" ? kidsLink("parent", "/assignments") : kidsLink("student", ""), school, parent: k.parent ?? name });
         if (c.to_student && k.semail) await deliverDigest(q, key, c, { name: k.child, email: k.semail }, lines, vars("student", k.child), budget);
-        if (c.to_parent && k.pemail) await deliverDigest(q, key, c, { name: k.parent ?? "", email: k.pemail }, lines, vars("parent", k.parent ?? "there"), budget);
+        if (c.to_parent && k.pemail) await deliverDigest(q, key, c, { name: k.parent ?? "", email: k.pemail }, parentLines, vars("parent", k.parent ?? "there"), budget);
       }
     }
 
@@ -551,7 +561,7 @@ export async function runAutomations(limit = 150): Promise<{ sent: number }> {
         from report_cycles c join report_entries e on e.cycle_id = c.id and e.status = 'approved' join students s on s.id = e.student_id join parents p on p.id = s.parent_id
         where c.status = 'published' and c.published_at > now() - interval '14 days'
           and not exists (select 1 from report_emails re where re.cycle_id = c.id and re.student_id = s.id and re.sent_at is not null)`);   // 26 Nov: already emailed in full
-      for (const r of rows) await deliver(q, "report_published", c, { ref: `${r.cycle}:${r.sid}`, to: [{ name: r.parent, email: r.email }], vars: { parent: r.parent, child: r.child, report: r.name, school } }, budget);
+      for (const r of rows) await deliver(q, "report_published", c, { ref: `${r.cycle}:${r.sid}`, to: [{ name: r.parent, email: r.email }], vars: { parent: r.parent, child: r.child, report: r.name, report_link: base ? `${base}/parent/reports` : "your account", school } }, budget);
     }
     // take back booked reminders that no longer apply: lesson cancelled, absence reported, left the class, taster cancelled
     const stale = await q<{ id: number; message_id: string | null }>(`select a.id, a.message_id from automation_sends a
@@ -591,7 +601,9 @@ export async function testAutomation(key: string, to: Recipient, d: { subject: s
     meet_link: "https://meet.google.com/abc-defg-hij", book_link: (process.env.SITE_URL || "") + "/courses", amount: "£150.00", hours: "48", report: "Term 1 Progress Report", school,
     how: "collected by Direct Debit", payments_link: (process.env.SITE_URL || "") + "/parent/payments", count: "2 pieces of work", list: key === "marking_overdue" ? "• [Essay plan](https://classroom.google.com/c/sample/a/essay/details) (iGCSE English Language) · 3 to mark · 3 days overdue\n• [Poetry comparison](https://classroom.google.com/c/sample/a/poetry/details) (iGCSE English Language) · 1 to mark · 1 day overdue" : "• [Essay plan](https://classroom.google.com/c/sample/a/essay/details) (iGCSE English Language) · 3 to mark · 2 days left\n• [Poetry comparison](https://classroom.google.com/c/sample/a/poetry/details) (iGCSE English Language) · 1 to mark · Due tomorrow", dashboard_link: (process.env.SITE_URL || "") + "/admin/teacher" };
   const { sampleVars } = await import("./automation-review");   // 27 Nov: the same examples as the previews, for anything not set above
-  const all = { ...sampleVars(key, school, process.env.SITE_URL || ""), ...vars, ...(key.startsWith("lesson_") || key.startsWith("trial") || key.startsWith("waitlist") ? sampleVars(key, school, process.env.SITE_URL || "") : {}), parent: vars.parent };
+  // 1 Dec: the example list and count above are the marking emails'; other emails (e.g. Classroom work due) use the previews' own
+  const own = key.startsWith("marking") ? vars : Object.fromEntries(Object.entries(vars).filter(([k]) => k !== "list" && k !== "count"));
+  const all = { ...sampleVars(key, school, process.env.SITE_URL || ""), ...own, ...(key.startsWith("lesson_") || key.startsWith("trial") || key.startsWith("waitlist") ? sampleVars(key, school, process.env.SITE_URL || "") : {}), parent: vars.parent };
   return sendOne([to], `[Test] ${fill(d.subject, all)}`, fill(linkWords(withFooter(d.body, d.footer)), all), { tag: `auto-test-${key}` });
 }
 

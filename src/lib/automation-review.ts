@@ -42,7 +42,7 @@ export function sampleVars(key: string, school: string, base: string): Record<st
     parent: "Laura", child: "Sam", class: "Pre-GCSE History", date: "Thursday 3 December", time: "14:00", teacher: "Leanne",
     meet_link: "https://meet.google.com/abc-defg-hij", book_link: `${site}/courses`, taster_link: `${site}/taster`, classroom_link: "https://classroom.google.com/c/…",
     join_link: `${site}/waitlist/join?t=…`, needed: "5", count: "2", hours: "48", amount: "£68.00", how: "collected by Direct Debit",
-    payments_link: `${site}/parent/payments`, report: "Term 2 Progress Report", dashboard_link: `${site}/admin/teacher`, school,
+    payments_link: `${site}/parent/payments`, report: "Term 2 Progress Report", report_link: `${site}/parent/reports`, dashboard_link: `${site}/admin/teacher`, school,
     term: "Term 2", days: "14", courses: "• Sam: Pre-GCSE History\n• Sam: KS3 Maths",
     list: "• [Essay: causes of WW1](https://classroom.google.com/c/sample/a/essay/details) (Pre-GCSE History) · 3 to mark · 2 days left\n• [Source analysis](https://classroom.google.com/c/sample/a/source/details) (KS3 History) · 1 to mark · Due tomorrow",
   };
@@ -54,8 +54,9 @@ export function sampleVars(key: string, school: string, base: string): Record<st
   if (key === "lesson_reminder") v.class = "Pre-GCSE History";
   // 27 Nov: the family automations for Classroom work, attendance and reward points
   if (key === "assignment_due" || key === "assignment_overdue") Object.assign(v, { name: "Laura", count: "2 pieces of work", assignments_link: `${site}/parent/assignments`,
-    list: key === "assignment_due" ? "• Essay plan: causes of WW1 (Pre-GCSE History) · due Thursday 3 December at 16:00\n• Fractions practice (KS3 Maths) · due Friday 4 December at 09:00"
-      : "• Essay plan: causes of WW1 (Pre-GCSE History) · was due Monday 30 November at 16:00\n• Fractions practice (KS3 Maths) · sent back to redo, was due Friday 27 November at 09:00" });
+    // 1 Dec: the parent's version (each piece links to it on their dashboard; students' links go to Google Classroom)
+    list: key === "assignment_due" ? `• [Essay plan: causes of WW1](${site}/parent/assignments) (Pre-GCSE History) · due Thursday 3 December at 16:00\n• [Fractions practice](${site}/parent/assignments) (KS3 Maths) · due Friday 4 December at 09:00`
+      : `• [Essay plan: causes of WW1](${site}/parent/assignments) (Pre-GCSE History) · was due Monday 30 November at 16:00\n• [Fractions practice](${site}/parent/assignments) (KS3 Maths) · sent back to redo, was due Friday 27 November at 09:00` });
   if (key === "attendance_week") Object.assign(v, { week: "w/c Monday 30 November", attendance_link: `${site}/parent/attendance`,
     summary: "**Sam**: 3 of 4 lessons attended\n• Mon 30 Nov 09:30 · Pre-GCSE History · ✓ Present\n• Tue 01 Dec 14:00 · KS3 Maths · ✓ Late\n• Thu 03 Dec 09:30 · Pre-GCSE History · Absent (you told us)\n• Fri 04 Dec 14:00 · KS3 Maths · ✓ Present" });
   if (key === "handin_redo") Object.assign(v, { name: "Sam", work: "Essay plan: causes of WW1", class: "Pre-GCSE History", problem: "has a photo that looks sideways", fix: "remove the photo, turn it the right way up (rotate it in your photos app first) and add it again", link: "https://classroom.google.com" });
