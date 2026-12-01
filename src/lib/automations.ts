@@ -13,6 +13,15 @@ import { classroomUrl } from "./week-timetable";
 type Q = <T = Record<string, unknown>>(s: string, p?: unknown[]) => Promise<T[]>;
 type Cfg = { enabled: boolean; subject: string; body: string; minutes: number | null; to_parent: boolean; to_student: boolean; footer?: string[] };
 
+// 1 Dec (Alfonso: "are the assignments in the email linked to the work"): each piece of work in the marking reminder is a
+// link to the assignment in Google Classroom (where its handed-in work is), when we have that link.
+type MarkLine = { title: string; link: string | null; cls: string; toMark: number; daysLeft: number };
+export const markLine = (m: MarkLine, countdown: (d: number) => string) => {
+  const t = m.title.replace(/[[\]]/g, (x) => x === "[" ? "(" : ")");
+  const name = m.link && /^https:\/\/[^\s()]+$/.test(m.link) ? `[${t}](${m.link})` : t;
+  return `• ${name} (${m.cls}) · ${m.toMark} to mark · ${countdown(m.daysLeft)}`;
+};
+
 // 1 Dec (Alfonso): footer lines the school can tick for each automatic email (added after the message).
 const SITE = () => (process.env.SITE_URL || "").replace(/\/$/, "");
 export const FOOTERS: { id: string; label: string; text: () => string }[] = [
@@ -270,7 +279,7 @@ export async function runAutomations(limit = 150): Promise<{ sent: number }> {
       for (const t of [...new Set(near.map((m) => m.teacherUserId!))]) {
         const mine = near.filter((m) => m.teacherUserId === t), first = mine[0];
         await deliver(q, "marking_reminder", c, { ref: `${t}:${today}`, to: [{ name: first.teacher ?? "", email: first.teacherEmail! }], vars: { teacher: (first.teacher ?? "").split(" ")[0], parent: "",
-          count: `${mine.length} piece${mine.length === 1 ? "" : "s"} of work`, list: mine.map((m) => `• ${m.title} (${m.cls}) · ${m.toMark} to mark · ${countdown(m.daysLeft)}`).join("\n"),
+          count: `${mine.length} piece${mine.length === 1 ? "" : "s"} of work`, list: mine.map((m) => markLine(m, countdown)).join("\n"),
           dashboard_link: base ? `${base}/admin/teacher` : "your dashboard", school } }, budget);
       }
     }
@@ -569,7 +578,7 @@ export async function testAutomation(key: string, to: Recipient, d: { subject: s
   const school = (await withSchool((q) => q<{ name: string }>(`select name from schools where id = current_school()`)))[0]?.name ?? "OH-SO ED";
   const vars = { parent: to.name.split(" ")[0], child: "Sam", class: "KS3 Maths", date: fmtDate(new Date(Date.now() + 864e5).toISOString().slice(0, 10)), time: "16:00", teacher: "Becky",
     meet_link: "https://meet.google.com/abc-defg-hij", book_link: (process.env.SITE_URL || "") + "/courses", amount: "£150.00", hours: "48", report: "Term 1 Progress Report", school,
-    how: "collected by Direct Debit", payments_link: (process.env.SITE_URL || "") + "/parent/payments", count: "2 pieces of work", list: "• Essay plan (iGCSE English Language) · 3 to mark · 2 days left\n• Poetry comparison (iGCSE English Language) · 1 to mark · 1 day overdue", dashboard_link: (process.env.SITE_URL || "") + "/admin/teacher" };
+    how: "collected by Direct Debit", payments_link: (process.env.SITE_URL || "") + "/parent/payments", count: "2 pieces of work", list: "• [Essay plan](https://classroom.google.com/c/sample/a/essay/details) (iGCSE English Language) · 3 to mark · 2 days left\n• [Poetry comparison](https://classroom.google.com/c/sample/a/poetry/details) (iGCSE English Language) · 1 to mark · 1 day overdue", dashboard_link: (process.env.SITE_URL || "") + "/admin/teacher" };
   const { sampleVars } = await import("./automation-review");   // 27 Nov: the same examples as the previews, for anything not set above
   const all = { ...sampleVars(key, school, process.env.SITE_URL || ""), ...vars, ...(key.startsWith("lesson_") || key.startsWith("trial") || key.startsWith("waitlist") ? sampleVars(key, school, process.env.SITE_URL || "") : {}), parent: vars.parent };
   return sendOne([to], `[Test] ${fill(d.subject, all)}`, fill(linkWords(withFooter(d.body, d.footer)), all), { tag: `auto-test-${key}` });
@@ -607,7 +616,7 @@ export async function sendNowCandidates(key: string): Promise<SendNowPerson[]> {
     const mine = all.filter((m) => m.teacherUserId === t), over = mine.filter((m) => m.daysLeft < 0).length, soon = mine.filter((m) => m.daysLeft >= 0 && m.daysLeft <= within).length;
     out.push({ id: t, name: mine[0].teacher ?? "", email: mine[0].teacherEmail!, suggested: over + soon > 0,
       detail: `${mine.reduce((a, m) => a + m.toMark, 0)} to mark in ${mine.length} piece${mine.length === 1 ? "" : "s"}${over ? ` · ${over} overdue` : ""}${soon ? ` · ${soon} due soon` : ""}`,
-      lines: mine.map((m) => `• ${m.title} (${m.cls}) · ${m.toMark} to mark · ${countdown(m.daysLeft)}`) });
+      lines: mine.map((m) => markLine(m, countdown)) });
   }
   return out.sort((a, b) => Number(b.suggested) - Number(a.suggested) || a.name.localeCompare(b.name));
 }

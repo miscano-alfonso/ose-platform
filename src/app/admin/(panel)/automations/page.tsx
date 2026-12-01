@@ -68,7 +68,7 @@ export default async function Automations({ searchParams }: { searchParams: Prom
         {nowList.length === 0 ? <p className="empty">Nobody has work waiting to be marked right now.</p> : <ul className="sn-list">{nowList.map((p) => <li key={p.id}><label>
           <input type="checkbox" name="pick" value={p.id} defaultChecked={p.suggested} />
           <span><b>{p.name}</b> <span className="muted">{p.detail}</span>
-            <details className="sn-what"><summary>What their email lists</summary><pre>{p.lines.join("\n")}</pre></details></span></label></li>)}</ul>}
+            <details className="sn-what"><summary>What their email lists</summary><pre>{p.lines.join("\n").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")}</pre></details></span></label></li>)}</ul>}
         <div className="sn-acts"><label className="chk"><input type="checkbox" name="confirm" /> I’ve checked who it goes to</label>
           <button className="abtn pri" type="submit" disabled={!nowList.length}>Send now</button><Link className="abtn" href={`/admin/automations#${r.key}`}>Cancel</Link></div>
       </form>}
