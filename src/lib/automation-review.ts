@@ -49,6 +49,8 @@ export function sampleVars(key: string, school: string, base: string): Record<st
   if (key === "trial_waitlist_invite" || key === "waitlist_joined" || key === "waitlist_open" || key === "trial_opened") v.class = "Pre-GCSE Economics";
   if (key === "waitlist_open") v.book_link = `${site}/waitlist/book?w=…`;
   if (key === "marking_reminder") { v.count = "4 pieces of work"; v.teacher = "Leanne"; }
+  if (key === "marking_overdue") Object.assign(v, { count: "2 pieces of work", teacher: "Leanne",
+    list: "• [Essay: causes of WW1](https://classroom.google.com/c/sample/a/essay/details) (Pre-GCSE History) · 3 to mark · 2 days overdue\n• [Source analysis](https://classroom.google.com/c/sample/a/source/details) (KS3 History) · 1 to mark · 1 day overdue" });
   if (key === "lesson_reminder") v.class = "Pre-GCSE History";
   // 27 Nov: the family automations for Classroom work, attendance and reward points
   if (key === "assignment_due" || key === "assignment_overdue") Object.assign(v, { name: "Laura", count: "2 pieces of work", assignments_link: `${site}/parent/assignments`,

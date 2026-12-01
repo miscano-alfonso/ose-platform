@@ -15,6 +15,10 @@ type Cfg = { enabled: boolean; subject: string; body: string; minutes: number | 
 
 // 1 Dec (Alfonso: "are the assignments in the email linked to the work"): each piece of work in the marking reminder is a
 // link to the assignment in Google Classroom (where its handed-in work is), when we have that link.
+export const MARKING_KEYS = ["marking_reminder", "marking_overdue"] as const;
+/** Whether a piece of work belongs in that marking email: overdue → only past the deadline; due soon → 0 to the set days left. */
+export const markingFits = (key: string, daysLeft: number, within: number | null | undefined) =>
+  key === "marking_overdue" ? daysLeft < 0 : daysLeft >= 0 && daysLeft <= (within ?? 2);
 type MarkLine = { title: string; link: string | null; cls: string; toMark: number; daysLeft: number };
 export const markLine = (m: MarkLine, countdown: (d: number) => string) => {
   const t = m.title.replace(/[[\]]/g, (x) => x === "[" ? "(" : ")");
@@ -144,10 +148,15 @@ export const DEFS: AutoDef[] = [
     subject: "Please hand in “{{work}}” again",
     body: "Hi {{name}},\n\nYour work for {{class}}, “[{{work}}]({{link}})”, {{problem}}, so your teacher can’t mark it yet.\n\nTo fix it: open it in Google Classroom, press **Unsubmit**, {{fix}}, then press **Hand in** again.\n\n[Open it in Classroom]({{link}})\n\nThank you,\n{{school}}" },
   // 6 Nov: to the teacher, not families
-  { key: "marking_reminder", name: "Marking reminder to the teacher", when: "Once a day (between 8am and 8pm) while any handed-in work in their classes is close to or past the 7-day marking turnaround, starting", timing: { label: "days before the marking deadline", unit: "days", default: 2 }, to_parent: false, to_student: false, to_teacher: true,
+  // 1 Dec (Alfonso): split in two. "Due soon" lists only work with days left (from 2 days left); overdue work has its own email.
+  { key: "marking_reminder", name: "Marking due soon to the teacher", when: "Once a day (between 8am and 8pm) while any handed-in work in their classes is close to the 7-day marking deadline (overdue work goes in “Marking overdue”). It lists work with", timing: { label: "days or fewer left (from the 7-day deadline)", unit: "days", default: 2 }, to_parent: false, to_student: false, to_teacher: true,
     fields: ["teacher", "count", "list", "dashboard_link", "school"],
     subject: "Marking due soon: {{count}}",
     body: "Hello {{teacher}},\n\nA reminder that this handed-in work needs marking and returning in Google Classroom within the 7-day turnaround:\n\n{{list}}\n\nWork comes off this list once it’s returned to the student in Classroom. Your dashboard shows the countdown: {{dashboard_link}}\n\nThank you,\n{{school}}" },
+  { key: "marking_overdue", name: "Marking overdue to the teacher", when: "Once a day (between 8am and 8pm) while any handed-in work in their classes is past the 7-day marking deadline. It lists only overdue work.", timing: null, to_parent: false, to_student: false, to_teacher: true,
+    fields: ["teacher", "count", "list", "dashboard_link", "school"],
+    subject: "Marking overdue: {{count}}",
+    body: "Hello {{teacher}},\n\nThis handed-in work is past the 7-day marking turnaround. Please mark it and return it to the student in Google Classroom as soon as you can:\n\n{{list}}\n\nWork comes off this list once it’s returned to the student in Classroom. Your dashboard shows everything still to mark: {{dashboard_link}}\n\nThank you,\n{{school}}" },
 ];
 
 export type AutoRow = AutoDef & { enabled: boolean; minutes: number | null; footer: string[]; custom: boolean; sent7: number; scheduled: number; failed7: number };
@@ -269,16 +278,18 @@ export async function runAutomations(limit = 150): Promise<{ sent: number }> {
       }
     }
 
-    // 6 Nov: marking reminder to each teacher, once a day while any hand-in is within the set days of the 7-day turnaround (or past it)
-    c = cfg("marking_reminder");
+    // 6 Nov: marking emails to each teacher, once a day. 1 Dec: two of them: "due soon" (work with the set days or fewer left,
+    // not yet overdue) and "overdue" (work past the 7-day deadline).
     const hour = Number(new Date().toLocaleString("en-GB", { hour: "2-digit", hour12: false, timeZone: "Europe/London" }));
-    if (c && hour >= 8 && hour < 20) {
+    for (const key of MARKING_KEYS) {
+      c = cfg(key);
+      if (!c || hour < 8 || hour >= 20) continue;
       const { markingQueue, countdown } = await import("./marking");
-      const near = (await markingQueue(null, q)).filter((m) => m.teacherEmail && m.teacherUserId && m.daysLeft <= (c!.minutes ?? 2));
+      const near = (await markingQueue(null, q)).filter((m) => m.teacherEmail && m.teacherUserId && markingFits(key, m.daysLeft, c!.minutes));
       const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
       for (const t of [...new Set(near.map((m) => m.teacherUserId!))]) {
         const mine = near.filter((m) => m.teacherUserId === t), first = mine[0];
-        await deliver(q, "marking_reminder", c, { ref: `${t}:${today}`, to: [{ name: first.teacher ?? "", email: first.teacherEmail! }], vars: { teacher: (first.teacher ?? "").split(" ")[0], parent: "",
+        await deliver(q, key, c, { ref: `${t}:${today}`, to: [{ name: first.teacher ?? "", email: first.teacherEmail! }], vars: { teacher: (first.teacher ?? "").split(" ")[0], parent: "",
           count: `${mine.length} piece${mine.length === 1 ? "" : "s"} of work`, list: mine.map((m) => markLine(m, countdown)).join("\n"),
           dashboard_link: base ? `${base}/admin/teacher` : "your dashboard", school } }, budget);
       }
@@ -578,7 +589,7 @@ export async function testAutomation(key: string, to: Recipient, d: { subject: s
   const school = (await withSchool((q) => q<{ name: string }>(`select name from schools where id = current_school()`)))[0]?.name ?? "OH-SO ED";
   const vars = { parent: to.name.split(" ")[0], child: "Sam", class: "KS3 Maths", date: fmtDate(new Date(Date.now() + 864e5).toISOString().slice(0, 10)), time: "16:00", teacher: "Becky",
     meet_link: "https://meet.google.com/abc-defg-hij", book_link: (process.env.SITE_URL || "") + "/courses", amount: "£150.00", hours: "48", report: "Term 1 Progress Report", school,
-    how: "collected by Direct Debit", payments_link: (process.env.SITE_URL || "") + "/parent/payments", count: "2 pieces of work", list: "• [Essay plan](https://classroom.google.com/c/sample/a/essay/details) (iGCSE English Language) · 3 to mark · 2 days left\n• [Poetry comparison](https://classroom.google.com/c/sample/a/poetry/details) (iGCSE English Language) · 1 to mark · 1 day overdue", dashboard_link: (process.env.SITE_URL || "") + "/admin/teacher" };
+    how: "collected by Direct Debit", payments_link: (process.env.SITE_URL || "") + "/parent/payments", count: "2 pieces of work", list: key === "marking_overdue" ? "• [Essay plan](https://classroom.google.com/c/sample/a/essay/details) (iGCSE English Language) · 3 to mark · 3 days overdue\n• [Poetry comparison](https://classroom.google.com/c/sample/a/poetry/details) (iGCSE English Language) · 1 to mark · 1 day overdue" : "• [Essay plan](https://classroom.google.com/c/sample/a/essay/details) (iGCSE English Language) · 3 to mark · 2 days left\n• [Poetry comparison](https://classroom.google.com/c/sample/a/poetry/details) (iGCSE English Language) · 1 to mark · Due tomorrow", dashboard_link: (process.env.SITE_URL || "") + "/admin/teacher" };
   const { sampleVars } = await import("./automation-review");   // 27 Nov: the same examples as the previews, for anything not set above
   const all = { ...sampleVars(key, school, process.env.SITE_URL || ""), ...vars, ...(key.startsWith("lesson_") || key.startsWith("trial") || key.startsWith("waitlist") ? sampleVars(key, school, process.env.SITE_URL || "") : {}), parent: vars.parent };
   return sendOne([to], `[Test] ${fill(d.subject, all)}`, fill(linkWords(withFooter(d.body, d.footer)), all), { tag: `auto-test-${key}` });
@@ -596,7 +607,7 @@ export async function automationsBackground() {
 // Automations that look at how things stand (rather than reacting to one event) can be sent straight away: the page lists
 // who it would go to now, the admin ticks who should get it, and it goes with the saved wording. It counts as that day's
 // email, so the automatic run doesn't send the same person a second one. Test mode still holds it.
-export const SEND_NOW_KEYS = ["marking_reminder"] as const;
+export const SEND_NOW_KEYS = MARKING_KEYS;
 export type SendNowPerson = { id: string; name: string; email: string; detail: string; lines: string[]; suggested: boolean };
 
 async function savedCfg(key: string): Promise<Cfg> {
@@ -607,14 +618,15 @@ async function savedCfg(key: string): Promise<Cfg> {
 
 /** Who a "Send now" would go to, with what their email would list. Ticked to start: the people the daily run would email. */
 export async function sendNowCandidates(key: string): Promise<SendNowPerson[]> {
-  if (key !== "marking_reminder") return [];
-  const c = await savedCfg(key), within = c.minutes ?? 2;
+  if (!(MARKING_KEYS as readonly string[]).includes(key)) return [];
+  const c = await savedCfg(key), within = c.minutes ?? DEFS.find((d) => d.key === key)?.timing?.default ?? 2;
   const { markingQueue, countdown } = await import("./marking");
-  const all = (await markingQueue(null)).filter((m) => m.teacherEmail && m.teacherUserId);
+  // 1 Dec: only the work that email is about (overdue, or due soon)
+  const all = (await markingQueue(null)).filter((m) => m.teacherEmail && m.teacherUserId && markingFits(key, m.daysLeft, within));
   const out: SendNowPerson[] = [];
   for (const t of [...new Set(all.map((m) => m.teacherUserId!))]) {
     const mine = all.filter((m) => m.teacherUserId === t), over = mine.filter((m) => m.daysLeft < 0).length, soon = mine.filter((m) => m.daysLeft >= 0 && m.daysLeft <= within).length;
-    out.push({ id: t, name: mine[0].teacher ?? "", email: mine[0].teacherEmail!, suggested: over + soon > 0,
+    out.push({ id: t, name: mine[0].teacher ?? "", email: mine[0].teacherEmail!, suggested: true,
       detail: `${mine.reduce((a, m) => a + m.toMark, 0)} to mark in ${mine.length} piece${mine.length === 1 ? "" : "s"}${over ? ` · ${over} overdue` : ""}${soon ? ` · ${soon} due soon` : ""}`,
       lines: mine.map((m) => markLine(m, countdown)) });
   }
