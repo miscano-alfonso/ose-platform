@@ -567,3 +567,58 @@ export async function automationsBackground() {
   last = Date.now();
   await runAutomations().catch((e) => console.error("automations", e));
 }
+
+// ---------- 1 Dec (Alfonso: "a send now button on the automated emails, prompting who it should go to") ----------
+// Automations that look at how things stand (rather than reacting to one event) can be sent straight away: the page lists
+// who it would go to now, the admin ticks who should get it, and it goes with the saved wording. It counts as that day's
+// email, so the automatic run doesn't send the same person a second one. Test mode still holds it.
+export const SEND_NOW_KEYS = ["marking_reminder"] as const;
+export type SendNowPerson = { id: string; name: string; email: string; detail: string; lines: string[]; suggested: boolean };
+
+async function savedCfg(key: string): Promise<Cfg> {
+  const d = DEFS.find((x) => x.key === key)!;
+  const r = (await withSchool((q) => q<Cfg>(`select enabled, subject, body, minutes, to_parent, to_student from automations where key = $1`, [key])))[0];
+  return r ?? { enabled: false, subject: d.subject, body: d.body, minutes: d.timing?.default ?? null, to_parent: d.to_parent, to_student: d.to_student };
+}
+
+/** Who a "Send now" would go to, with what their email would list. Ticked to start: the people the daily run would email. */
+export async function sendNowCandidates(key: string): Promise<SendNowPerson[]> {
+  if (key !== "marking_reminder") return [];
+  const c = await savedCfg(key), within = c.minutes ?? 2;
+  const { markingQueue, countdown } = await import("./marking");
+  const all = (await markingQueue(null)).filter((m) => m.teacherEmail && m.teacherUserId);
+  const out: SendNowPerson[] = [];
+  for (const t of [...new Set(all.map((m) => m.teacherUserId!))]) {
+    const mine = all.filter((m) => m.teacherUserId === t), over = mine.filter((m) => m.daysLeft < 0).length, soon = mine.filter((m) => m.daysLeft >= 0 && m.daysLeft <= within).length;
+    out.push({ id: t, name: mine[0].teacher ?? "", email: mine[0].teacherEmail!, suggested: over + soon > 0,
+      detail: `${mine.reduce((a, m) => a + m.toMark, 0)} to mark in ${mine.length} piece${mine.length === 1 ? "" : "s"}${over ? ` · ${over} overdue` : ""}${soon ? ` · ${soon} due soon` : ""}`,
+      lines: mine.map((m) => `• ${m.title} (${m.cls}) · ${m.toMark} to mark · ${countdown(m.daysLeft)}`) });
+  }
+  return out.sort((a, b) => Number(b.suggested) - Number(a.suggested) || a.name.localeCompare(b.name));
+}
+
+/** Send it now to the chosen people. */
+export async function sendNow(key: string, ids: string[]): Promise<{ sent: number; held: number; failed: number; error?: string }> {
+  if (!(SEND_NOW_KEYS as readonly string[]).includes(key)) return { sent: 0, held: 0, failed: 0, error: "This email can’t be sent by hand." };
+  if (!(await emailReady())) return { sent: 0, held: 0, failed: 0, error: "Email isn’t connected yet (Newsletter → Sending with Brevo)." };
+  const c = await savedCfg(key), people = (await sendNowCandidates(key)).filter((p) => ids.includes(p.id));
+  if (!people.length) return { sent: 0, held: 0, failed: 0, error: "Tick at least one person." };
+  const [sc] = await withSchool((q) => q<{ name: string; base: string | null }>(`select name, (select value #>> '{}' from social_kv where key = 'base') as base from schools where id = current_school()`)).catch(() => [{ name: "OH-SO ED", base: null }]);
+  const school = sc?.name ?? "OH-SO ED", base = (process.env.SITE_URL || sc?.base || "").replace(/\/$/, "");
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
+  const r = { sent: 0, held: 0, failed: 0 };
+  for (const p of people) {
+    const vars = { teacher: p.name.split(" ")[0], parent: "", child: "", count: `${p.lines.length} piece${p.lines.length === 1 ? "" : "s"} of work`, list: p.lines.join("\n"),
+      dashboard_link: base ? `${base}/admin/teacher` : "your dashboard", school };
+    const res = await sendOne([{ name: p.name, email: p.email }], fill(c.subject, vars), fill(linkWords(c.body), vars), { tag: `auto-${key}` });
+    const status = res.held ? "held" : res.ok ? "sent" : "failed";
+    await withSchool(async (q) => {
+      // this send, and today's daily one marked as done (so the automatic run doesn't email them again today)
+      await q(`insert into automation_sends (school_id, key, ref, to_email, status, message_id, error) values (current_school(), $1, $2, $3, $4, $5, $6)`,
+        [key, `${p.id}:${today}:now:${Date.now()}`, p.email, status, res.ids[0] ?? null, res.held ? "Test mode" : res.error ?? null]);
+      if (status !== "failed") await q(`insert into automation_sends (school_id, key, ref, to_email, status) values (current_school(), $1, $2, $3, 'included') on conflict (school_id, key, ref, to_email) do nothing`, [key, `${p.id}:${today}`, p.email]);
+    });
+    r[status === "held" ? "held" : status === "sent" ? "sent" : "failed"]++;
+  }
+  return r;
+}

@@ -2298,3 +2298,10 @@ html:has(.adm[data-theme=dark]),html:has(.adm[data-theme=dark]) body{background:
 @media (prefers-reduced-motion:reduce){.adm .qz-prog i{transition:none}}
 .adm .qz-submit[hidden],.adm .qz-q[hidden]{display:none!important}
 .adm .qz-form.qz-stepping[data-review="1"] .qz-q{min-height:0}
+/* 1 Dec: Automations → Send now */
+.adm .sn-box{margin-top:14px;padding:14px 16px;border:1px solid var(--brand-accent,#e3cd4b);border-radius:14px;background:var(--soft);display:grid;gap:10px}
+.adm .sn-box h3{margin:0}.adm .sn-box .cs{margin:0}
+.adm .sn-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.adm .sn-list label{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.adm .sn-list input{margin-top:4px}.adm .sn-what summary{cursor:pointer;font-size:13.5px;color:var(--muted)}.adm .sn-what pre{white-space:pre-wrap;font:inherit;font-size:14px;margin:6px 0 0}
+.adm .sn-acts{display:flex;gap:10px;align-items:center;flex-wrap:wrap}

@@ -2313,3 +2313,13 @@ export async function tryQuizAction(f: FormData): Promise<void> {
     if (k.endsWith("[]")) answers[k.slice(2, -2)] = f.getAll(k).map((x) => String(x).slice(0, 10)); else answers[k.slice(2)] = String(f.get(k) ?? "").slice(0, 200); }
   redirect(`/admin/teacher/quizzes/${id}?tab=preview&mode=try&t=${Buffer.from(JSON.stringify(answers)).toString("base64url")}`);
 }
+/** 1 Dec: Automations → Send now: the chosen people get the email straight away (test mode still holds it). */
+export async function sendNowAction(f: FormData): Promise<void> {
+  await requireStaff();
+  const key = str(f, "key", 40), ids = f.getAll("pick").map(String).filter((x) => /^[0-9a-f-]{36}$/.test(x));
+  const back = (m: string, bad = false) => redirect(`/admin/automations?${bad ? "err" : "ok"}=${encodeURIComponent(m)}&open=${key}#${key}`);
+  if (f.get("confirm") !== "on") back("Tick “I’ve checked who it goes to” first.", true);
+  const r = await (await import("@/lib/automations")).sendNow(key, ids);
+  if (r.error) back(r.error, true);
+  back([r.sent ? `${r.sent} sent` : "", r.held ? `${r.held} held by test mode (see Test mode → Held)` : "", r.failed ? `${r.failed} didn’t send` : ""].filter(Boolean).join(" · ") || "Nothing sent.", !!r.failed && !r.sent);
+}

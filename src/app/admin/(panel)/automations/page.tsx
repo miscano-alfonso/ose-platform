@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { automations, DEFS } from "@/lib/automations";
-import { saveAutomationAction, runAutomationsAction, sendAllTestsAction } from "../../actions";
+import { automations, DEFS, SEND_NOW_KEYS, sendNowCandidates } from "@/lib/automations";
+import { saveAutomationAction, runAutomationsAction, sendAllTestsAction, sendNowAction } from "../../actions";
 import { emailDesign, senderName } from "@/lib/email";
 import { EmailPreview } from "../../EmailPreview";
 import { approvals, approvalState, sampleVars, wordingHash } from "@/lib/automation-review";
@@ -10,7 +10,7 @@ import { FieldInserter } from "../../FieldInserter";
 export const dynamic = "force-dynamic";
 const NAME = Object.fromEntries(DEFS.map((d) => [d.key, d.name]));
 
-export default async function Automations({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string; open?: string }> }) {
+export default async function Automations({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string; open?: string; now?: string }> }) {
   const sp = await searchParams;
   const [{ rows, ready, recent }, design, from, ok] = await Promise.all([automations(), emailDesign(), senderName(), approvals()]);
   const base = (process.env.SITE_URL || "https://dev.ohsoed.co.uk").replace(/\/$/, "");
@@ -18,6 +18,8 @@ export default async function Automations({ searchParams }: { searchParams: Prom
   const toApprove = rows.filter((r) => st[r.key] !== "approved").length;
   const AP = { approved: ["good", "Approved"], changed: ["warn", "Changed since approved"], changes: ["bad", "Changes asked for"], none: ["mute", "Not approved"] } as const;
   const on = rows.filter((r) => r.enabled).length;
+  const canNow = (k: string) => (SEND_NOW_KEYS as readonly string[]).includes(k);
+  const nowList = sp.now && canNow(sp.now) ? await sendNowCandidates(sp.now) : null;   // 1 Dec: Send now, who it would go to
   return <>
     <div className="top"><div><h1>Automations</h1><div className="sub">Emails that send themselves when something happens. Switch each one on, change the wording and timing, and send yourself a test first.</div></div>
       <span className="grow" /><form action={runAutomationsAction}><button className="abtn sm" type="submit">Check now</button></form></div>
@@ -36,6 +38,7 @@ export default async function Automations({ searchParams }: { searchParams: Prom
           <span className={`pill ${r.enabled ? "good" : "mute"}`}>{r.enabled ? "On" : "Off"}</span><Link href={`/admin/automations/review#${r.key}`} className={`pill ${AP[st[r.key]][0]}`} title="Review & approve">{AP[st[r.key]][1]}</Link>
           <div style={{ flex: 1, minWidth: 220 }}><b style={{ fontSize: 17 }}>{r.name}</b><div className="muted" style={{ fontSize: 14.5 }}>{r.when}{r.timing && r.minutes != null ? ` ${r.minutes} ${r.timing.label}.` : ""} To: {r.to_teacher ? "the teacher" : [r.to_parent && "parent", r.to_student && "student"].filter(Boolean).join(" and ")}.</div></div>
           <span className="muted" style={{ fontSize: 14 }}>{r.sent7} sent this week{r.scheduled ? ` · ${r.scheduled} booked` : ""}{r.failed7 ? ` · ${r.failed7} failed` : ""}</span>
+          {canNow(r.key) && <Link className="abtn sm pri" href={`/admin/automations?now=${r.key}#${r.key}`}>Send now</Link>}
           <span className="abtn sm">Edit</span>
         </summary>
         <form action={saveAutomationAction} className="cmp" style={{ marginTop: 14 }}><div className="cmp-main">
@@ -54,6 +57,17 @@ export default async function Automations({ searchParams }: { searchParams: Prom
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button className="abtn pri" type="submit">Save</button><button className="abtn" type="submit" name="test" value="1">Send me a test</button></div>
         </div><EmailPreview design={design} from={from} vars={sampleVars(r.key, design.school, base)} /></form>
       </details>
+      {sp.now === r.key && nowList && <form action={sendNowAction} className="sn-box">
+        <input type="hidden" name="key" value={r.key} />
+        <h3>Send now: who should it go to?</h3>
+        <p className="cs">Ticked to start: the people it would go to today ({r.minutes ?? r.timing?.default ?? 2} days or fewer to the deadline, or overdue). Each gets their own list, with your saved wording. It counts as today’s email, so they won’t get a second one today.{!r.enabled && " This automation is switched off, so it only sends when you press Send now."}</p>
+        {nowList.length === 0 ? <p className="empty">Nobody has work waiting to be marked right now.</p> : <ul className="sn-list">{nowList.map((p) => <li key={p.id}><label>
+          <input type="checkbox" name="pick" value={p.id} defaultChecked={p.suggested} />
+          <span><b>{p.name}</b> <span className="muted">{p.detail}</span>
+            <details className="sn-what"><summary>What their email lists</summary><pre>{p.lines.join("\n")}</pre></details></span></label></li>)}</ul>}
+        <div className="sn-acts"><label className="chk"><input type="checkbox" name="confirm" /> I’ve checked who it goes to</label>
+          <button className="abtn pri" type="submit" disabled={!nowList.length}>Send now</button><Link className="abtn" href={`/admin/automations#${r.key}`}>Cancel</Link></div>
+      </form>}
     </section>)}
     <section className="card" id="tests"><h2>Send every email as a test</h2>
       <p className="cs">One example of each email the system sends by itself: the automations above (with your wording), sign-in link, registration email confirmation, taster booked, taster follow-up, Classroom reminder, newsletter confirmation, report-comment reminder, attendance alert, chat alert and job application. Each is marked [Test] and uses made-up details.</p>
