@@ -1,4 +1,5 @@
 import { NotifyBell } from "../../NotifyBell";
+import { ScrollNow } from "./ScrollNow";
 import Link from "next/link";
 import { openFlags, ruleLabel } from "@/lib/chat-safety";
 import { getDashboard, getDashboardMore } from "@/lib/admin-data";
@@ -142,12 +143,12 @@ export async function adminModules(me: Staff, plan: PlanId | null): Promise<Boar
     { id: "today", title: m.day.today ? "Today’s lessons" : "Next lessons", node: <section className="dx-card">
       <header><h2>{m.day.today ? "Today" : `Next lessons · ${DAY(m.day.date, { weekday: "long", day: "numeric", month: "short" })}`}</h2><Link className="dx-more" href="/admin/timetable">Timetable →</Link></header>
       {m.day.lessons.length === 0 ? <p className="empty">No lessons coming up.</p> :
-        <div className="dx-tl-scroll" tabIndex={0} role="region" aria-label="Lessons"><ol className="dx-tl">{m.day.lessons.map((l, i) => { const s = st(l); return <li key={i} data-lesson={`${l.name}, ${l.starts}`} className={`${s}${i === nextIdx ? " next" : ""}`} style={{ ["--c" as string]: l.colour }}>
+        <ScrollNow today={m.day.today} label="Lessons" className="dx-tl-scroll"><ol className="dx-tl">{m.day.lessons.map((l, i) => { const s = st(l); return <li key={i} data-lesson={`${l.name}, ${l.starts}`} data-s={l.starts} data-e={l.ends} data-x={s === "cancelled" ? "1" : undefined} className={`${s}${i === nextIdx ? " next" : ""}`} style={{ ["--c" as string]: l.colour }}>
           <span className="tm">{l.starts}<small>{l.ends}</small></span>
           <span className="bd"><b>{l.name}</b><span>{l.teacher ?? "No teacher set"}</span><span>{l.students} student{l.students === 1 ? "" : "s"} · {l.code}</span></span>
           <span className="ac">{s === "live" ? <span className="dx-live">Live now</span> : s === "done" ? <span className="pill mute">Done</span> : s === "cancelled" ? <span className="pill bad">Cancelled</span> : i === nextIdx ? <span className="pill info">Next</span> : null}
             {l.meet && s !== "cancelled" && s !== "done" && <JoinOpen date={m.day.date} time={l.starts} endTime={l.ends}><a className="abtn sm" href={l.meet} target="_blank" rel="noopener">Join</a></JoinOpen>}</span>
-        </li>; })}</ol></div>}
+        </li>; })}</ol></ScrollNow>}
     </section> },
     { id: "attention", title: "Needs attention", node: <section className="dx-card">
       <header><h2>Needs attention</h2>{items.length > 0 && <span className="dx-count">{items.length}</span>}</header>
