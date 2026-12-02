@@ -38,12 +38,12 @@ export async function getDashboard(): Promise<{ t: DashTiles; attention: Attenti
         (select count(*)::int from waitlist_entries where enrolled_at is null) as waiting`);
     const failed = await q<Attention>(`
       select 'failed' as kind, p.first_name || ' ' || p.last_name || ': £' || to_char(i.amount_pence / 100.0, 'FM999,990.00') as title,
-             s.first_name || ', ' || l.name || ' ' || sj.name || ' · ' || t.name as detail, '/admin/classes' as href
+             s.first_name || ', ' || l.name || ' ' || coalesce(sj.short_name, sj.name) || ' · ' || t.name as detail, '/admin/classes' as href
       from instalments i join enrolments e on e.id = i.enrolment_id join students s on s.id = e.student_id join parents p on p.id = s.parent_id
       join course_groups g on g.id = e.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id join terms t on t.id = i.term_id
       where i.status = 'failed' order by i.due_on limit 20`);
     const classes = await q<Attention>(`
-      select case when a.is_full then 'full' else 'almost' end as kind, l.name || ' ' || sj.name || ' (' || g.code || ')' as title,
+      select case when a.is_full then 'full' else 'almost' end as kind, l.name || ' ' || coalesce(sj.short_name, sj.name) || ' (' || g.code || ')' as title,
              case when a.is_full then 'Full: ' || a.taken || ' of ' || g.capacity || ' places' || case when a.waiting > 0 then ' · ' || a.waiting || ' waiting' else '' end
                   else a.places_left || ' place' || case when a.places_left = 1 then '' else 's' end || ' left' end as detail, '/admin/classes' as href
       from course_group_availability a join course_groups g on g.id = a.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
@@ -53,7 +53,7 @@ export async function getDashboard(): Promise<{ t: DashTiles; attention: Attenti
       select 'enquiry' as kind, name || ' · ' || initcap(kind) as title, coalesce(left(message, 90), 'No message') || ' · ' || to_char(created_at, 'DD Mon') as detail, '/admin/enquiries' as href
       from enquiries where handled_at is null order by created_at desc limit 10`);
     const wl = await q<Attention>(`
-      select 'waitlist' as kind, l.name || ' ' || sj.name || ' (' || g.code || ')' as title, a.waiting || ' on the waiting list · opens at ' || g.waitlist_threshold as detail, '/admin/enquiries' as href
+      select 'waitlist' as kind, l.name || ' ' || coalesce(sj.short_name, sj.name) || ' (' || g.code || ')' as title, a.waiting || ' on the waiting list · opens at ' || g.waitlist_threshold as detail, '/admin/enquiries' as href
       from course_group_availability a join course_groups g on g.id = a.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
       where a.waiting > 0 order by a.waiting desc limit 10`);
     return { t, attention: [...failed, ...classes, ...enq, ...wl] };
@@ -67,7 +67,7 @@ export type AdminGroup = { homepage: string; homepage_order: number | null; book
 };
 export async function getGroups(): Promise<AdminGroup[]> {
   return withSchool((q) => q<AdminGroup>(`
-    select g.id, g.code, l.name as level, coalesce(nullif(sj.short_name, ''), sj.name) as subject, sj.name as subject_full, coalesce(sj.colour,'#8494c2') as colour, u.name as teacher, y.label as year_label,
+    select g.id, g.code, l.name as level, coalesce(nullif(sj.short_name, ''), sj.name) as subject, coalesce(sj.short_name, sj.name) as subject_full, coalesce(sj.colour,'#8494c2') as colour, u.name as teacher, y.label as year_label,
            g.status::text, g.capacity, g.capacity_mode::text, g.sticky_label::text, g.homepage, g.homepage_order, g.meet_url, g.google_course_id is not null as classroom, g.google_course_id as course_id, g.trial, a.bookable, a.taken, a.places_left, a.is_full, a.waiting, a.label, g.waitlist_threshold, g.capacity_custom, g.threshold_custom, g.classroom_code,
            (select string_agg(case s.weekday when 1 then 'Mon' when 2 then 'Tue' when 3 then 'Wed' when 4 then 'Thu' when 5 then 'Fri' when 6 then 'Sat' else 'Sun' end
               || ' ' || to_char(s.starts_at,'HH24:MI'), ', ' order by s.weekday, s.starts_at) from lesson_slots s where s.group_id = g.id and s.one_off_on is null) as slots
@@ -94,7 +94,7 @@ export async function getEnquiries(): Promise<{ enquiries: Enquiry[]; waiting: W
     enquiries: await q<Enquiry>(`select id, kind, name, email::text, levels, heard_about, message, created_at::text, handled_at::text, child_name, subject, file is not null as has_file
       from enquiries order by handled_at is not null, created_at desc limit 200`),
     waiting: await q<WaitEntry>(`select w.id, w.parent_name, w.child_name, w.email::text, w.created_at::text, w.emailed_at::text,
-        coalesce(l.name || ' ' || sj.name || ' (' || g.code || ')', l2.name || ' ' || sj2.name, 'Any class') as class
+        coalesce(l.name || ' ' || coalesce(sj.short_name, sj.name) || ' (' || g.code || ')', l2.name || ' ' || sj2.name, 'Any class') as class
       from waitlist_entries w left join course_groups g on g.id = w.group_id left join levels l on l.id = g.level_id left join subjects sj on sj.id = g.subject_id
       left join levels l2 on l2.id = w.level_id left join subjects sj2 on sj2.id = w.subject_id
       where w.enrolled_at is null order by class, w.created_at`),
@@ -146,7 +146,7 @@ export async function getFamilies(): Promise<FamilyRow[]> {
   return withSchool((q) => q<FamilyRow>(`
     select p.id, p.first_name || ' ' || p.last_name as name, p.email::text, p.phone, p.admin_note as note,
       coalesce((select json_agg(json_build_object('id', s.id, 'name', s.first_name || ' ' || s.last_name, 'email', s.email,
-          'courses', coalesce((select json_agg(json_build_object('id', e.id, 'code', g.code, 'name', l.name || ' ' || sj.name, 'status', e.status,
+          'courses', coalesce((select json_agg(json_build_object('id', e.id, 'code', g.code, 'name', l.name || ' ' || coalesce(sj.short_name, sj.name), 'status', e.status,
               'needs_check', e.needs_check, 'note', e.admin_note, 'enrolled_on', to_char(e.enrolled_at, 'YYYY-MM-DD')) order by l.sort_order, sj.name)
             from enrolments e join course_groups g on g.id = e.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
             where e.student_id = s.id), '[]')) order by s.first_name) from students s where s.parent_id = p.id), '[]') as children,
@@ -185,7 +185,7 @@ export async function getDashboardMore(lowPct = 50): Promise<DashMore> {
         coalesce(sum(i.amount_pence - i.refunded_pence) filter (where i.status in ('paid','part_refunded')),0)::int as paid,
         coalesce(sum(i.amount_pence) filter (where i.status = 'failed'),0)::int as failed
       from terms t left join instalments i on i.term_id = t.id where t.academic_year_id = ${YEAR} group by t.id order by t.number`);
-    const recent = await q<DashMore["recent"][number]>(`select s.first_name || ' ' || s.last_name as student, l.name || ' ' || sj.name as course,
+    const recent = await q<DashMore["recent"][number]>(`select s.first_name || ' ' || s.last_name as student, l.name || ' ' || coalesce(sj.short_name, sj.name) as course,
         p.first_name || ' ' || p.last_name as parent, p.id as parent_id, e.enrolled_at::date::text as on, (e.list_price_pence - e.discount_pence)::int as amount
       from enrolments e join students s on s.id = e.student_id join parents p on p.id = s.parent_id join course_groups g on g.id = e.group_id
       join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
@@ -207,7 +207,7 @@ export async function getDashboardMore(lowPct = 50): Promise<DashMore> {
     }
     const hol = (await q<{ name: string; starts_on: string; ends_on: string }>(`select name, starts_on::text, ends_on::text from holidays where ends_on >= current_date order by starts_on limit 1`))[0];
     if (hol) coming.push({ kind: "mute", title: hol.name, detail: `${dm(hol.starts_on)} to ${dm(hol.ends_on)}: no lessons, no reminders` });
-    const fullest = await q<DashMore["fullest"][number]>(`select l.name || ' ' || sj.name as name, coalesce(sj.colour,'#8494c2') as colour, a.taken::int, g.capacity::int
+    const fullest = await q<DashMore["fullest"][number]>(`select l.name || ' ' || coalesce(sj.short_name, sj.name) as name, coalesce(sj.colour,'#8494c2') as colour, a.taken::int, g.capacity::int
       from course_group_availability a join course_groups g on g.id = a.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
       where g.academic_year_id = ${YEAR} and g.capacity is not null and g.status in ('open','priority') order by a.taken::float / g.capacity desc, l.sort_order limit 10`);
     // a student booked into two lessons at the same time
@@ -224,7 +224,7 @@ export async function getDashboardMore(lowPct = 50): Promise<DashMore> {
     const nowL = (await q<{ d: string; t: string }>(`select (now() at time zone 'Europe/London')::date::text as d, to_char(now() at time zone 'Europe/London','HH24:MI') as t`))[0];
     const dayRow = (await q<{ d: string }>(`select min(lesson_date)::text as d from lesson_events where lesson_date >= $1::date and status <> 'cancelled'`, [nowL.d]))[0];
     const lessons = dayRow?.d ? await q<DashMore["day"]["lessons"][number]>(`select to_char(sl.starts_at,'HH24:MI') as starts, to_char(sl.ends_at,'HH24:MI') as ends,
-        l.name || ' ' || sj.name as name, g.code, coalesce(sj.colour,'#8494c2') as colour, u.name as teacher, g.meet_url as meet, ev.status::text as status,
+        l.name || ' ' || coalesce(sj.short_name, sj.name) as name, g.code, coalesce(sj.colour,'#8494c2') as colour, u.name as teacher, g.meet_url as meet, ev.status::text as status,
         (select count(*)::int from enrolments e where e.group_id = g.id and e.status in ('pending','active') and not e.is_taster) as students
       from lesson_events ev join lesson_slots sl on sl.id = ev.slot_id join course_groups g on g.id = ev.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
       left join teachers t on t.id = coalesce(ev.teacher_id, sl.teacher_id) left join users u on u.id = t.user_id
@@ -237,7 +237,7 @@ export async function getDashboardMore(lowPct = 50): Promise<DashMore> {
 export type PendingInvite = { id: string; student: string; email: string | null; class: string; invited_at: string; reminded: string | null; next: string | null };
 /** Students who haven't accepted their Google Classroom invitation yet (they can't join the Meet until they do). */
 export async function pendingInvites(): Promise<PendingInvite[]> {
-  return withSchool((q) => q<PendingInvite>(`select m.id, s.first_name || ' ' || s.last_name as student, s.email::text, l.name || ' ' || sj.name as class,
+  return withSchool((q) => q<PendingInvite>(`select m.id, s.first_name || ' ' || s.last_name as student, s.email::text, l.name || ' ' || coalesce(sj.short_name, sj.name) as class,
       m.invited_at::date::text as invited_at, m.last_reminded_at::date::text as reminded,
       (select to_char(ev.lesson_date, 'Dy DD Mon') || ' ' || to_char(sl.starts_at, 'HH24:MI') from lesson_events ev join lesson_slots sl on sl.id = ev.slot_id
         where ev.group_id = g.id and (ev.lesson_date + sl.ends_at) at time zone 'Europe/London' > now() and ev.status = 'scheduled' order by ev.lesson_date, sl.starts_at limit 1) as next
@@ -250,7 +250,7 @@ export async function pendingInvites(): Promise<PendingInvite[]> {
 export async function remindInvite(actorId: string, id: string): Promise<string | null> {
   const { sendHtml } = await import("./email");
   const r = (await withSchool((q) => q<{ first: string; email: string | null; parent: string; pemail: string; class: string; school: string }>(`select s.first_name as first, s.email::text,
-      p.first_name as parent, p.email::text as pemail, l.name || ' ' || sj.name as class, sc.name as school
+      p.first_name as parent, p.email::text as pemail, l.name || ' ' || coalesce(sj.short_name, sj.name) as class, sc.name as school
     from classroom_memberships m join students s on s.id = m.student_id join parents p on p.id = s.parent_id join course_groups g on g.id = m.group_id
     join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id join schools sc on sc.id = m.school_id where m.id = $1`, [id])))[0];
   if (!r) return "That invitation wasn’t found.";
@@ -274,7 +274,7 @@ export async function waitingGroups(): Promise<WaitGroup[]> {
     await q(`select open_expired_priority()`).catch(() => null);
     const ent = `coalesce((select json_agg(json_build_object('id', w.id, 'parent', w.parent_name, 'child', w.child_name, 'email', w.email, 'joined', w.created_at::date,
         'emailed', w.emailed_at::date, 'booked', w.enrolled_at::date) order by w.created_at) from waitlist_entries w where %W), '[]')`;
-    const groups = await q<WaitGroup>(`select g.id, l.name || ' ' || sj.name || ' (' || g.code || ')' as name, coalesce(sj.colour,'#8494c2') as colour, g.status::text,
+    const groups = await q<WaitGroup>(`select g.id, l.name || ' ' || coalesce(sj.short_name, sj.name) || ' (' || g.code || ')' as name, coalesce(sj.colour,'#8494c2') as colour, g.status::text,
         g.waitlist_threshold as threshold, g.priority_until::text, g.priority_hours, ${ent.replace("%W", "w.group_id = g.id")} as entries
       from course_groups g join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id join academic_years y on y.id = g.academic_year_id
       where y.ends_on >= current_date and (g.status in ('waitlist','priority') or exists (select 1 from waitlist_entries w where w.group_id = g.id and w.enrolled_at is null))

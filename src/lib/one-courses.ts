@@ -9,7 +9,7 @@ export type OneCourse = { id: string; student_id: string; student: string; teach
 export type OneWork = { id: string; title: string; due_at: string | null; max: number | null; points: number | null; state: string | null; late: boolean; turned_in_at: string | null;
   link: string | null; status: "returned" | "handed_in" | "missing" | "due" | "assigned" };
 
-const COURSES = `select oc.id, oc.student_id, s.first_name || ' ' || s.last_name as student, oc.teacher_id, u.name as teacher, sj.name as subject, oc.google_course_id as course, oc.name, oc.link,
+const COURSES = `select oc.id, oc.student_id, s.first_name || ' ' || s.last_name as student, oc.teacher_id, u.name as teacher, coalesce(sj.short_name, sj.name) as subject, oc.google_course_id as course, oc.name, oc.link,
     (select count(*)::int from classroom_coursework c where c.one_course_id = oc.id) as work
   from one_courses oc join students s on s.id = oc.student_id join teachers t on t.id = oc.teacher_id join users u on u.id = t.user_id left join subjects sj on sj.id = oc.subject_id`;
 

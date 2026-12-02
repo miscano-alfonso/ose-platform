@@ -43,7 +43,7 @@ const TOOLS: Tool[] = [
       const out = [];
       for (const f of fams) {
         const kids = await q<{ name: string; courses: string | null }>(`select s.first_name || ' ' || s.last_name as name,
-          (select string_agg(l.name || ' ' || sj.name, ', ') from enrolments e join course_groups g on g.id = e.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
+          (select string_agg(l.name || ' ' || coalesce(sj.short_name, sj.name), ', ') from enrolments e join course_groups g on g.id = e.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
             where e.student_id = s.id and e.status in ('pending','active')) as courses from students s where s.parent_id = $1`, [f.id]);
         const pay = (await q<{ failed: number; next_on: string | null; next_amt: number }>(`select count(*) filter (where i.status = 'failed')::int as failed,
           min(i.due_on) filter (where i.status = 'scheduled')::text as next_on,
@@ -63,26 +63,26 @@ const TOOLS: Tool[] = [
       where ev.term_id = ${TERM} group by s.id, p.id having $1::numeric is null or round(100.0 * count(*) filter (where m.mark in ('present','late')) / nullif(count(*) filter (where m.mark <> 'approved_absence'), 0)) < $1::numeric
       order by pct nulls last limit 25`, [below == null ? null : Number(below)])) },
   { name: "failed_payments", description: "Termly instalments that failed, with family, child, course, term and amount.",
-    input_schema: obj(), run: async () => withSchool((q) => q(`select p.first_name || ' ' || p.last_name as family, s.first_name as child, l.name || ' ' || sj.name as course, t.name as term,
+    input_schema: obj(), run: async () => withSchool((q) => q(`select p.first_name || ' ' || p.last_name as family, s.first_name as child, l.name || ' ' || coalesce(sj.short_name, sj.name) as course, t.name as term,
       to_char(i.amount_pence / 100.0, 'FM£999,990.00') as amount, i.due_on::text as due
       from instalments i join enrolments e on e.id = i.enrolment_id join students s on s.id = e.student_id join parents p on p.id = s.parent_id
       join course_groups g on g.id = e.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id join terms t on t.id = i.term_id where i.status = 'failed' order by i.due_on`)) },
   { name: "classes", description: "Classes this year with code, level, subject, teacher, weekly lessons, students booked, capacity, waiting list and status (open, waitlist, priority, closed, hidden). Optionally filter by level (KS3, Pre-GCSE, iGCSE, A-Level).",
-    input_schema: obj({ level: { type: "string" } }), run: async ({ level }) => withSchool((q) => q(`select g.code, l.name as level, sj.name as subject, u.name as teacher, g.status::text as status, a.taken as booked, g.capacity, a.waiting as waiting_list,
+    input_schema: obj({ level: { type: "string" } }), run: async ({ level }) => withSchool((q) => q(`select g.code, l.name as level, coalesce(sj.short_name, sj.name) as subject, u.name as teacher, g.status::text as status, a.taken as booked, g.capacity, a.waiting as waiting_list,
         (select string_agg((array['','Mon','Tue','Wed','Thu','Fri','Sat','Sun'])[s.weekday + 1] || ' ' || to_char(s.starts_at,'HH24:MI'), ', ' order by s.weekday) from lesson_slots s where s.group_id = g.id and s.one_off_on is null) as lessons
       from course_groups g join course_group_availability a on a.group_id = g.id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
       left join teachers t on t.id = g.teacher_id left join users u on u.id = t.user_id
       where g.academic_year_id = ${YEAR} and ($1::text is null or lower(l.name) = lower($1)) order by l.sort_order, sj.name`, [level ? String(level) : null])) },
   { name: "tasters_and_enquiries", description: "Upcoming taster lessons (child, class, date) and open enquiries from the contact form.",
     input_schema: obj(), run: async () => withSchool(async (q) => ({
-      tasters: await q(`select r.child_name as child, r.parent_first_name || ' ' || r.parent_last_name as parent, l.name || ' ' || sj.name as class, ev.lesson_date::text as date, to_char(sl.starts_at,'HH24:MI') as time
+      tasters: await q(`select r.child_name as child, r.parent_first_name || ' ' || r.parent_last_name as parent, l.name || ' ' || coalesce(sj.short_name, sj.name) as class, ev.lesson_date::text as date, to_char(sl.starts_at,'HH24:MI') as time
         from taster_bookings b join taster_requests r on r.id = b.request_id join lesson_events ev on ev.id = b.lesson_event_id join lesson_slots sl on sl.id = ev.slot_id
         join course_groups g on g.id = ev.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id where b.status = 'booked' and ev.lesson_date >= current_date order by ev.lesson_date limit 30`),
       enquiries: await q(`select name, kind, left(coalesce(message,''), 300) as message, created_at::date::text as on from enquiries where handled_at is null order by created_at desc limit 20`),
     })) },
   { name: "upcoming_1to1s_and_workshops", description: "Booked 1:1 lessons and workshops coming up in the next 30 days.",
     input_schema: obj(), run: async () => withSchool(async (q) => ({
-      oneToOnes: await q(`select b.student_name as student, l.name || ' ' || sj.name as subject, u.name as teacher, to_char(b.starts_at at time zone 'Europe/London','YYYY-MM-DD HH24:MI') as at
+      oneToOnes: await q(`select b.student_name as student, l.name || ' ' || coalesce(sj.short_name, sj.name) as subject, u.name as teacher, to_char(b.starts_at at time zone 'Europe/London','YYYY-MM-DD HH24:MI') as at
         from tutoring_bookings b join teachers t on t.id = b.teacher_id join users u on u.id = t.user_id join levels l on l.id = b.level_id join subjects sj on sj.id = b.subject_id
         where b.starts_at between now() and now() + interval '30 days' and b.status::text not in ('cancelled') order by b.starts_at limit 30`).catch(() => []),
       workshops: await q(`select w.title, w.status::text, to_char(w.starts_at at time zone 'Europe/London','YYYY-MM-DD HH24:MI') as at, w.capacity,

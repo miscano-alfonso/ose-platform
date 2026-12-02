@@ -111,7 +111,7 @@ export async function payrollTerm(termNumber: number | null) {
     const levels = (await q<{ name: string }>(`select name from levels order by sort_order`)).map((l) => l.name);
     const rows = await termPayRows(q, term);
     const changes = await q<PayChange>(`select case when e.status = 'cancelled' then 'cancelled' else 'cover' end as kind, e.lesson_date::text as date, to_char(s.starts_at,'HH24:MI') as time,
-        l.name || ' ' || sj.name as class, e.note, u.name as teacher
+        l.name || ' ' || coalesce(sj.short_name, sj.name) as class, e.note, u.name as teacher
       from lesson_events e join lesson_slots s on s.id = e.slot_id join course_groups g on g.id = e.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
       left join teachers t on t.id = e.teacher_id left join users u on u.id = t.user_id
       where e.term_id = $1 and (e.status = 'cancelled' or e.teacher_id is distinct from s.teacher_id) order by e.lesson_date`, [term.id]);

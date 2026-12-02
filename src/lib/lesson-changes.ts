@@ -23,7 +23,7 @@ export const whenText = (date: string, start: string) =>
 
 export async function lessonBrief(eventId: string): Promise<LessonBrief | null> {
   if (!/^[0-9a-f-]{36}$/.test(eventId)) return null;
-  return (await withSchool((q) => q<LessonBrief>(`select e.id, e.group_id, l.name || ' ' || sj.name as cls, g.code, l.name as level, e.lesson_date::text as date,
+  return (await withSchool((q) => q<LessonBrief>(`select e.id, e.group_id, l.name || ' ' || coalesce(sj.short_name, sj.name) as cls, g.code, l.name as level, e.lesson_date::text as date,
       to_char(s.starts_at, 'HH24:MI') as start, to_char(s.ends_at, 'HH24:MI') as end, e.status::text, e.teacher_id, t.user_id as teacher_user, u.name as teacher,
       u.email::text as teacher_email, e.moved_from
     from lesson_events e join lesson_slots s on s.id = e.slot_id join course_groups g on g.id = e.group_id join levels l on l.id = g.level_id
@@ -136,7 +136,7 @@ export async function moveOne(actorId: string, eventId: string, date: string, st
 
 // ---------- teachers' requests ----------
 const REQ = `select r.id, r.event_id, r.kind, r.new_date::text, to_char(r.new_start, 'HH24:MI') as new_start, r.reason, r.status, r.decline_note, r.created_at::text,
-    r.decided_at::text, r.new_event_id, ru.name as requester, l.name || ' ' || sj.name as cls, g.code, e.lesson_date::text as date, to_char(s.starts_at, 'HH24:MI') as start, u.name as teacher
+    r.decided_at::text, r.new_event_id, ru.name as requester, l.name || ' ' || coalesce(sj.short_name, sj.name) as cls, g.code, e.lesson_date::text as date, to_char(s.starts_at, 'HH24:MI') as start, u.name as teacher
   from lesson_change_requests r join lesson_events e on e.id = r.event_id join lesson_slots s on s.id = e.slot_id join course_groups g on g.id = e.group_id
     join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id left join users ru on ru.id = r.requested_by
     left join teachers t on t.id = e.teacher_id left join users u on u.id = t.user_id`;
@@ -213,7 +213,7 @@ export const mailNote = (m: { sent: number; held: number; error?: string } | nul
 export type UpcomingLesson = { id: string; slot_id: string; date: string; start: string; end: string; cls: string; status: string; moved_from: string | null; note: string | null; pending: "cancel" | "move" | null };
 export async function teacherUpcoming(userId: string, days = 21): Promise<UpcomingLesson[]> {
   return withSchool((q) => q<UpcomingLesson>(`select e.id, e.slot_id, e.lesson_date::text as date, to_char(s.starts_at, 'HH24:MI') as start, to_char(s.ends_at, 'HH24:MI') as end,
-      l.name || ' ' || sj.name as cls, e.status::text, e.moved_from, e.note,
+      l.name || ' ' || coalesce(sj.short_name, sj.name) as cls, e.status::text, e.moved_from, e.note,
       (select r.kind from lesson_change_requests r where r.event_id = e.id and r.status = 'pending') as pending
     from lesson_events e join lesson_slots s on s.id = e.slot_id join course_groups g on g.id = e.group_id join levels l on l.id = g.level_id
       join subjects sj on sj.id = g.subject_id join teachers t on t.id = e.teacher_id

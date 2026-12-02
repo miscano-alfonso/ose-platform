@@ -48,7 +48,7 @@ async function fetchCourse(token: string, courseId: string): Promise<Omit<Stream
 
 export async function teacherStream(userId: string): Promise<{ connected: boolean; linked: number; items: StreamItem[] }> {
   const courses = await withSchool((q) => q<{ course: string; name: string; colour: string | null }>(`
-    select distinct on (g.google_course_id) g.google_course_id as course, l.name || ' ' || sj.name as name, sj.colour
+    select distinct on (g.google_course_id) g.google_course_id as course, l.name || ' ' || coalesce(sj.short_name, sj.name) as name, sj.colour
     from course_groups g join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
     where g.teacher_id = (select id from teachers where user_id = $1) and g.google_course_id is not null and g.status <> 'hidden'
       and g.academic_year_id = (select id from academic_years where ends_on >= current_date order by starts_on limit 1)`, [userId])).catch(() => []);

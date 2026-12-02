@@ -32,11 +32,11 @@ export async function attendanceOverview(termId: string | null, classId: string 
         (a.lessons - a.approved_absences)::int as held, a.attended, a.late, a.left_early, a.unexplained_absences as absent, a.approved_absences as approved, a.attendance_pct as pct,
         (select max(e.lesson_date)::text from attendance_marks m join lesson_events e on e.id = m.lesson_event_id where m.student_id = st.id and e.term_id = $1 and m.mark = 'absent') as last_absence
       from student_term_attendance a join students st on st.id = a.student_id where a.term_id = $1 order by a.attendance_pct nulls last, st.first_name`, [term.id]);
-    const classes = await q<ClassOpt>(`select g.id, l.name || ' ' || sj.name || ' (' || g.code || ')' as name from course_groups g join levels l on l.id = g.level_id
+    const classes = await q<ClassOpt>(`select g.id, l.name || ' ' || coalesce(sj.short_name, sj.name) || ' (' || g.code || ')' as name from course_groups g join levels l on l.id = g.level_id
       join subjects sj on sj.id = g.subject_id where g.academic_year_id = ${YEAR_SQL} and g.status <> 'closed' and exists (select 1 from lesson_events e where e.group_id = g.id)
       order by l.sort_order, sj.name, g.code`);
     // every class this year, for linking a Meet code (including classes with no lesson times yet)
-    const allClasses = await q<ClassOpt & { has_times: boolean; meet: string | null; code: string; times: string | null }>(`select g.id, l.name || ' ' || sj.name || ' (' || g.code || ')' as name,
+    const allClasses = await q<ClassOpt & { has_times: boolean; meet: string | null; code: string; times: string | null }>(`select g.id, l.name || ' ' || coalesce(sj.short_name, sj.name) || ' (' || g.code || ')' as name,
         exists (select 1 from lesson_slots s where s.group_id = g.id and s.one_off_on is null) as has_times, g.meet_url as meet, g.code,
         (select string_agg(case s.weekday when 1 then 'Mon' when 2 then 'Tue' when 3 then 'Wed' when 4 then 'Thu' when 5 then 'Fri' when 6 then 'Sat' else 'Sun' end || ' ' || to_char(s.starts_at,'HH24:MI'), ', ' order by s.weekday, s.starts_at) from lesson_slots s where s.group_id = g.id and s.one_off_on is null) as times
       from course_groups g join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
@@ -57,7 +57,7 @@ export async function attendanceOverview(termId: string | null, classId: string 
       grid = { lessons, rows };
     }
     const absences = await q<Absence>(`select n.id, e.lesson_date::text as date, to_char(s.starts_at,'HH24:MI') as time, st.first_name || ' ' || st.last_name as student,
-        l.name || ' ' || sj.name as class, n.reason, n.note, n.created_at::date::text as reported, e.lesson_date >= current_date as upcoming
+        l.name || ' ' || coalesce(sj.short_name, sj.name) as class, n.reason, n.note, n.created_at::date::text as reported, e.lesson_date >= current_date as upcoming
       from absence_notices n join lesson_events e on e.id = n.lesson_event_id join lesson_slots s on s.id = e.slot_id join students st on st.id = n.student_id
       join course_groups g on g.id = e.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
       where n.cancelled_at is null and e.lesson_date >= current_date - 60 order by e.lesson_date >= current_date desc, abs(e.lesson_date - current_date) limit 100`);

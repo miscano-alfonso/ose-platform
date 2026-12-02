@@ -37,9 +37,9 @@ export async function messageOptions(): Promise<Options> {
       q<{ id: string; label: string }>(`select s.id, s.first_name || ' ' || s.last_name || coalesce(' · ' || (select string_agg(distinct l.name, ', ') ${ENROLLED.replace("join students s on s.id = e.student_id", "join levels l on l.id = g.level_id")} where e.student_id = s.id and ${CURRENT}), '') as label
         from students s order by s.first_name, s.last_name`),
       q<{ id: string; label: string }>(`select t.id, u.name as label from teachers t join users u on u.id = t.user_id where t.archived_at is null and u.disabled_at is null order by u.name`),
-      q<{ id: string; label: string; families: number; students: number }>(`select g.id, l.name || ' ' || sj.name || ' (' || g.code || ')' as label,
+      q<{ id: string; label: string; families: number; students: number }>(`select g.id, l.name || ' ' || coalesce(sj.short_name, sj.name) || ' (' || g.code || ')' as label,
           count(distinct s.parent_id)::int as families, count(distinct s.id)::int as students
-        ${ENROLLED} join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id where ${CURRENT} group by g.id, l.name, l.sort_order, sj.name, g.code order by l.sort_order, sj.name, g.code`),
+        ${ENROLLED} join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id where ${CURRENT} group by g.id, l.name, l.sort_order, sj.name, sj.short_name, g.code order by l.sort_order, sj.name, g.code`),
       q<{ id: string; label: string; families: number; students: number }>(`select l.id, l.name as label, count(distinct s.parent_id)::int as families, count(distinct s.id)::int as students
         ${ENROLLED} join levels l on l.id = g.level_id where ${CURRENT} group by l.id, l.name, l.sort_order order by l.sort_order`),
     ]);
@@ -63,7 +63,7 @@ async function resolve(q: Q, aud: Audience, target: string): Promise<{ to: To[];
     return { to, label: to[0]?.name ?? "" };
   }
   const byClass = aud.startsWith("class"), field = byClass ? "g.id" : "g.level_id";
-  const name = (await q<{ n: string }>(byClass ? `select l.name || ' ' || sj.name || ' (' || g.code || ')' as n from course_groups g join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id where g.id = $1`
+  const name = (await q<{ n: string }>(byClass ? `select l.name || ' ' || coalesce(sj.short_name, sj.name) || ' (' || g.code || ')' as n from course_groups g join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id where g.id = $1`
     : `select name as n from levels where id = $1`, [target]))[0]?.n;
   if (!name) return { to: [], label: "" };
   if (aud.endsWith("students")) return { label: `${name} students`, to: await q<To>(`select distinct on (s.id) ${S} ${ENROLLED} where ${field} = $1 and ${CURRENT} order by s.id`, [target]) };

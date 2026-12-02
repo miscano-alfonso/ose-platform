@@ -72,7 +72,7 @@ export async function startThread(actorId: string, studentId: string, subject: s
 }
 
 export async function myStudents(userId: string) {
-  return withSchool((q) => q<{ id: string; name: string; class: string }>(`select distinct on (s.id) s.id, s.first_name || ' ' || s.last_name as name, l.name || ' ' || sj.name as class
+  return withSchool((q) => q<{ id: string; name: string; class: string }>(`select distinct on (s.id) s.id, s.first_name || ' ' || s.last_name as name, l.name || ' ' || coalesce(sj.short_name, sj.name) as class
     from course_groups g join teachers t on t.id = g.teacher_id join enrolments e on e.group_id = g.id and e.status = 'active' and not e.is_taster join students s on s.id = e.student_id
     join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id where t.user_id = $1 order by s.id, s.first_name`, [userId]));
 }
@@ -86,7 +86,7 @@ export async function chatOverview() {
   await ensureClassChats();
   return withSchool(async (q) => ({
     chats: await q<{ id: string; kind: string; name: string; messages: number; last_at: string | null }>(`select c.id, c.kind,
-        case when c.kind = 'class' then l.name || ' ' || sj.name || ' (' || g.code || ')'
+        case when c.kind = 'class' then l.name || ' ' || coalesce(sj.short_name, sj.name) || ' (' || g.code || ')'
              else (select string_agg(s.first_name || ' ' || s.last_name, ' & ' order by s.first_name) from student_chat_members m join students s on s.id = m.student_id where m.chat_id = c.id) end as name,
         (select count(*)::int from student_chat_messages x where x.chat_id = c.id) as messages, (select max(created_at)::text from student_chat_messages x where x.chat_id = c.id) as last_at
       from student_chats c left join course_groups g on g.id = c.group_id left join levels l on l.id = g.level_id left join subjects sj on sj.id = g.subject_id
@@ -136,7 +136,7 @@ export async function rewardsOverview(termId: string | null) {
     const board = term ? await q<{ student_id: string; name: string; points: number; rank: number }>(`select lb.student_id, s.first_name || ' ' || s.last_name as name, lb.points::int, lb.rank::int
       from term_leaderboard($1) lb join students s on s.id = lb.student_id where lb.points > 0 order by lb.rank, s.first_name limit 15`, [term.id]) : [];
     const recent = await q<{ id: string; student: string; teacher: string; class: string; points: number; reason: string; awarded_on: string }>(`select rp.id, s.first_name || ' ' || s.last_name as student,
-        u.name as teacher, l.name || ' ' || sj.name as class, rp.points, rp.reason, rp.awarded_on::text from reward_points rp join students s on s.id = rp.student_id
+        u.name as teacher, l.name || ' ' || coalesce(sj.short_name, sj.name) as class, rp.points, rp.reason, rp.awarded_on::text from reward_points rp join students s on s.id = rp.student_id
       join teachers t on t.id = rp.teacher_id join users u on u.id = t.user_id join course_groups g on g.id = rp.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
       order by rp.created_at desc limit 30`);
     const prizes = await q<{ place: number; description: string }>(`select place, description from reward_prizes order by place`);
@@ -176,7 +176,7 @@ export async function givePoints(actor: { id: string; role: string }, groupId: s
   } catch { return "Couldn’t give those points. The student must be in the class."; }
 }
 export async function classesForPoints(userId: string, admin: boolean) {
-  return withSchool((q) => q<{ group_id: string; class: string; students: { id: string; name: string; term_points: number }[] }>(`select g.id as group_id, l.name || ' ' || sj.name || ' (' || g.code || ')' as class,
+  return withSchool((q) => q<{ group_id: string; class: string; students: { id: string; name: string; term_points: number }[] }>(`select g.id as group_id, l.name || ' ' || coalesce(sj.short_name, sj.name) || ' (' || g.code || ')' as class,
       coalesce((select json_agg(json_build_object('id', s.id, 'name', s.first_name || ' ' || s.last_name, 'term_points',
         coalesce((select sum(rp.points) from reward_points rp where rp.student_id = s.id and rp.awarded_on between (select starts_on from terms where id = ${TERM_NOW}) and (select ends_on from terms where id = ${TERM_NOW})), 0)) order by s.first_name)
         from enrolments e join students s on s.id = e.student_id where e.group_id = g.id and e.status = 'active' and not e.is_taster), '[]') as students

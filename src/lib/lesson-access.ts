@@ -60,7 +60,7 @@ const API = () => (process.env.MEET_API_URL || "https://meet.googleapis.com/v2")
 /** Every class this year with a Meet link and its access setting. Google is asked again when `refresh`, or when the last check is 6+ hours old. */
 export async function meetAccess(refresh = false): Promise<{ at: string | null; can: "ok" | "none" | "reconnect"; rows: ClassAccess[] }> {
   const [groups, stored, can] = await Promise.all([
-    withSchool((q) => q<{ gid: string; cls: string; code: string; teacher: string | null; link: string }>(`select g.id as gid, l.name || ' ' || sj.name as cls, g.code, u.name as teacher, g.meet_url as link
+    withSchool((q) => q<{ gid: string; cls: string; code: string; teacher: string | null; link: string }>(`select g.id as gid, l.name || ' ' || coalesce(sj.short_name, sj.name) as cls, g.code, u.name as teacher, g.meet_url as link
       from course_groups g join academic_years y on y.id = g.academic_year_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
       left join teachers t on t.id = g.teacher_id left join users u on u.id = t.user_id
       where y.ends_on >= current_date and g.status <> 'closed' and g.meet_url is not null and g.meet_url <> '' order by l.sort_order, sj.name, g.code`).catch(() => [])),
@@ -111,7 +111,7 @@ export async function strangers(days = 14): Promise<Stranger[]> {
         from meet_sessions ms join lesson_events e on e.id = ms.lesson_event_id
         where ms.source <> 'checkin' and e.lesson_date >= current_date - $1::int and ${NOT_STAFF}
         group by 1, 2)
-      select s.ev, e.group_id as gid, e.lesson_date::text as date, l.name || ' ' || sj.name as cls, g.code as cls_code, u.name as teacher, s.who, s.email, s.joined::text as joined, s.left_at::text as left,
+      select s.ev, e.group_id as gid, e.lesson_date::text as date, l.name || ' ' || coalesce(sj.short_name, sj.name) as cls, g.code as cls_code, u.name as teacher, s.who, s.email, s.joined::text as joined, s.left_at::text as left,
         case when s.sid is null and s.ignored then 'not_student' when s.sid is null then 'unknown' else 'other_class' end as kind,
         st.first_name || ' ' || st.last_name as student
       from s join lesson_events e on e.id = s.ev join course_groups g on g.id = e.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id

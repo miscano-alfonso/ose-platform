@@ -56,7 +56,7 @@ export type Audience = { value: string; label: string; group?: string };
 
 export async function audiences(): Promise<Audience[]> {
   return withSchool(async (q) => {
-    const groups = await q<{ id: string; label: string }>(`select g.id, l.name || ' ' || sj.name || ' (' || g.code || ')' as label from course_groups g
+    const groups = await q<{ id: string; label: string }>(`select g.id, l.name || ' ' || coalesce(sj.short_name, sj.name) || ' (' || g.code || ')' as label from course_groups g
       join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id join academic_years y on y.id = g.academic_year_id
       where y.ends_on >= current_date and exists (select 1 from enrolments e where e.group_id = g.id and e.status = 'active') order by l.sort_order, sj.name`);
     const levels = await q<{ id: string; name: string }>(`select id, name from levels order by sort_order`);

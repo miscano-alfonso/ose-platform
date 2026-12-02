@@ -51,7 +51,7 @@ export async function adminSearch(q: string, n = 6): Promise<Group[]> {
     const [students, parents, teachers, classes, workshops] = await Promise.all([
       db<{ id: string; name: string; parent: string | null; classes: string | null }>(`select s.id, s.first_name || ' ' || s.last_name || coalesce(' (' || nullif(s.known_as, '') || ')', '') as name,
           p.first_name || ' ' || p.last_name as parent,
-          (select string_agg(distinct l.name || ' ' || sj.name, ', ') from enrolments e join course_groups g on g.id = e.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
+          (select string_agg(distinct l.name || ' ' || coalesce(sj.short_name, sj.name), ', ') from enrolments e join course_groups g on g.id = e.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
             where e.student_id = s.id and e.status in ('active', 'pending') and not e.is_taster) as classes
         from students s left join parents p on p.id = s.parent_id
         where ${all("concat_ws(' ', s.first_name, s.last_name, s.known_as, s.email, p.first_name, p.last_name)")}
@@ -62,7 +62,7 @@ export async function adminSearch(q: string, n = 6): Promise<Group[]> {
         order by p.first_name, p.last_name limit $2`, [like, n + 1]),
       db<{ id: string; name: string; email: string; archived: boolean }>(`select t.id, u.name, u.email::text, t.archived_at is not null as archived
         from teachers t join users u on u.id = t.user_id where ${all("concat_ws(' ', u.name, u.email)")} order by t.archived_at is not null, u.name limit $2`, [like, n + 1]),
-      db<{ id: string; name: string; code: string; teacher: string | null; status: string; year: string }>(`select g.id, l.name || ' ' || sj.name as name, g.code, u.name as teacher, g.status::text, y.label as year
+      db<{ id: string; name: string; code: string; teacher: string | null; status: string; year: string }>(`select g.id, l.name || ' ' || coalesce(sj.short_name, sj.name) as name, g.code, u.name as teacher, g.status::text, y.label as year
         from course_groups g join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id join academic_years y on y.id = g.academic_year_id
           left join teachers t on t.id = g.teacher_id left join users u on u.id = t.user_id
         where y.ends_on >= current_date and ${all("concat_ws(' ', l.name, sj.name, sj.short_name, g.code, u.name)")} order by y.starts_on, l.sort_order, sj.name limit $2`, [like, n + 1]),

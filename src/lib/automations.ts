@@ -266,7 +266,7 @@ export async function runAutomations(limit = 150): Promise<{ sent: number }> {
       const vid = await videoSettings(q);
       const { viaDashboard } = await (await import("./lesson-access")).accessSettings(q);
       const rows = await q<{ ev: string; gid: string; starts: string; class: string; teacher: string | null; meet: string | null; sid: string; child: string; semail: string | null; parent: string; pemail: string }>(`
-        select e.id as ev, g.id as gid, ((e.lesson_date + s.starts_at) at time zone sc.timezone)::text as starts, l.name || ' ' || sj.name as class, u.name as teacher, g.meet_url as meet,
+        select e.id as ev, g.id as gid, ((e.lesson_date + s.starts_at) at time zone sc.timezone)::text as starts, l.name || ' ' || coalesce(sj.short_name, sj.name) as class, u.name as teacher, g.meet_url as meet,
           st.id as sid, st.first_name as child, st.email::text as semail, p.first_name as parent, p.email::text as pemail
         from lesson_events e join lesson_slots s on s.id = e.slot_id join course_groups g on g.id = e.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
         join schools sc on sc.id = e.school_id left join teachers t on t.id = e.teacher_id left join users u on u.id = t.user_id
@@ -302,7 +302,7 @@ export async function runAutomations(limit = 150): Promise<{ sent: number }> {
     // tasters: thank-you now, joining link before the lesson, then (from Meet attendance) an invitation to book, or another date if they missed it
     const tasters = await q<{ id: string; status: string; starts: string; ends: string; class: string; teacher: string | null; meet: string | null; child: string; cemail: string; parent: string; pemail: string; created: string; trial: boolean; token: string; needed: number; was_trial: boolean; course: string | null; answered: boolean }>(`
       select b.id, b.status::text, ((e.lesson_date + s.starts_at) at time zone sc.timezone)::text as starts, ((e.lesson_date + s.ends_at) at time zone sc.timezone)::text as ends,
-        l.name || ' ' || sj.name as class, u.name as teacher, g.meet_url as meet, r.child_name as child, r.child_email::text as cemail, r.parent_first_name as parent, r.parent_email::text as pemail, b.created_at::text as created,
+        l.name || ' ' || coalesce(sj.short_name, sj.name) as class, u.name as teacher, g.meet_url as meet, r.child_name as child, r.child_email::text as cemail, r.parent_first_name as parent, r.parent_email::text as pemail, b.created_at::text as created,
         g.trial, b.join_token::text as token, g.waitlist_threshold as needed,
         (g.trial_ended_at is not null and e.lesson_date <= (g.trial_ended_at at time zone sc.timezone)::date) as was_trial, g.google_course_id as course,
         (tj.enrolled_at is not null or tj.rebooked_at is not null or tj.waitlist_at is not null or tj.replied_at is not null) as answered
@@ -348,7 +348,7 @@ export async function runAutomations(limit = 150): Promise<{ sent: number }> {
     await q(`select open_expired_priority()`).catch((e) => console.error("open priority classes", e));   // head starts that have ended: open to everyone
     c = cfg("trial_opened");
     if (c) {
-      const rows = await q<{ id: string; class: string; child: string; cemail: string; parent: string; pemail: string }>(`select distinct on (r.id) r.id, l.name || ' ' || sj.name as class,
+      const rows = await q<{ id: string; class: string; child: string; cemail: string; parent: string; pemail: string }>(`select distinct on (r.id) r.id, l.name || ' ' || coalesce(sj.short_name, sj.name) as class,
           r.child_name as child, r.child_email::text as cemail, r.parent_first_name as parent, r.parent_email::text as pemail
         from course_groups g join lesson_events e on e.group_id = g.id join taster_bookings b on b.lesson_event_id = e.id join taster_requests r on r.id = b.request_id
           join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
@@ -364,7 +364,7 @@ export async function runAutomations(limit = 150): Promise<{ sent: number }> {
     c = cfg("waitlist_joined");
     if (c) {
       const rows = await q<{ id: string; parent: string; child: string; email: string; class: string; count: number; needed: number }>(`select w.id, w.parent_name as parent, w.child_name as child, w.email::text,
-          l.name || ' ' || sj.name as class, (select count(*)::int from waitlist_entries x where x.group_id = g.id and x.enrolled_at is null) as count, g.waitlist_threshold as needed
+          l.name || ' ' || coalesce(sj.short_name, sj.name) as class, (select count(*)::int from waitlist_entries x where x.group_id = g.id and x.enrolled_at is null) as count, g.waitlist_threshold as needed
         from waitlist_entries w join course_groups g on g.id = w.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
         where w.created_at > now() - interval '7 days' and w.emailed_at is null and w.enrolled_at is null and (g.status = 'waitlist' or g.trial)`);
       for (const r of rows) await deliver(q, "waitlist_joined", c, { ref: r.id, to: [{ name: r.parent, email: r.email }], vars: { parent: r.parent.split(" ")[0], child: r.child.split(" ")[0], class: r.class, count: String(r.count), needed: String(r.needed), school } }, budget);
@@ -373,7 +373,7 @@ export async function runAutomations(limit = 150): Promise<{ sent: number }> {
     c = cfg("waitlist_open");
     if (c) {
       const rows = await q<{ id: string; parent: string; child: string; email: string; class: string; hours: number }>(`select w.id, w.parent_name as parent, w.child_name as child, w.email::text,
-          l.name || ' ' || sj.name as class, g.priority_hours as hours from waitlist_entries w join course_groups g on g.id = w.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
+          l.name || ' ' || coalesce(sj.short_name, sj.name) as class, g.priority_hours as hours from waitlist_entries w join course_groups g on g.id = w.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
         where w.emailed_at > now() - interval '7 days' and w.enrolled_at is null and g.status = 'priority'`);
       for (const r of rows) await deliver(q, "waitlist_open", c, { ref: r.id, to: [{ name: r.parent, email: r.email }], vars: { parent: r.parent.split(" ")[0], child: r.child.split(" ")[0], class: r.class, hours: String(r.hours), book_link: base ? `${base}/waitlist/book?w=${r.id}` : book, school } }, budget);
     }
@@ -392,7 +392,7 @@ export async function runAutomations(limit = 150): Promise<{ sent: number }> {
     c = cfg("payment_failed");
     if (c) {
       const rows = await q<{ id: string; parent: string; email: string; amount: number; child: string; class: string }>(`select i.id, p.first_name as parent, p.email::text, i.amount_pence as amount, s.first_name as child,
-          l.name || ' ' || sj.name as class from instalments i join enrolments e on e.id = i.enrolment_id join students s on s.id = e.student_id join parents p on p.id = s.parent_id
+          l.name || ' ' || coalesce(sj.short_name, sj.name) as class from instalments i join enrolments e on e.id = i.enrolment_id join students s on s.id = e.student_id join parents p on p.id = s.parent_id
           join course_groups g on g.id = e.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
         where i.status = 'failed' and i.due_on > current_date - 30`);
       for (const r of rows) await deliver(q, "payment_failed", c, { ref: r.id, to: [{ name: r.parent, email: r.email }], vars: { parent: r.parent, amount: gbp(r.amount), child: r.child, class: r.class, payments_link: base ? `${base}/parent/payments` : "your account", school } }, budget);
@@ -404,7 +404,7 @@ export async function runAutomations(limit = 150): Promise<{ sent: number }> {
       const every = Math.max(1, c.minutes ?? 7);
       const rows = await q<{ parent_id: string; parent: string; email: string; due: string; term: string; amount: number; courses: string; days: number }>(`
         select p.id as parent_id, p.first_name as parent, p.email::text, i.due_on::text as due, coalesce(min(t.name), 'term') as term, sum(i.amount_pence - i.refunded_pence)::int as amount,
-          string_agg('• ' || coalesce(nullif(s.known_as, ''), s.first_name) || ': ' || l.name || ' ' || sj.name, E'\n' order by s.first_name, l.sort_order) as courses,
+          string_agg('• ' || coalesce(nullif(s.known_as, ''), s.first_name) || ': ' || l.name || ' ' || coalesce(sj.short_name, sj.name), E'\n' order by s.first_name, l.sort_order) as courses,
           (current_date - i.due_on)::int as days
         from instalments i join enrolments e on e.id = i.enrolment_id join students s on s.id = e.student_id join parents p on p.id = s.parent_id
           join course_groups g on g.id = e.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id left join terms t on t.id = i.term_id

@@ -16,7 +16,7 @@ export async function getTutoring() {
     availability: await q<Avail>(`select a.id, a.teacher_id, u.name as teacher, a.weekday, to_char(a.starts_at,'HH24:MI') as starts_at, to_char(a.ends_at,'HH24:MI') as ends_at
       from tutoring_availability a join teachers t on t.id = a.teacher_id join users u on u.id = t.user_id
       where a.valid_to is null or a.valid_to >= current_date order by u.name, a.weekday, a.starts_at`),
-    bookings: await q<Booking>(`select b.id, b.starts_at::text, b.minutes, u.name as teacher, l.name as level, sj.name as subject,
+    bookings: await q<Booking>(`select b.id, b.starts_at::text, b.minutes, u.name as teacher, l.name as level, coalesce(sj.short_name, sj.name) as subject,
         p.first_name || ' ' || p.last_name as parent, p.email::text as parent_email, b.student_name as student, b.student_email::text, b.focus, b.price_pence as price, b.status::text, b.audience::text
       from tutoring_bookings b join teachers t on t.id = b.teacher_id join users u on u.id = t.user_id join levels l on l.id = b.level_id join subjects sj on sj.id = b.subject_id
       join parents p on p.id = b.parent_id where b.starts_at > now() - interval '60 days' and b.status <> 'pending_payment' order by b.starts_at`),

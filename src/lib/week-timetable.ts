@@ -19,7 +19,7 @@ export async function weekLessons(monday: string): Promise<WeekLesson[]> {
   return withSchool((q) => q<WeekLesson>(`
     select e.id, e.lesson_date::text as date, extract(isodow from e.lesson_date)::int as weekday, to_char(s.starts_at,'HH24:MI') as starts, to_char(s.ends_at,'HH24:MI') as ends,
       ((e.lesson_date + s.starts_at) at time zone sc.timezone)::text as start_at, ((e.lesson_date + s.ends_at) at time zone sc.timezone)::text as end_at,
-      g.id as group_id, l.name || ' ' || sj.name as name, l.name as level, sj.name as subject, coalesce(sj.colour,'#8494c2') as colour, g.code,
+      g.id as group_id, l.name || ' ' || coalesce(sj.short_name, sj.name) as name, l.name as level, coalesce(sj.short_name, sj.name) as subject, coalesce(sj.colour,'#8494c2') as colour, g.code,
       u.name as teacher, coalesce(e.teacher_id, s.teacher_id, g.teacher_id) as teacher_id, e.status::text, g.meet_url as link, g.google_course_id as course,
       (select count(*)::int from enrolments x where x.group_id = g.id and x.status = 'active' and not x.is_taster and coalesce(x.starts_on, x.enrolled_at::date) <= e.lesson_date) as students,
       (select count(*)::int from absence_notices n where n.lesson_event_id = e.id and n.cancelled_at is null) as away,

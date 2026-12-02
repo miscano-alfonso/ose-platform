@@ -43,7 +43,7 @@ export async function studentOverview(opts: { teacherUserId?: string; termOnly?:
       has_send: string | null; needs: string[] | null; details: string | null; email: string | null; joined: string[] | null }>(`
       select s.id, s.first_name || ' ' || s.last_name as name, s.parent_id, p.first_name || ' ' || p.last_name as family,
         string_agg(distinct l.name, ', ') as levels,
-        json_agg(distinct jsonb_build_object('id', g.id, 'code', g.code, 'name', l.name || ' ' || sj.name)) as classes, s.email::text as email,
+        json_agg(distinct jsonb_build_object('id', g.id, 'code', g.code, 'name', l.name || ' ' || coalesce(sj.short_name, sj.name))) as classes, s.email::text as email,
         (select array_agg(cm.group_id::text) from classroom_memberships cm where cm.student_id = s.id and cm.state = 'joined') as joined,
         sup.has_send, sup.needs, sup.details
       from enrolments e join course_groups g on g.id = e.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
@@ -108,7 +108,7 @@ export async function studentProfile(id: string): Promise<StudentProfile | null>
     if (!s) return null;
     const term = (await q<{ id: string; name: string }>(`select id, name from terms where academic_year_id = ${YEAR}
       order by (current_date between starts_on and ends_on) desc, (starts_on > current_date), starts_on desc limit 1`))[0] ?? null;
-    const classes = await q<StudentProfile["classes"][number]>(`select g.id, l.name || ' ' || sj.name as name, g.code, u.name as teacher, e.status::text, e.is_taster as taster,
+    const classes = await q<StudentProfile["classes"][number]>(`select g.id, l.name || ' ' || coalesce(sj.short_name, sj.name) as name, g.code, u.name as teacher, e.status::text, e.is_taster as taster,
         (select count(*)::int from attendance_marks m join lesson_events ev on ev.id = m.lesson_event_id where m.student_id = $1 and ev.group_id = g.id and ev.term_id = $2 and m.mark in ('present','late')) as attended,
         (select count(*)::int from attendance_marks m join lesson_events ev on ev.id = m.lesson_event_id where m.student_id = $1 and ev.group_id = g.id and ev.term_id = $2 and m.mark <> 'approved_absence') as held,
         (select cm.state = 'joined' from classroom_memberships cm where cm.group_id = g.id and cm.student_id = $1 limit 1) as in_classroom
@@ -116,11 +116,11 @@ export async function studentProfile(id: string): Promise<StudentProfile | null>
         left join teachers t on t.id = g.teacher_id left join users u on u.id = t.user_id
       where e.student_id = $1 and g.academic_year_id = ${YEAR} order by (e.status = 'active') desc, l.sort_order, sj.name`, [id, term?.id ?? null]);
     // each lesson's number in its class that term (cancelled lessons don't count), as on the recordings and slides
-    const marks = await q<StudentProfile["marks"][number]>(`select ev.lesson_date::text as date, l.name || ' ' || sj.name as class, m.mark::text as mark, m.minutes_present as minutes, m.source, t.name as term,
+    const marks = await q<StudentProfile["marks"][number]>(`select ev.lesson_date::text as date, l.name || ' ' || coalesce(sj.short_name, sj.name) as class, m.mark::text as mark, m.minutes_present as minutes, m.source, t.name as term,
         (select count(*)::int from lesson_events e2 where e2.group_id = ev.group_id and e2.term_id = ev.term_id and e2.status <> 'cancelled' and e2.lesson_date <= ev.lesson_date) as n
       from attendance_marks m join lesson_events ev on ev.id = m.lesson_event_id join terms t on t.id = ev.term_id join course_groups g on g.id = ev.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
       where m.student_id = $1 order by ev.lesson_date desc, l.name, sj.name limit 40`, [id]);
-    const work = (await q<Omit<StudentProfile["work"][number], "status">>(`select c.id, c.title, l.name || ' ' || sj.name as class, g.id as gid, c.due_at::text,
+    const work = (await q<Omit<StudentProfile["work"][number], "status">>(`select c.id, c.title, l.name || ' ' || coalesce(sj.short_name, sj.name) as class, g.id as gid, c.due_at::text,
         (select tt.name from terms tt where tt.academic_year_id = g.academic_year_id and tt.starts_on <= (c.due_at at time zone 'Europe/London')::date order by tt.starts_on desc limit 1) as term, sub.state::text, coalesce(sub.late, false) as late,
         sub.points::float as points, c.max_points::float as max, coalesce(sub.link, c.link) as link
       from classroom_coursework c join course_groups g on g.id = c.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
@@ -128,7 +128,7 @@ export async function studentProfile(id: string): Promise<StudentProfile | null>
         left join classroom_submissions sub on sub.coursework_id = c.id and sub.student_id = $1
       where g.academic_year_id = ${YEAR} order by c.due_at desc nulls last limit 60`, [id]))
       .map((w) => ({ ...w, status: w.state === "returned" ? "marked" as const : w.state === "turned_in" ? "handed" as const : !w.due_at ? "nodate" as const : Date.parse(w.due_at) < Date.now() ? "missing" as const : "due" as const }));
-    const points = await q<StudentProfile["points"][number]>(`select r.points, r.reason, r.awarded_on::text as on, u.name as teacher, l.name || ' ' || sj.name as class
+    const points = await q<StudentProfile["points"][number]>(`select r.points, r.reason, r.awarded_on::text as on, u.name as teacher, l.name || ' ' || coalesce(sj.short_name, sj.name) as class
       from reward_points r join teachers t on t.id = r.teacher_id join users u on u.id = t.user_id join course_groups g on g.id = r.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
       where r.student_id = $1 order by r.created_at desc limit 30`, [id]);
     return { s, classes, marks, work, points, term: term ? { name: term.name } : null };

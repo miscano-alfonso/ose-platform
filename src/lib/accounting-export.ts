@@ -44,7 +44,7 @@ export async function salesInvoicesCsv(termId: string): Promise<{ name: string; 
     if (!t) return null;
     const rows = await q<{ parent_id: string; contact: string; email: string; child: string; course: string; due: string; amount: number }>(`
       select p.id as parent_id, p.first_name || ' ' || p.last_name as contact, p.email::text as email, s.first_name || ' ' || s.last_name as child,
-        l.name || ' ' || sj.name as course, i.due_on::text as due, i.amount_pence as amount
+        l.name || ' ' || coalesce(sj.short_name, sj.name) as course, i.due_on::text as due, i.amount_pence as amount
       from instalments i join enrolments e on e.id = i.enrolment_id join students s on s.id = e.student_id join parents p on p.id = s.parent_id
         join course_groups g on g.id = e.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
       where i.term_id = $1 and i.status not in ('cancelled', 'waived') and i.amount_pence > 0
@@ -67,7 +67,7 @@ export async function paymentsCsv(from: string, to: string): Promise<{ name: str
   return withSchool(async (q) => {
     const rows = await q<{ at: string; kind: string; amount: number; payee: string; parent_id: string; what: string | null; refs: string | null; obj: string | null }>(`
       select l.created_at::date::text as at, l.kind, sum(l.amount_pence)::int as amount, p.first_name || ' ' || p.last_name as payee, p.id as parent_id,
-        string_agg(distinct s.first_name || ' ' || lv.name || ' ' || sj.name || ' · ' || t.name, '; ') as what,
+        string_agg(distinct s.first_name || ' ' || lv.name || ' ' || coalesce(sj.short_name, sj.name) || ' · ' || t.name, '; ') as what,
         string_agg(distinct y.label || '|' || t.number, ',') as refs, split_part(min(l.stripe_object_id), ':', 1) as obj
       from ledger_entries l join parents p on p.id = l.parent_id
         left join instalments i on i.id = l.instalment_id left join terms t on t.id = i.term_id left join academic_years y on y.id = t.academic_year_id

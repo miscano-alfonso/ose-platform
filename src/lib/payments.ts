@@ -142,7 +142,7 @@ export type InstRow = { id: string; parent_id: string; family: string; student: 
 /** The prototype's Payments cards: failed payments to chase, and what's charged in the next 60 days. */
 export async function getPaymentLists(): Promise<{ failed: InstRow[]; upcoming: InstRow[]; upcomingCount: number }> {
   return withSchool(async (q) => {
-    const sel = `select i.id, p.id as parent_id, p.first_name || ' ' || p.last_name as family, s.first_name as student, l.name || ' ' || sj.name as course,
+    const sel = `select i.id, p.id as parent_id, p.first_name || ' ' || p.last_name as family, s.first_name as student, l.name || ' ' || coalesce(sj.short_name, sj.name) as course,
         t.number as term, i.due_on::text, i.amount_pence as amount
       from instalments i join enrolments e on e.id = i.enrolment_id join students s on s.id = e.student_id join parents p on p.id = s.parent_id
       join course_groups g on g.id = e.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id join terms t on t.id = i.term_id`;
@@ -167,7 +167,7 @@ export async function familyDiscountCheck(onlyParent?: string): Promise<Discount
       upcoming: number; now_total: number }>(`
       with live as (select x.id, x.student_id, g.academic_year_id from enrolments x join course_groups g on g.id = x.group_id where x.status in ('pending', 'active') and not x.is_taster)
       select e.id as enrolment_id, p.id as parent_id, p.first_name || ' ' || p.last_name as name, p.email::text as email, s.first_name || ' ' || s.last_name as child,
-        l.name || ' ' || sj.name as cls, g.academic_year_id as year_id, g.level_id,
+        l.name || ' ' || coalesce(sj.short_name, sj.name) as cls, g.academic_year_id as year_id, g.level_id,
         (select count(*) from live where live.student_id = s.id and live.academic_year_id = g.academic_year_id)::int as own,
         (select count(*) from live join students s2 on s2.id = live.student_id where s2.parent_id = p.id and live.academic_year_id = g.academic_year_id)::int as fam,
         count(i.id)::int as upcoming, sum(i.amount_pence)::int as now_total
@@ -175,7 +175,7 @@ export async function familyDiscountCheck(onlyParent?: string): Promise<Discount
         join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
         join instalments i on i.enrolment_id = e.id and i.status = 'scheduled' and i.due_on >= current_date
       where e.status = 'active' and not e.is_taster and ($1::uuid is null or p.id = $1::uuid)
-      group by e.id, p.id, s.id, l.name, sj.name, g.academic_year_id, g.level_id`, [onlyParent ?? null]);
+      group by e.id, p.id, s.id, l.name, sj.name, sj.short_name, g.academic_year_id, g.level_id`, [onlyParent ?? null]);
     const tiers = await q<{ year: string; level: string | null; min: number; pct: number }>(`select academic_year_id as year, level_id as level, min_courses as min, percent_off::float as pct from bundle_discounts`);
     const pctFor = (year: string, level: string, n: number) => Math.max(0, ...tiers.filter((t) => t.year === year && (!t.level || t.level === level) && t.min <= n).map((t) => t.pct));
     const fams = new Map<string, DiscountFamily>();

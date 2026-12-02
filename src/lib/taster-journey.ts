@@ -28,7 +28,7 @@ const D = (iso: string | number) => new Date(iso).toLocaleDateString("en-GB", { 
 export async function tasterJourneys(days = 120): Promise<Journey[]> {
   return withSchool(async (q) => {
     const rows = await q<Row>(`select b.id, r.child_name as child, r.child_email::text, r.parent_first_name || ' ' || r.parent_last_name as parent, r.parent_email::text,
-        l.name || ' ' || sj.name as cls, g.code, u.name as teacher, b.lesson_event_id, tj.starts::text, tj.ends::text, b.status::text, r.source, r.push_id is not null as pushed, b.created_at::text as created,
+        l.name || ' ' || coalesce(sj.short_name, sj.name) as cls, g.code, u.name as teacher, b.lesson_event_id, tj.starts::text, tj.ends::text, b.status::text, r.source, r.push_id is not null as pushed, b.created_at::text as created,
         b.classroom_state as classroom, g.google_course_id as course, g.trial,
         (g.trial_ended_at is not null and e.lesson_date <= (g.trial_ended_at at time zone sc.timezone)::date) as was_trial,
         tj.enrolled_at::text, tj.enrolled_in, tj.rebooked_at::text, tj.waitlist_at::text, tj.replied_at::text

@@ -534,7 +534,7 @@ export async function paymentHistory(parentId: string): Promise<PaidRow[]> {
   const rows = await withSchool((q) => q<{ src: string; grp: string; day: string; term: string | null; term_no: number | null; who: string | null; what: string; amount: number; refunded: number; ref: string | null }>(`
     select 'i' as src, coalesce(i.stripe_payment_intent_id, i.term_id::text || ':' || coalesce((i.paid_at at time zone 'Europe/London')::date, i.due_on)::text) as grp,
       coalesce((i.paid_at at time zone 'Europe/London')::date, i.due_on)::text as day, t.name as term, t.number as term_no,
-      coalesce(nullif(s.known_as, ''), s.first_name) as who, l.name || ' ' || sj.name as what, i.amount_pence as amount, i.refunded_pence as refunded,
+      coalesce(nullif(s.known_as, ''), s.first_name) as who, l.name || ' ' || coalesce(sj.short_name, sj.name) as what, i.amount_pence as amount, i.refunded_pence as refunded,
       i.stripe_payment_intent_id as ref
     from instalments i join enrolments e on e.id = i.enrolment_id join students s on s.id = e.student_id join course_groups g on g.id = e.group_id
       join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id left join terms t on t.id = i.term_id
@@ -545,7 +545,7 @@ export async function paymentHistory(parentId: string): Promise<PaidRow[]> {
     from orders o where o.parent_id = $1 and o.status = 'paid' and o.registration_fee_pence > 0 and o.paid_at is not null
     union all
     select 'b', 'b' || b.id, (b.created_at at time zone 'Europe/London')::date::text, null, null, coalesce(s.first_name, b.student_name),
-      '1:1 ' || sj.name || ' · ' || to_char(b.starts_at at time zone 'Europe/London', 'FMDy FMDD Mon HH24:MI'), b.price_pence, case when b.status = 'cancelled' then b.price_pence else 0 end, b.stripe_payment_intent_id
+      '1:1 ' || coalesce(sj.short_name, sj.name) || ' · ' || to_char(b.starts_at at time zone 'Europe/London', 'FMDy FMDD Mon HH24:MI'), b.price_pence, case when b.status = 'cancelled' then b.price_pence else 0 end, b.stripe_payment_intent_id
     from tutoring_bookings b join subjects sj on sj.id = b.subject_id left join students s on s.id = b.student_id
     where b.parent_id = $1 and b.price_pence > 0 and b.status in ('booked', 'completed', 'no_show', 'cancelled') and b.stripe_payment_intent_id is not null
     union all
@@ -571,7 +571,7 @@ export async function paymentHistory(parentId: string): Promise<PaidRow[]> {
 export type LateRow = { due: string; term: string; amount: number; failed: boolean; retry: string | null; reason: string | null; lines: { who: string; what: string; amount: number }[] };
 export async function latePayments(parentId: string, collectsHere: boolean): Promise<LateRow[]> {
   const rows = await withSchool((q) => q<{ due: string; term: string; who: string; what: string; amount: number; failed: boolean; retry: string | null; reason: string | null }>(`
-    select i.due_on::text as due, coalesce(t.name, 'Term') as term, coalesce(nullif(s.known_as, ''), s.first_name) as who, l.name || ' ' || sj.name as what,
+    select i.due_on::text as due, coalesce(t.name, 'Term') as term, coalesce(nullif(s.known_as, ''), s.first_name) as who, l.name || ' ' || coalesce(sj.short_name, sj.name) as what,
       i.amount_pence - i.refunded_pence as amount, i.status = 'failed' as failed, i.next_attempt_on::text as retry,
       (select pc.error from pay_collections pc where pc.parent_id = s.parent_id and pc.due_on = i.due_on and pc.error is not null order by pc.attempt desc limit 1) as reason
     from instalments i join enrolments e on e.id = i.enrolment_id join students s on s.id = e.student_id join course_groups g on g.id = e.group_id

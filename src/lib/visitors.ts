@@ -81,7 +81,7 @@ const CURRENT = `e.status in ('active', 'pending') and not e.is_taster and exist
 
 export async function visitorStats(hideOffice = false): Promise<VisitorStats> {
   return withSchool(async (q) => {
-    const teachers = await q<PersonRow>(`select u.id, u.name, coalesce((select string_agg(distinct l.name || ' ' || sj.name, ', ') from course_groups g join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
+    const teachers = await q<PersonRow>(`select u.id, u.name, coalesce((select string_agg(distinct l.name || ' ' || coalesce(sj.short_name, sj.name), ', ') from course_groups g join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
           join academic_years y on y.id = g.academic_year_id where g.teacher_id = t.id and y.ends_on >= current_date and g.status <> 'hidden'), 'No classes') as detail,
         ${PRES("teacher", "u.id")}, exists (select 1 from staff_invites i where lower(i.email::text) = lower(u.email::text)) as invited, u.password_hash is not null as has_pw
       from teachers t join users u on u.id = t.user_id where t.archived_at is null and u.disabled_at is null and u.role = 'teacher' order by u.name`);
@@ -91,7 +91,7 @@ export async function visitorStats(hideOffice = false): Promise<VisitorStats> {
         or exists (select 1 from dashboard_days d where d.kind = 'parent' and d.person_id = p.id) or exists (select 1 from nd_visitor_people n where n.kind = 'parent' and n.person_id = p.id)
       order by p.last_name, p.first_name`);
     const students = await q<PersonRow>(`select s.id, s.first_name || ' ' || s.last_name as name,
-        coalesce((select string_agg(distinct l.name || ' ' || sj.name, ', ') from enrolments e join course_groups g on g.id = e.group_id join levels l on l.id = g.level_id
+        coalesce((select string_agg(distinct l.name || ' ' || coalesce(sj.short_name, sj.name), ', ') from enrolments e join course_groups g on g.id = e.group_id join levels l on l.id = g.level_id
           join subjects sj on sj.id = g.subject_id where e.student_id = s.id and ${CURRENT}), '') as detail, ${PRES("student", "s.id")}
       from students s where exists (select 1 from enrolments e where e.student_id = s.id and ${CURRENT})
         or exists (select 1 from dashboard_days d where d.kind = 'student' and d.person_id = s.id) or exists (select 1 from nd_visitor_people n where n.kind = 'student' and n.person_id = s.id)

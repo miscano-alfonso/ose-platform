@@ -12,12 +12,12 @@ export type TeacherOpt = { id: string; name: string };
 export async function getTimetable(): Promise<{ year: string | null; slots: Slot[]; classes: TClass[]; teachers: TeacherOpt[] }> {
   return withSchool(async (q) => {
     const y = (await q<{ label: string }>(`select label from academic_years where id = ${YEAR_SQL}`))[0];
-    const slots = await q<Slot>(`select s.id, g.id as group_id, g.code, l.name || ' ' || sj.name as name, l.name as level, sj.name as subject, coalesce(sj.colour,'#8494c2') as colour, g.status::text,
+    const slots = await q<Slot>(`select s.id, g.id as group_id, g.code, l.name || ' ' || coalesce(sj.short_name, sj.name) as name, l.name as level, coalesce(sj.short_name, sj.name) as subject, coalesce(sj.colour,'#8494c2') as colour, g.status::text,
         s.weekday, to_char(s.starts_at,'HH24:MI') as starts_at, to_char(s.ends_at,'HH24:MI') as ends_at, u.name as teacher, s.teacher_id
       from lesson_slots s join course_groups g on g.id = s.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
       left join teachers t on t.id = s.teacher_id left join users u on u.id = t.user_id
       where s.academic_year_id = ${YEAR_SQL} and s.one_off_on is null order by s.weekday, s.starts_at, l.sort_order, g.code`);
-    const classes = await q<TClass>(`select g.id, g.code, l.name || ' ' || sj.name as name, l.name as level, coalesce(sj.colour,'#8494c2') as colour, g.status::text, g.lesson_minutes as minutes,
+    const classes = await q<TClass>(`select g.id, g.code, l.name || ' ' || coalesce(sj.short_name, sj.name) as name, l.name as level, coalesce(sj.colour,'#8494c2') as colour, g.status::text, g.lesson_minutes as minutes,
         g.teacher_id, u.name as teacher,
         (select count(*)::int from enrolments e where e.group_id = g.id and e.status in ('pending','active') and not e.is_taster) as students,
         (select count(*)::int from lesson_slots s where s.group_id = g.id and s.one_off_on is null) as slots
@@ -122,7 +122,7 @@ export async function getAttendance(termId: string | null, weekOf: string | null
     const wk = (await q<{ d: string }>(`select greatest(least(date_trunc('week', coalesce($1::date, current_date))::date, date_trunc('week', $3::date)::date),
         date_trunc('week', $2::date)::date)::text as d`, [weekOf, term?.starts_on ?? null, term?.ends_on ?? null]))[0]?.d ?? "";
     const lessons = term ? await q<LessonRow>(`select e.id, e.lesson_date::text, to_char(s.starts_at,'HH24:MI') as starts_at, to_char(s.ends_at,'HH24:MI') as ends_at,
-        g.code, l.name || ' ' || sj.name as name, coalesce(sj.colour,'#8494c2') as colour, u.name as teacher, e.status::text,
+        g.code, l.name || ' ' || coalesce(sj.short_name, sj.name) as name, coalesce(sj.colour,'#8494c2') as colour, u.name as teacher, e.status::text,
         (select count(*)::int from enrolments x where x.group_id = g.id and x.status = 'active' and not x.is_taster and x.enrolled_at::date <= e.lesson_date) as students,
         (select count(*)::int from attendance_marks m where m.lesson_event_id = e.id) as marked,
         (select count(*)::int from attendance_marks m where m.lesson_event_id = e.id and m.mark in ('present','late')) as present,
@@ -130,14 +130,14 @@ export async function getAttendance(termId: string | null, weekOf: string | null
       from lesson_events e join lesson_slots s on s.id = e.slot_id join course_groups g on g.id = e.group_id join levels l on l.id = g.level_id
       join subjects sj on sj.id = g.subject_id left join teachers t on t.id = e.teacher_id left join users u on u.id = t.user_id
       where e.term_id = $1 and e.lesson_date between $2::date and $2::date + 6 order by e.lesson_date, s.starts_at, g.code`, [term.id, wk]) : [];
-    const classes = term ? await q<ClassAtt>(`select g.code, l.name || ' ' || sj.name as name,
+    const classes = term ? await q<ClassAtt>(`select g.code, l.name || ' ' || coalesce(sj.short_name, sj.name) as name,
         count(distinct e.id) filter (where e.status = 'taught')::int as taught,
         count(distinct m.lesson_event_id)::int as registers,
         round(100.0 * count(m.id) filter (where m.mark in ('present','late')) / nullif(count(m.id) filter (where m.mark <> 'approved_absence'), 0))::int as pct,
         count(m.id) filter (where m.mark = 'absent')::int as unexplained
       from course_groups g join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
       join lesson_events e on e.group_id = g.id and e.term_id = $1 left join attendance_marks m on m.lesson_event_id = e.id
-      group by g.id, l.sort_order, l.name, sj.name order by l.sort_order, sj.name, g.code`, [term.id]) : [];
+      group by g.id, l.sort_order, l.name, sj.name, sj.short_name order by l.sort_order, sj.name, g.code`, [term.id]) : [];
     return { terms, term, week: wk, lessons, classes };
   });
 }
@@ -158,7 +158,7 @@ export type Register = { id: string; lesson_date: string; starts_at: string; end
 export async function getRegister(eventId: string): Promise<Register | null> {
   return withSchool(async (q) => {
     const ev = (await q<Omit<Register, "students" | "tasters"> & { group_id: string }>(`select e.id, e.group_id, e.lesson_date::text, to_char(s.starts_at,'HH24:MI') as starts_at,
-        to_char(s.ends_at,'HH24:MI') as ends_at, g.code, l.name || ' ' || sj.name as name, e.status::text, e.note, u.name as teacher, t.user_id as teacher_user, g.meet_url as link, g.google_course_id as course,
+        to_char(s.ends_at,'HH24:MI') as ends_at, g.code, l.name || ' ' || coalesce(sj.short_name, sj.name) as name, e.status::text, e.note, u.name as teacher, t.user_id as teacher_user, g.meet_url as link, g.google_course_id as course,
         ((e.lesson_date + s.starts_at) at time zone sc.timezone)::text as start_at, ((e.lesson_date + s.ends_at) at time zone sc.timezone)::text as end_at
       from lesson_events e join lesson_slots s on s.id = e.slot_id join course_groups g on g.id = e.group_id join levels l on l.id = g.level_id join schools sc on sc.id = e.school_id
       join subjects sj on sj.id = g.subject_id left join teachers t on t.id = e.teacher_id left join users u on u.id = t.user_id where e.id = $1`, [eventId]))[0];
@@ -254,7 +254,7 @@ export async function getTasters(groupId: string | null): Promise<{ rows: Taster
         tl.child_email::text, tl.parent_name, tl.parent_email::text, tl.message, tl.request_id, b.lesson_event_id, u.name as teacher, tl.tasters_in_request as together, b.followed_up_at::text, b.classroom_state as classroom, (select source from taster_requests where id = tl.request_id) as source
       from taster_list tl join taster_bookings b on b.id = tl.id join lesson_events ev on ev.id = b.lesson_event_id left join teachers t on t.id = ev.teacher_id left join users u on u.id = t.user_id where tl.lesson_date >= current_date - 120 order by tl.lesson_date desc, tl.starts_at`),
     requests: await q(`select id, name, email::text, levels, message, created_at::text from enquiries where kind = 'taster' and handled_at is null order by created_at desc`),
-    classes: await q<OpenClass>(`select g.id, g.code, l.name || ' ' || sj.name as name from course_groups g join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
+    classes: await q<OpenClass>(`select g.id, g.code, l.name || ' ' || coalesce(sj.short_name, sj.name) as name from course_groups g join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
       where g.status in ('open','priority') and g.academic_year_id = ${YEAR_SQL} and exists (select 1 from lesson_slots s where s.group_id = g.id and s.one_off_on is null) order by l.sort_order, sj.name, g.code`),
     lessons: groupId ? await q<TasterLesson>(`select lesson_event_id, lesson_date::text, to_char(starts_at,'HH24:MI') as starts_at, places_left from taster_lessons($1, 42) where places_left > 0`, [groupId]) : [],
   }));
@@ -311,7 +311,7 @@ export async function tasterPlaces(): Promise<number> {
 export async function tasterFollowUp(actorId: string, id: string): Promise<string | null> {
   const { sendHtml } = await import("./email");
   const r = (await withSchool((q) => q<{ child: string; parent_first: string; email: string; subject: string; level: string; school: string }>(`select r.child_name as child, r.parent_first_name as parent_first,
-      r.parent_email::text as email, sj.name as subject, l.name as level, sc.name as school from taster_bookings b join taster_requests r on r.id = b.request_id
+      r.parent_email::text as email, coalesce(sj.short_name, sj.name) as subject, l.name as level, sc.name as school from taster_bookings b join taster_requests r on r.id = b.request_id
       join lesson_events ev on ev.id = b.lesson_event_id join course_groups g on g.id = ev.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
       join schools sc on sc.id = b.school_id where b.id = $1`, [id])))[0];
   if (!r) return "That taster wasn’t found.";

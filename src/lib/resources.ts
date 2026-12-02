@@ -83,7 +83,7 @@ const SUGG_COLS = `s.id, s.subject, s.title, s.description, s.url, s.kind, s.sta
 
 /** The subjects a teacher teaches this year (their classes and lessons), for "Your subjects" and the suggestion form. */
 export async function teacherSubjects(userId: string): Promise<string[]> {
-  return (await withSchool((q) => q<{ s: string }>(`select distinct sj.name as s from course_groups g join subjects sj on sj.id = g.subject_id join academic_years y on y.id = g.academic_year_id
+  return (await withSchool((q) => q<{ s: string }>(`select distinct coalesce(sj.short_name, sj.name) as s from course_groups g join subjects sj on sj.id = g.subject_id join academic_years y on y.id = g.academic_year_id
     join teachers t on t.user_id = $1
     where y.ends_on >= current_date and g.status <> 'closed' and (g.teacher_id = t.id or exists (select 1 from lesson_slots ls where ls.group_id = g.id and ls.one_off_on is null and ls.teacher_id = t.id))
     order by 1`, [userId])).catch(() => [])).map((r) => r.s);

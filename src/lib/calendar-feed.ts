@@ -73,7 +73,7 @@ type LessonRow = { id: string; group_id: string; starts: Date; ends: Date; statu
   course: string | null; student_id: string | null; child: string | null };
 const lessonSql = (who: string) => `
   select e.id, g.id as group_id, (e.lesson_date + sl.starts_at) at time zone sc.timezone as starts, (e.lesson_date + sl.ends_at) at time zone sc.timezone as ends,
-    e.status::text, l.name || ' ' || sj.name as name, g.code, u.name as teacher, g.meet_url as link, g.google_course_id as course, st.id as student_id,
+    e.status::text, l.name || ' ' || coalesce(sj.short_name, sj.name) as name, g.code, u.name as teacher, g.meet_url as link, g.google_course_id as course, st.id as student_id,
     coalesce(st.known_as, st.first_name) as child
   from lesson_events e join lesson_slots sl on sl.id = e.slot_id join course_groups g on g.id = e.group_id join schools sc on sc.id = e.school_id
   join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
@@ -115,7 +115,7 @@ async function events(q: Q, o: FeedOwner, site: string): Promise<{ name: string;
   // 1:1s
   const oneWhere = o.kind === "staff" ? "b.teacher_id = $1" : o.kind === "parent" ? "b.parent_id = $1" : "b.student_id = $1";
   if (o.kind !== "staff" || teacherId) for (const b of await q<{ id: string; starts: Date; minutes: number; status: string; student: string; what: string; teacher: string; focus: string | null }>(`
-      select b.id, b.starts_at as starts, b.minutes, b.status::text, b.student_name as student, l.name || ' ' || sj.name as what, u.name as teacher, b.focus
+      select b.id, b.starts_at as starts, b.minutes, b.status::text, b.student_name as student, l.name || ' ' || coalesce(sj.short_name, sj.name) as what, u.name as teacher, b.focus
       from tutoring_bookings b join levels l on l.id = b.level_id join subjects sj on sj.id = b.subject_id join teachers t on t.id = b.teacher_id join users u on u.id = t.user_id
       where ${oneWhere} and b.status in ('booked', 'completed', 'cancelled') and b.starts_at > now() - interval '60 days'`, [teacherId ?? o.id]))
     evs.push({ uid: `one-${b.id}@${host}`, start: b.starts, end: new Date(new Date(b.starts).getTime() + b.minutes * 60e3), cancelled: b.status === "cancelled",

@@ -36,7 +36,7 @@ export async function familyList(): Promise<FamilyListRow[]> {
       nxt.d::text as next_on, coalesce((select sum(amount_pence) from i where i.parent_id = p.id and i.status = 'scheduled' and i.due_on = nxt.d), 0)::int as next_due,
       (select count(*)::int from enrolments e join students s on s.id = e.student_id where s.parent_id = p.id and e.needs_check) as checks
     from parents p left join nxt on nxt.parent_id = p.id
-    left join lateral (select e.enrolled_at::date::text as on_, l.name || ' ' || sj.name as course, s.first_name as child
+    left join lateral (select e.enrolled_at::date::text as on_, l.name || ' ' || coalesce(sj.short_name, sj.name) as course, s.first_name as child
       from enrolments e join students s on s.id = e.student_id join course_groups g on g.id = e.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
       where s.parent_id = p.id and not e.is_taster order by e.enrolled_at desc limit 1) lb on true
     order by p.last_name, p.first_name`));
@@ -80,7 +80,7 @@ export async function familyDetail(id: string): Promise<FamilyDetail | null> {
         (select a.attendance_pct from student_term_attendance a where a.student_id = s.id and a.term_id = (select id from terms where current_date between starts_on and ends_on limit 1)) as att
       , coalesce((select json_agg(json_build_object('id', f.id, 'name', f.name) order by f.created_at) from student_files f where f.student_id = s.id), '[]') as files
       from students s left join student_support ss on ss.student_id = s.id where s.parent_id = $1 order by s.first_name`, [id]);
-    const courses = await q<Omit<Course, "cells"> & { student_id: string; cells: Record<string, NonNullable<Cell>> }>(`select e.id, e.student_id, g.id as group_id, sj.name as subject, l.name as level, g.code,
+    const courses = await q<Omit<Course, "cells"> & { student_id: string; cells: Record<string, NonNullable<Cell>> }>(`select e.id, e.student_id, g.id as group_id, coalesce(sj.short_name, sj.name) as subject, l.name as level, g.code,
         coalesce(sj.colour, '#8494c2') as colour, e.status::text, e.needs_check, e.admin_note as note, e.enrolled_at::date::text as enrolled_on,
         coalesce(e.notice_terms, l.notice_terms) as notice_terms, e.notice_given_on::text, e.end_reason, e.list_price_pence as list, e.discount_pence as discount,
         (select pp.cost_per_lesson_pence from price_plans pp where pp.id = g.price_plan_id) as cpl,
@@ -142,7 +142,7 @@ export async function cancelCourse(actorId: string, enrolmentId: string, waive: 
  *  KS3 English Language and Literature, only Literature came over from TechSaga). The place gets its termly payments like any
  *  other; "already paid in full" marks them all paid (paid outside the platform). Nothing is emailed or charged. */
 export async function addCourseOptions(studentId: string) {
-  return withSchool((q) => q<{ id: string; name: string; places: number | null }>(`select g.id, l.name || ' ' || sj.name || ' (' || g.code || ')' as name,
+  return withSchool((q) => q<{ id: string; name: string; places: number | null }>(`select g.id, l.name || ' ' || coalesce(sj.short_name, sj.name) || ' (' || g.code || ')' as name,
       (select a.places_left from course_group_availability a where a.group_id = g.id)::int as places
     from course_groups g join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id join academic_years y on y.id = g.academic_year_id
     where y.ends_on >= current_date and g.status <> 'closed'
@@ -189,14 +189,14 @@ export async function waiveNotice(actorId: string, enrolmentId: string): Promise
 }
 
 export async function swapOptions(enrolmentId: string) {
-  return withSchool((q) => q<{ id: string; name: string; slots: string | null; places: number | null }>(`select g.id, l.name || ' ' || sj.name || ' (' || g.code || ')' as name,
+  return withSchool((q) => q<{ id: string; name: string; slots: string | null; places: number | null }>(`select g.id, l.name || ' ' || coalesce(sj.short_name, sj.name) || ' (' || g.code || ')' as name,
       (select string_agg(case s.weekday when 1 then 'Mon' when 2 then 'Tue' when 3 then 'Wed' when 4 then 'Thu' when 5 then 'Fri' when 6 then 'Sat' else 'Sun' end || ' ' || to_char(s.starts_at,'HH24:MI'), ', ' order by s.weekday) from lesson_slots s where s.group_id = g.id and s.one_off_on is null) as slots,
       (select a.places_left from course_group_availability a where a.group_id = g.id)::int as places
     from enrolments e join course_groups cur on cur.id = e.group_id join course_groups g on g.academic_year_id = cur.academic_year_id and g.level_id = cur.level_id and g.id <> cur.id
     join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
     where e.id = $1 and g.status in ('open','priority') and not group_is_full(g.id)
       and not exists (select 1 from enrolments x where x.student_id = e.student_id and x.group_id = g.id and x.status in ('pending','active'))
-    order by sj.name, g.code`, [enrolmentId]).catch(() => q<{ id: string; name: string; slots: string | null; places: number | null }>(`select g.id, l.name || ' ' || sj.name || ' (' || g.code || ')' as name, null as slots, null::int as places
+    order by sj.name, g.code`, [enrolmentId]).catch(() => q<{ id: string; name: string; slots: string | null; places: number | null }>(`select g.id, l.name || ' ' || coalesce(sj.short_name, sj.name) || ' (' || g.code || ')' as name, null as slots, null::int as places
     from enrolments e join course_groups cur on cur.id = e.group_id join course_groups g on g.academic_year_id = cur.academic_year_id and g.level_id = cur.level_id and g.id <> cur.id
     join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id where e.id = $1 and g.status in ('open','priority') order by sj.name, g.code`, [enrolmentId])));
 }
@@ -219,7 +219,7 @@ export type ContactReq = { id: string; sent: string; from_name: string; from_chi
 export async function contactLog(): Promise<{ rows: ContactReq[]; accepting: number; total: number }> {
   return withSchool(async (q) => ({
     rows: await q<ContactReq>(`select r.id, r.created_at::date::text as sent, fp.first_name || ' ' || fp.last_name as from_name, fs.first_name as from_child,
-        tp.first_name || ' ' || tp.last_name as to_name, ts.first_name as to_child, l.name || ' ' || sj.name as class, r.status::text, r.revoked_by
+        tp.first_name || ' ' || tp.last_name as to_name, ts.first_name as to_child, l.name || ' ' || coalesce(sj.short_name, sj.name) as class, r.status::text, r.revoked_by
       from contact_requests r join parents fp on fp.id = r.from_parent_id join parents tp on tp.id = r.to_parent_id join students fs on fs.id = r.from_student_id
       join students ts on ts.id = r.to_student_id join course_groups g on g.id = r.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
       order by r.created_at desc limit 50`),
