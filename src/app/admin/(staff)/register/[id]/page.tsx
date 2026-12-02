@@ -48,6 +48,8 @@ export default async function RegisterPage({ params, searchParams }: { params: P
   const started = now >= st, fix = sp.fix === "1" && started && r.status !== "cancelled" && !me.viewing;
   const fromJoins: Record<string, string> = { in: "present", late: "late", missing: "absent", away: "approved_absence", waiting: "absent" };
   const corrected = (s: (typeof r.students)[number]) => s.mark_source === "teacher" || s.mark_source === "admin";
+  const canChange = r.status === "scheduled" && r.lesson_date >= today;
+  const hasSide = r.students.some((s) => s.send) || r.tasters.length > 0 || canChange;
   return <>
     <p className="backlink"><a className="abtn sm" href={backHref}>← Back</a></p>
     <div className="top"><div><h1>{r.name}<span className="h1-code">{r.code}</span></h1>
@@ -59,7 +61,8 @@ export default async function RegisterPage({ params, searchParams }: { params: P
     {sp.ok && <p className="note msg">{sp.ok}</p>}{sp.err && <p className="note msg bad">{sp.err}</p>}
     {r.note && <p className="note">{r.note}</p>}
     {/* 31 Oct: SEND in a second column beside who's expected and the register (one column on narrow screens) */}
-    <div className={r.students.some((s) => s.send) || r.tasters.length ? "reg-cols" : undefined}><div className="reg-main">
+    {/* 2 Dec (Alfonso: "two column"): the register on the left; SEND, tasters and "Need to reschedule" on the right */}
+    <div className={hasSide ? "reg-cols" : undefined}><div className="reg-main">
     {live && !fix && <AutoRefresh seconds={45} />}
     {r.status !== "cancelled" && (future
       ? <section className="card"><h2>Who’s expected</h2><p className="cs">{r.students.length} student{r.students.length === 1 ? "" : "s"}{r.tasters.length ? ` and ${r.tasters.length} taster${r.tasters.length === 1 ? "" : "s"}` : ""}. On the day, arrivals show here as students join; attendance is taken from Google Meet.</p>
@@ -100,7 +103,7 @@ export default async function RegisterPage({ params, searchParams }: { params: P
         </section>)}
     {r.status === "cancelled" && <p className="empty">This lesson was cancelled.</p>}
     </div>
-    {(r.students.some((s) => s.send) || r.tasters.length > 0) && <div className="reg-side">
+    {hasSide && <div className="reg-side">
     {r.students.some((s) => s.send) && <section className="card send-card"><h2>SEND in this class</h2>
       <p className="cs">Shared by the parents so you can plan for them. Please keep it to yourself.</p>
       {r.students.filter((s) => s.send).map((s) => <div key={s.id} className="li" style={{ alignItems: "flex-start" }}><span className="arr-needs">{sendLabels(s.needs, s.send_details).map((n) => <span key={n} className="pill warn">{n}</span>)}</span>
@@ -110,8 +113,8 @@ export default async function RegisterPage({ params, searchParams }: { params: P
       {r.tasters.map((t) => <div key={t.id} className="li" style={{ alignItems: "flex-start" }}>
         <div className="t"><b>{t.child}</b>{t.email && me.role === "school_admin" && !me.viewing && <span>{t.email}</span>}{t.message && <span><b style={{ fontWeight: 500 }}>From the parent:</b> {t.message}</span>}</div>
         <span className={`pill ${t.status === "attended" ? "good" : t.status === "no_show" ? "bad" : "info"}`}>{t.status === "attended" ? "Came" : t.status === "no_show" ? "Didn’t come" : "Booked"}</span></div>)}</section>}
+    {canChange && <div className="reg-change"><ChangeLesson id={r.id} admin={me.role === "school_admin"} backInput={backInput} /></div>}
     </div>}
     </div>
-    {r.status === "scheduled" && r.lesson_date >= today && <ChangeLesson id={r.id} admin={me.role === "school_admin"} backInput={backInput} />}
   </>;
 }
