@@ -1,4 +1,6 @@
 import { NotifyCenter } from "../../NotifyCenter";
+import { DashRefresh } from "../../DashRefresh";
+import { refreshMinutes } from "@/lib/dash-refresh";
 import { MenuSearch } from "../MenuSearch";
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
@@ -41,7 +43,7 @@ export default async function StaffLayout({ children }: { children: React.ReactN
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <a href="/admin"><img src={logo} alt="OH-SO ED" width={773} height={224} /></a>
       <span className="grow" /><a className="abtn sm side-btn" href="/admin">Back to the admin</a>
-    </div><main className="main staffmain">{children}</main></div>;
+    </div><main className="main staffmain">{children}</main><DashRefresh minutes={await refreshMinutes()} /></div>;
 
   // Admin → Visitors: a teacher using their dashboard (not an admin, not "Viewing as")
   if (me.role === "school_admin") await import("@/lib/visitors").then((v) => v.noteStaffBrowser(me.id)).catch(() => null);   // 27 Nov: e.g. Leanne in Teacher mode
@@ -75,6 +77,7 @@ export default async function StaffLayout({ children }: { children: React.ReactN
         <TeacherNav counts={{ "/admin/teacher/messages": c.msgs + c.email, "/admin/teacher/reports": c.reports, "/admin/teacher/marking": c.marking }} groups={await teacherMenu()} />
         <SideFoot theme={theme} signOut={signOutAction} inline toggle settings="/admin/teacher/notifications" mode={ownTeacher ? "teacher" : undefined} home={{ href: "/admin/teacher", label: "My day" }} />
       </aside>
+      <DashRefresh minutes={await refreshMinutes()} />
       <main className="main"><TopBar />{await (async () => {
         // 27 Nov (Alfonso: "to save space"): "Viewing as …" sits on the yellow bar along the bottom, with the Beta note
         const t = await import("@/lib/test-mode"), beta = await t.betaOn(), view = me.viewing && !(await headers()).get("x-ose-preview");

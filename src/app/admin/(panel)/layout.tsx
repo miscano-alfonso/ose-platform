@@ -1,4 +1,6 @@
 import { ADMIN_MSG_COUNT_SQL } from "@/lib/admin-inbox";
+import { DashRefresh } from "../../DashRefresh";
+import { refreshMinutes } from "@/lib/dash-refresh";
 import { NotifyCenter } from "../../NotifyCenter";
 import type { Metadata } from "next";
 import { after } from "next/server";
@@ -98,6 +100,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
     <main className="main"><div className="topbar adm-tabs"><AdminTabs counts={navCounts} groups={menu} /><div id="tb-slot" className="tb-slot" /><div className="sw-top">{switchers("t")}</div>
 </div>{demo && (isDemoVisitor(me.email) ? <p className="note msg" style={{ marginTop: 0 }}><b>Demo school.</b> Everything here is made up, so click anything: nothing is ever emailed, charged or posted, and the demo is made fresh every day. Try <b>Viewing as</b> (bottom left) to see a teacher’s, parent’s or student’s view. <a href="/osedtech/trial">Start a free trial</a> to get your own school. <a href="/admin/leave-demo">Leave the demo</a></p> : <p className="note msg" style={{ marginTop: 0 }}><b>Demo school.</b> Everything here is made up (families, children, payments and messages), so you can click anything safely. Nothing is ever emailed or charged. Switch back with the School menu.</p>)}{pl.plan && !demo && <TrialBar plan={PLAN_NAME[pl.plan]} days={pl.daysLeft} ended={pl.ended} students={pl.students} included={STUDENTS_INCLUDED[pl.plan]} />}{pl.ended ? <TrialEnded /> : notInPlan(pl.plan, path) ? <NotInPlan plan={PLAN_NAME[pl.plan!]} /> : <>{pl.plan && path === "/admin" && pl.classes === 0 && <GettingStarted name={sch.name} />}<PageBoxes />{children}</>}</main>
     {!pl.plan || pl.plan === "school" ? <Assistant /> : null}
+    <DashRefresh minutes={await refreshMinutes()} />
   </div></div>;
 }
 

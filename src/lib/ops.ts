@@ -296,6 +296,12 @@ export async function ensureLessonDates(): Promise<number> {
     let n = 0;
     const terms = await q<{ id: string }>(`select t.id from terms t join academic_years y on y.id = t.academic_year_id where y.ends_on >= current_date order by t.starts_on`);
     for (const t of terms) n += (await q<{ n: number }>(`select generate_lesson_events($1) as n`, [t.id]))[0].n;
+    // 2 Dec: classes on the waiting list (not trials) keep their lesson times but have no lessons on the timetable until
+    // they open: their future lessons that nothing has happened in are taken off (generate_lesson_events makes them again then)
+    await q(`delete from lesson_events e using course_groups g where g.id = e.group_id and g.status = 'waitlist' and not coalesce(g.trial, false)
+      and e.status = 'scheduled' and e.lesson_date >= current_date
+      and not exists (select 1 from attendance_marks m where m.lesson_event_id = e.id) and not exists (select 1 from taster_bookings b where b.lesson_event_id = e.id and b.status <> 'cancelled')
+      and not exists (select 1 from absence_notices a where a.lesson_event_id = e.id) and not exists (select 1 from meet_sessions ms where ms.lesson_event_id = e.id)`);
     await q(`delete from lesson_events e where e.status = 'scheduled' and e.lesson_date > current_date
       and exists (select 1 from holidays h where h.school_id = e.school_id and e.lesson_date between h.starts_on and h.ends_on)
       and not exists (select 1 from attendance_marks m where m.lesson_event_id = e.id) and not exists (select 1 from taster_bookings b where b.lesson_event_id = e.id and b.status <> 'cancelled')

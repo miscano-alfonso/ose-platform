@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { withSchool } from "@/lib/db";
 import { emailReady } from "@/lib/email";
-import { saveSchoolAction, resetDemoAction, saveVideoAction, saveZoomAppAction, zoomOptionsAction } from "../../actions";
+import { saveSchoolAction, resetDemoAction, saveVideoAction, saveZoomAppAction, zoomOptionsAction, dashRefreshAction } from "../../actions";
+import { refreshMinutes, REFRESH_CHOICES } from "@/lib/dash-refresh";
 import { zoomStatus, zoomRedirect } from "@/lib/zoom";
 import { siteBase } from "@/lib/social";
 import { videoSettings } from "@/lib/checkins";
@@ -20,6 +21,12 @@ export default async function SchoolSettings({ searchParams }: { searchParams: P
   return <>
     <div className="top"><div><h1>School settings</h1><div className="sub">Each school on the platform has its own branding, payments and team.</div></div></div>
     {sp.ok && <p className="note msg">{sp.ok}</p>}{sp.err && <p className="note msg bad">{sp.err}</p>}
+    {/* 2 Dec (Alfonso): how often every dashboard reloads its information */}
+    <section className="card" id="refresh"><h2>Dashboards refresh</h2>
+      <p className="cs">Every dashboard (admin, teachers, parents and students) reloads its information this often, without reloading the page. It waits while someone is typing or has unsaved changes, and while the tab isn’t being looked at.</p>
+      <form action={dashRefreshAction} style={{ display: "flex", gap: 10, alignItems: "end", flexWrap: "wrap" }}>
+        <label className="fld">Refresh every<select name="minutes" defaultValue={String(await refreshMinutes())}>{REFRESH_CHOICES.map((m) => <option key={m} value={m}>{m === 0 ? "Never (off)" : `${m} minute${m === 1 ? "" : "s"}`}</option>)}</select></label>
+        <button className="abtn pri" type="submit">Save</button></form></section>
     <section className="card"><h2>Demo school</h2><p className="cs">“Demo Academy” has this school’s courses, prices and timetable, with made-up teachers, families, payments, attendance, reports and messages. Use it to show the system to people, or to try things safely. Choose it in the School menu at the top left: no separate sign-in is needed.</p>
       {s.is_demo ? <p className="note">You’re in the demo school now. To make it again, switch back to your own school first.</p> : <form action={resetDemoAction}><button className="abtn" type="submit">Make the demo school (again)</button></form>}
       <p className="note" style={{ marginTop: 8 }}>This wipes the demo school and builds it fresh. It never touches OH-SO ED’s own data, and nothing in it is ever emailed or charged.</p></section>

@@ -38,6 +38,7 @@ export function WeekGrid({ slots, classes, teachers, clashes, ret }: Omit<P, "ro
         return <td key={d}>{here.map((s) => { const c = byId.get(s.group_id), cl = clashOf(clashes, s.id), tone = cl.some((x) => x.kind !== "level") ? " bad" : cl.length ? " warn" : "";
           return <details key={s.id} className={`tsx-l${tone}`} style={{ ["--c" as string]: s.colour }} name="tsx"><summary><b>{s.subject}</b><span>{s.level} · {first(s.teacher)}</span></summary>
             <div className="tsx-pop"><p><b>{s.name}</b> <span className="muted">{s.code}</span></p><p className="muted">{DAY[s.weekday]} {s.starts_at}–{s.ends_at} · {s.teacher ?? "no teacher"}</p>
+              {c?.status === "waitlist" && <p className="muted">Waiting list: this time is kept, but its lessons aren’t on the timetable until the class opens.</p>}
               {cl.map((x, i) => <p key={i} className={x.kind === "level" ? "warn" : "bad"}>{KIND[x.kind]} with {(x.a.id === s.id ? x.b : x.a).name}</p>)}
               {c && <form action={moveSlotAction} className="tsx-add"><Ret ret={ret} /><input type="hidden" name="id" value={s.id} /><input type="hidden" name="group" value={c.id} /><input type="hidden" name="minutes" value={mins(s.ends_at) - mins(s.starts_at)} /><input type="hidden" name="teacher" value={s.teacher_id ?? ""} />
                 <select name="weekday" defaultValue={s.weekday} aria-label="Day">{[1, 2, 3, 4, 5, 6, 7].map((x) => <option key={x} value={x}>{DAY[x]}</option>)}</select>

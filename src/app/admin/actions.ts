@@ -174,6 +174,9 @@ export async function updateGroupAction(f: FormData) {
     await q(`insert into audit_log (school_id, actor_user_id, action, entity, entity_id, detail) values (current_school(), $1, 'update', 'course_group', $2, $3)`,
       [me.id, id, JSON.stringify({ before: before[0], after: { capacity, capacity_mode: mode, sticky_label: label, status, homepage, homepage_order: homepageOrder } })]);
   });
+  // 2 Dec: on or off the waiting list (or trial changed): its lessons come off / go back on the timetable straight away
+  await import("@/lib/ops").then((o) => o.ensureLessonDates()).catch(() => 0);
+  revalidatePath("/admin/timetable"); revalidatePath("/admin/timetable-setup");
   revalidatePath("/admin/classes"); revalidatePath("/admin"); revalidatePath("/courses"); revalidatePath("/");
 }
 
@@ -2322,4 +2325,13 @@ export async function sendNowAction(f: FormData): Promise<void> {
   const r = await (await import("@/lib/automations")).sendNow(key, ids);
   if (r.error) back(r.error, true);
   back([r.sent ? `${r.sent} sent` : "", r.held ? `${r.held} held by test mode (see Test mode → Held)` : "", r.failed ? `${r.failed} didn’t send` : ""].filter(Boolean).join(" · ") || "Nothing sent.", !!r.failed && !r.sent);
+}
+
+/** 2 Dec: how often the dashboards reload their information (School settings). */
+export async function dashRefreshAction(f: FormData): Promise<void> {
+  const me = await requireStaff(); if (me.role !== "school_admin") redirect("/admin");
+  const { setRefreshMinutes } = await import("@/lib/dash-refresh");
+  await setRefreshMinutes(parseInt(str(f, "minutes", 3), 10));
+  revalidatePath("/admin", "layout");
+  redirect("/admin/school?ok=" + encodeURIComponent("Saved: dashboards refresh setting.") + "#refresh");
 }

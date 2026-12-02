@@ -1,4 +1,6 @@
 import { NotifyCenter } from "../NotifyCenter";
+import { DashRefresh } from "../DashRefresh";
+import { refreshMinutes } from "@/lib/dash-refresh";
 import "../admin/admin.css";
 import { DashStyles } from "../admin/DashStyles";
 import { brandSrc } from "@/lib/brand";
@@ -23,6 +25,7 @@ export async function Shell({ f, groups, counts = {}, root, children }: { f: Fam
   const view = !!f.viewer && !(await headers()).get("x-ose-preview");   // 27 Nov: "Viewing as …" is on the bottom bar
   const hex = (v: unknown, d: string) => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v : d;
   return <div className="adm" data-theme={theme} data-palette={sch?.is_demo ? "demo" : undefined} style={{ ["--brand" as string]: hex(brand.primary, "#0f1747"), ["--brand-accent" as string]: hex(brand.accent, "#e3cd4b") }}><DashStyles who={root.startsWith("/student") ? "student" : "parent"} />
+    <DashRefresh minutes={await refreshMinutes()} />
     <LessonWindow /><NotifyCenter api={`${root}/notify-api`} role={f.kind} /><div className="app">
       <aside className="side">
         {/* eslint-disable-next-line @next/next/no-img-element */}
