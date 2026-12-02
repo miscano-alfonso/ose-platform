@@ -451,7 +451,8 @@ export async function postAnyway(id: string) { await withSchool((q) => q(`update
 /** "Post now": puts this one recording in Classroom straight away, in either mode. Uses the teacher's topic when there is a
  *  "Lesson n" post, and never posts twice (it checks for an existing "🎥 T<n> Lesson <n>" first, whoever posted it). */
 export async function postNow(id: string): Promise<{ ok: boolean; note: string }> {
-  if (await isTestMode()) return { ok: false, note: "Test mode is on, so nothing is posted to Classroom. Switch it off in Settings → Test mode." };
+  // 2 Dec (Alfonso): "Post now" is a deliberate click on one recording, so it posts even while test mode is on
+  // (test mode still stops anything being posted automatically)
   const [r] = await withSchool((q) => q<{ file_id: string; lesson_number: number | null; term_number: number | null; recorded_at: string; course_id: string | null; status: string }>(
     `select r.file_id, r.lesson_number, r.term_number, r.recorded_at::text, l.course_id, r.status from recordings r join rec_lessons l on l.id = r.lesson_id where r.id = $1`, [id]));
   if (!r || r.status !== "filed" || !r.lesson_number) return { ok: false, note: "That recording isn’t a filed lesson." };

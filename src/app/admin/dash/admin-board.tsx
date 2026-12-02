@@ -105,6 +105,15 @@ export async function adminModules(me: Staff, plan: PlanId | null): Promise<Boar
   // lesson status for the timeline
   const st = (l: (typeof m.day.lessons)[number]) => l.status === "cancelled" ? "cancelled" : !m.day.today ? "later" : m.day.now >= l.ends ? "done" : m.day.now >= l.starts ? "live" : "later";
   const nextIdx = m.day.lessons.findIndex((l) => st(l) === "later");
+  // 2 Dec (Alfonso: "clearly show if the teacher is present"): for lessons live now (or starting within 10 minutes), whether
+  // the teacher is in the class's Google Meet, read live from the Meet API (as on the register; cached 30s)
+  const soon = (l: (typeof m.day.lessons)[number]) => m.day.today && l.status !== "cancelled" && m.day.now < l.ends && Date.parse(l.start_at) - Date.now() < 10 * 60e3;
+  const { liveArrivals } = await import("@/lib/meet-live");
+  const teacherIn = new Map<string, "in" | "left" | "out">(await Promise.all(m.day.lessons.filter((l) => soon(l) && l.teacher && l.meet).map(async (l) => {
+    const r = await liveArrivals(`dash:${l.id}`, l.meet, l.start_at, [{ id: "t", name: l.teacher!, first: l.teacher!.split(" ")[0] }]).catch(() => null);
+    const p = r && r.ok ? r.matched.t : undefined;
+    return [l.id, !r || !r.ok ? null : p ? (p.left ? "left" : "in") : "out"] as const;
+  })).then((xs) => xs.filter((x): x is [string, "in" | "left" | "out"] => !!x[1])));
 
   const tasters = attention.filter((a) => a.kind === "enquiry").length;
   const node = (n: React.ReactNode) => n;
@@ -147,7 +156,7 @@ export async function adminModules(me: Staff, plan: PlanId | null): Promise<Boar
           {/* 2 Dec (Alfonso): clicking a lesson opens its attendance page (Join stays its own button) */}
           <Link className="dx-tl-go" href={`/admin/register/${l.id}`} aria-label={`Attendance: ${l.name}, ${l.starts}`} />
           <span className="tm">{l.starts}<small>{l.ends}</small></span>
-          <span className="bd"><b>{l.name}</b><span>{l.teacher ?? "No teacher set"}</span><span>{l.students} student{l.students === 1 ? "" : "s"} · {l.code}</span></span>
+          <span className="bd"><b>{l.name}</b><span>{l.teacher ?? "No teacher set"}{teacherIn.has(l.id) && <span className={`dx-tin ${teacherIn.get(l.id)}`}>{teacherIn.get(l.id) === "in" ? "In the call" : teacherIn.get(l.id) === "left" ? "Left the call" : s === "live" ? "Not in the call" : "Not in yet"}</span>}</span><span>{l.students} student{l.students === 1 ? "" : "s"} · {l.code}</span></span>
           <span className="ac">{s === "live" ? <span className="dx-live">Live now</span> : s === "done" ? <span className="pill mute">Done</span> : s === "cancelled" ? <span className="pill bad">Cancelled</span> : i === nextIdx ? <span className="pill info">Next</span> : null}
             {l.meet && s !== "cancelled" && s !== "done" && <JoinOpen date={m.day.date} time={l.starts} endTime={l.ends}><a className="abtn sm" href={l.meet} target="_blank" rel="noopener">Join</a></JoinOpen>}</span>
         </li>; })}</ol></ScrollNow>}
