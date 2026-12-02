@@ -144,6 +144,8 @@ export async function adminModules(me: Staff, plan: PlanId | null): Promise<Boar
       <header><h2>{m.day.today ? "Today" : `Next lessons · ${DAY(m.day.date, { weekday: "long", day: "numeric", month: "short" })}`}</h2><Link className="dx-more" href="/admin/timetable">Timetable →</Link></header>
       {m.day.lessons.length === 0 ? <p className="empty">No lessons coming up.</p> :
         <ScrollNow today={m.day.today} label="Lessons" className="dx-tl-scroll"><ol className="dx-tl">{m.day.lessons.map((l, i) => { const s = st(l); return <li key={i} data-lesson={`${l.name}, ${l.starts}`} data-s={l.starts} data-e={l.ends} data-x={s === "cancelled" ? "1" : undefined} className={`${s}${i === nextIdx ? " next" : ""}`} style={{ ["--c" as string]: l.colour }}>
+          {/* 2 Dec (Alfonso): clicking a lesson opens its attendance page (Join stays its own button) */}
+          <Link className="dx-tl-go" href={`/admin/register/${l.id}`} aria-label={`Attendance: ${l.name}, ${l.starts}`} />
           <span className="tm">{l.starts}<small>{l.ends}</small></span>
           <span className="bd"><b>{l.name}</b><span>{l.teacher ?? "No teacher set"}</span><span>{l.students} student{l.students === 1 ? "" : "s"} · {l.code}</span></span>
           <span className="ac">{s === "live" ? <span className="dx-live">Live now</span> : s === "done" ? <span className="pill mute">Done</span> : s === "cancelled" ? <span className="pill bad">Cancelled</span> : i === nextIdx ? <span className="pill info">Next</span> : null}

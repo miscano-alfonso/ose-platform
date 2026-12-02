@@ -164,7 +164,7 @@ export type DashMore = {
   clashes: { title: string; detail: string }[];
   term: { name: string; starts_on: string; ends_on: string } | null;
   /** lessons on the next teaching day (today if there are any), with London time now */
-  day: { date: string; today: boolean; now: string; lessons: { starts: string; ends: string; name: string; code: string; colour: string; teacher: string | null; meet: string | null; status: string; students: number }[] };
+  day: { date: string; today: boolean; now: string; lessons: { id: string; starts: string; ends: string; name: string; code: string; colour: string; teacher: string | null; meet: string | null; status: string; students: number }[] };
 };
 export async function getDashboardMore(lowPct = 50): Promise<DashMore> {
   return withSchool(async (q) => {
@@ -223,7 +223,7 @@ export async function getDashboardMore(lowPct = 50): Promise<DashMore> {
       group by la.name, sa.name, lb.name, sb.name, a.weekday, a.starts_at limit 10`);
     const nowL = (await q<{ d: string; t: string }>(`select (now() at time zone 'Europe/London')::date::text as d, to_char(now() at time zone 'Europe/London','HH24:MI') as t`))[0];
     const dayRow = (await q<{ d: string }>(`select min(lesson_date)::text as d from lesson_events where lesson_date >= $1::date and status <> 'cancelled'`, [nowL.d]))[0];
-    const lessons = dayRow?.d ? await q<DashMore["day"]["lessons"][number]>(`select to_char(sl.starts_at,'HH24:MI') as starts, to_char(sl.ends_at,'HH24:MI') as ends,
+    const lessons = dayRow?.d ? await q<DashMore["day"]["lessons"][number]>(`select ev.id, to_char(sl.starts_at,'HH24:MI') as starts, to_char(sl.ends_at,'HH24:MI') as ends,
         l.name || ' ' || coalesce(sj.short_name, sj.name) as name, g.code, coalesce(sj.colour,'#8494c2') as colour, u.name as teacher, g.meet_url as meet, ev.status::text as status,
         (select count(*)::int from enrolments e where e.group_id = g.id and e.status in ('pending','active') and not e.is_taster) as students
       from lesson_events ev join lesson_slots sl on sl.id = ev.slot_id join course_groups g on g.id = ev.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id

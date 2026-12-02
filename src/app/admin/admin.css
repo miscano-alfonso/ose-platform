@@ -2324,3 +2324,10 @@ html:has(.adm[data-theme=dark]),html:has(.adm[data-theme=dark]) body{background:
 .adm .sn-btn:hover{color:var(--ink);border-color:var(--muted)}
 .adm .sn-up{margin:0 0 8px}
 .adm .sn-now{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--panel);border-color:transparent;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+
+/* 2 Dec: each lesson in Today opens its attendance page */
+.adm .dx-tl li{position:relative}
+.adm .dx-tl-go{position:absolute;inset:0;border-radius:inherit;z-index:1}
+.adm .dx-tl li .ac{position:relative;z-index:2}
+.adm .dx-tl li:has(.dx-tl-go):hover{border-color:color-mix(in srgb,var(--ink) 25%,transparent);cursor:pointer}
+.adm .dx-tl-go:focus-visible{outline:2px solid var(--info);outline-offset:2px}
