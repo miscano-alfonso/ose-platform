@@ -10,9 +10,11 @@ const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number, op
 export const SESSION_COOKIE = "ose_admin";
 /** Each school has its own staff sign-in, so switching to the demo school doesn't sign you out of your own. */
 export async function sessionCookie(): Promise<string> { const s = await activeSchool(); return s === siteSchool() ? SESSION_COOKIE : `${SESSION_COOKIE}_${s.replace(/[^a-z0-9]/g, "_")}`; }
-const SESSION_HOURS = 12;          // admin accounts
+const SESSION_HOURS = 12;          // the demo school's admin entry
 const TEACHER_SESSION_HOURS = 30 * 24;   // 26 Nov: teachers stay signed in for 30 days on their device, like families
-const sessionHours = (role: string) => role === "teacher" ? TEACHER_SESSION_HOURS : SESSION_HOURS;
+// 2 Dec (Alfonso: "I'm having to sign in every day"): admin accounts too stay signed in for 30 days on their device
+// (Sign out ends it; a password reset or Remove access ends every session for that person).
+const sessionHours = (_role: string) => TEACHER_SESSION_HOURS;
 const MAX_FAILS_PER_EMAIL = 5;     // in 15 minutes
 const MAX_FAILS_PER_IP = 20;       // in 15 minutes
 export const MIN_PASSWORD = 12;

@@ -24,7 +24,7 @@ function moved(req: NextRequest): NextResponse | null {
 // 26 Nov: while FRONT_PASSWORD is set, every page needs that password first (/front-door; cookie ose_front, 30 days).
 // Left open: the password page, Stripe and cron (/api/), calendar feeds, lesson join links and the pictures/links
 // that Facebook, Instagram and emails fetch.
-const OPEN = /^\/(front-door|api)(\/|$)|^\/(social-img|s|newsletter|teacher-photo|people-photo|workshop-image|brand|join|cal)\/|^\/teachers\/[\w.-]+\.(webp|jpe?g|png)$|^\/ose-(logo|logo-blue|logo-white|logo-duo|icon)\.(png|svg)$|^\/robots\.txt$/;
+const OPEN = /^\/(front-door|api)(\/|$)|^\/(social-img|s|newsletter|teacher-photo|people-photo|workshop-image|brand|join|cal)\/|^\/teachers\/[\w.-]+\.(webp|jpe?g|png)$|^\/ose-(logo|logo-blue|logo-white|logo-duo|icon)\.(png|svg)$|^\/robots\.txt$|^\/manifest\.webmanifest$/;   // 2 Dec: the app manifest (fetched without cookies) for installing the dashboard
 async function frontDoor(req: NextRequest): Promise<NextResponse | null> {
   const pass = frontPassword(); if (!pass) return null;
   const path = req.nextUrl.pathname;
