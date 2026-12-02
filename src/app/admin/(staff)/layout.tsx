@@ -17,13 +17,14 @@ import { after } from "next/server";
 import { checkinsBackground } from "@/lib/checkins";
 import { TopBar, SideFoot } from "../TopBar";
 import { Assistant } from "../Assistant";
+import PanelLayout from "../(panel)/layout";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Staff", robots: { index: false, follow: false } };
 
 // The teacher's area (My day, 1:1s, messages, chats, points, reports, timetable, pay), laid out like the admin with its own menu.
 // Admins reach these pages too: while "Viewing as" a teacher they see that teacher's menu; otherwise (opening a register
-// or a report sheet from the admin) they get a slim bar back to the admin.
+// or a report sheet from the admin) they get the admin's own layout (2 Dec; was a slim bar back to the admin).
 export default async function StaffLayout({ children }: { children: React.ReactNode }) {
   const tv = (await cookies()).get("ose_theme")?.value, theme = tv === "light" || tv === "dark" ? tv : undefined;
   const me = await requireViewer();
@@ -38,12 +39,8 @@ export default async function StaffLayout({ children }: { children: React.ReactN
   // 27 Nov: an admin who also teaches, in Teacher mode (and not Viewing as someone), gets her own full teacher dashboard
   const { staffMode, teachesSelf } = await import("@/lib/staff-mode");
   const ownTeacher = me.role === "school_admin" && !me.viewing && !(await headers()).get("x-ose-preview") && await staffMode() === "teacher" && await teachesSelf(me.id);
-  if (me.role === "school_admin" && !ownTeacher) return <div className="adm" data-theme={theme} data-palette={palette} style={style}><DashStyles who="teacher" />
-    <LessonWindow /><NotifyCenter api="/admin/notify-api" role="admin" /><div className="staffbar">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <a href="/admin"><img src={logo} alt="OH-SO ED" width={773} height={224} /></a>
-      <span className="grow" /><a className="abtn sm side-btn" href="/admin">Back to the admin</a>
-    </div><main className="main staffmain">{children}</main><DashRefresh minutes={await refreshMinutes()} /></div>;
+  // 2 Dec (Alfonso): an admin opening a register (or a report sheet) from the admin stays in the admin: same logo, menu and tabs
+  if (me.role === "school_admin" && !ownTeacher) return <PanelLayout>{children}</PanelLayout>;
 
   // Admin → Visitors: a teacher using their dashboard (not an admin, not "Viewing as")
   if (me.role === "school_admin") await import("@/lib/visitors").then((v) => v.noteStaffBrowser(me.id)).catch(() => null);   // 27 Nov: e.g. Leanne in Teacher mode
