@@ -3,6 +3,7 @@ import "./globals.css";
 import { brandSrc } from "@/lib/brand";
 import { siteInfo } from "@/lib/db";
 import { cookies } from "next/headers";
+import { AppBar } from "./AppBar";
 
 export async function generateMetadata(): Promise<Metadata> {
   const [{ icon }, site] = await Promise.all([brandSrc(), siteInfo()]);
@@ -28,7 +29,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" />
       </head>
-      <body>{children}</body>
+      <body>{children}<AppBar /></body>
     </html>
   );
 }

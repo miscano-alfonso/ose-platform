@@ -11,7 +11,8 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
   return {
     name, short_name: name, description: `${name} dashboard`,
     id: "/dashboard", start_url: "/dashboard", scope: "/", display: "standalone",
-    background_color: "#050f2d", theme_color: "#0f1747",
+    display_override: ["window-controls-overlay", "standalone"],   // 3 Dec: lets the app hide the title bar's "OH-SO ED"
+    background_color: "#0d101f", theme_color: "#0d101f",   // 3 Dec: the dashboards' dark background, not the brand navy
     icons: [{ src: "/ose-icon.png", sizes: "512x512", type: "image/png", purpose: "any" }, { src: "/ose-icon.png", sizes: "512x512", type: "image/png", purpose: "maskable" }],
   };
 }

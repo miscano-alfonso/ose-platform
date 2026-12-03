@@ -1,7 +1,7 @@
 /* 3 Dec: the whiteboards dashboard (inside .adm, so it takes the dashboard's colours, light and dark) */
 .adm .wb{display:grid;grid-template-columns:240px minmax(0,1fr);gap:18px;align-items:start}
 @media (max-width:760px){.adm .wb{grid-template-columns:minmax(0,1fr)}}
-.adm .wb-side{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:2px;position:sticky;top:12px}
+.adm .wb-side{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:2px;position:sticky;top:calc(var(--tb,0px) + 12px)}
 @media (max-width:760px){.adm .wb-side{position:static}}
 .adm .wb-new{width:100%;margin-bottom:8px}
 .adm .wb-h{display:flex;align-items:center;justify-content:space-between;margin:12px 8px 4px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}

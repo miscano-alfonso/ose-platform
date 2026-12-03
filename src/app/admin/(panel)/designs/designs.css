@@ -1,5 +1,5 @@
 .adm .ds{display:grid;grid-template-columns:220px minmax(0,1fr);gap:16px;align-items:start}
-.adm .ds-pick{display:grid;gap:12px;position:sticky;top:12px}
+.adm .ds-pick{display:grid;gap:12px;position:sticky;top:calc(var(--tb,0px) + 12px)}
 .adm .ds-g{font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 4px}
 .adm .ds-t{display:block;width:100%;text-align:left;border:1px solid transparent;background:none;border-radius:8px;padding:6px 10px;font:inherit;font-size:15px;color:inherit;cursor:pointer}
 .adm .ds-t:hover{background:var(--soft)}.adm .ds-t[aria-pressed="true"]{background:var(--panel);border-color:var(--line);font-weight:600}

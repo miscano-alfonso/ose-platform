@@ -22,7 +22,7 @@ html:has(.bt){background:var(--b-bg,#f3f4f8)}
 .bt a{color:inherit}
 
 /* header: logo, pill menu, round buttons */
-.bt .s-nav{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--b-bg) 88%,transparent);backdrop-filter:blur(10px);color:var(--b-ink);box-shadow:none;border-bottom:1px solid var(--b-line)}
+.bt .s-nav{position:sticky;top:var(--tb,0px);z-index:50;background:color-mix(in srgb,var(--b-bg) 88%,transparent);backdrop-filter:blur(10px);color:var(--b-ink);box-shadow:none;border-bottom:1px solid var(--b-line)}
 .bt .s-nav .wrap{min-height:0;padding-block:14px;gap:12px 18px}
 .bt .s-logo img{height:44px}
 @media (prefers-color-scheme:light){html:not([data-theme=dark]) .bt .s-logo img{filter:brightness(0) invert(9%) sepia(60%) saturate(3600%) hue-rotate(228deg) brightness(88%)}}
