@@ -34,7 +34,7 @@ export const CLASSES_TOKEN = "@classes";
 export const CATALOGUE: Record<MenuArea, MenuItem[]> = {
   admin: [
     it("Dashboard", "/admin", "home"), it("Classes", "/admin/classes", "cls"), it("1:1 tutoring", "/admin/tutoring", "fam"), it("Workshops", "/admin/workshops", "cal"), it("Timetable", "/admin/timetable", "cal"),
-    it("Families", "/admin/families", "fam"), it("Students", "/admin/students", "fam"), it("Marking", "/admin/marking", "rep"), it("Visitors", "/admin/visitors", "fam"), it("Recordings", "/admin/recordings", "rec"), it("Reports", "/admin/reports", "rep"),
+    it("Families", "/admin/families", "fam"), it("Students", "/admin/students", "fam"), it("Marking", "/admin/marking", "rep"), it("Visitors", "/admin/visitors", "fam"), it("Recordings", "/admin/recordings", "rec"), it("Whiteboards", "/admin/teacher/whiteboards", "cls"), it("Reports", "/admin/reports", "rep"),
     it("Payments", "/admin/payments", "pay"), it("Payroll", "/admin/payroll", "gbp"), it("Accounts", "/admin/accounts", "gbp"), it("Prices & discounts", "/admin/prices", "price"), it("Term dates", "/admin/term-dates", "cal"),
     it("Tasters", "/admin/tasters", "att"), it("Waiting list & enquiries", "/admin/enquiries", "wait"), it("Messages", "/admin/messages", "chat"), it("Student chat", "/admin/student-chat", "chat"),
     it("Data protection", "/admin/privacy", "set"), it("Rewards", "/admin/rewards", "star"), it("Email", "/admin/email", "mail"), it("Automations", "/admin/automations", "auto"), it("Jobs", "/admin/jobs", "job"),
@@ -44,7 +44,7 @@ export const CATALOGUE: Record<MenuArea, MenuItem[]> = {
     it("EdTech trials", "/admin/edtech", "set"), it("Solo dashboard", "/admin/solo-dashboard", "home"), it("Menus", "/admin/menus", "menu"), it("Timetable setup", "/admin/timetable-setup", "cal"), it("1:1 tutoring setup", "/admin/tutoring-setup", "fam"), it("Test mode", "/admin/test-mode", "set"), it("Notifications", "/admin/notifications", "set"), it("Email", "/admin/email-settings", "mail"), it("Course labels", "/admin/course-labels", "set"), it("Subject colours", "/admin/subject-colours", "set"),
   ],
   teacher: [
-    it("My day", "/admin/teacher", "home"), it("My classes", "/admin/teacher/classes", "cls"), it("My students", "/admin/teacher/students", "fam"), it("Marking", "/admin/teacher/marking", "rep"), it("Quizzes", "/admin/teacher/quizzes", "star"), it("1:1s & workshops", "/admin/teacher/ones", "fam"), it("Resources", "/admin/teacher/resources", "rep"), it("Messages", "/admin/teacher/messages", "chat"), it("Class chats", "/admin/teacher/chats", "chat"),
+    it("My day", "/admin/teacher", "home"), it("My classes", "/admin/teacher/classes", "cls"), it("My students", "/admin/teacher/students", "fam"), it("Marking", "/admin/teacher/marking", "rep"), it("Quizzes", "/admin/teacher/quizzes", "star"), it("Whiteboards", "/admin/teacher/whiteboards", "cls"), it("1:1s & workshops", "/admin/teacher/ones", "fam"), it("Resources", "/admin/teacher/resources", "rep"), it("Messages", "/admin/teacher/messages", "chat"), it("Class chats", "/admin/teacher/chats", "chat"),
     it("Reward points", "/admin/points", "star"), it("Reports", "/admin/teacher/reports", "rep"), it("My timetable", "/admin/teacher/timetable", "cal"), it("Calendar sync", "/admin/teacher/calendar", "cal"), it("Google Drive", "/admin/teacher/drive", "set"), it("Notifications", "/admin/teacher/notifications", "set"), it("My pay", "/admin/teacher/pay", "gbp"),
   ],
   parent: [
@@ -60,7 +60,7 @@ export const DEFAULT_MENUS: Record<MenuArea, MenuConfig> = {
   admin: { hidden: [], groups: [
     { title: "Marketing", items: hrefs("admin", "Overview", "Fill a class", "Newsletter", "Subscribers", "Email stats", "Social") },
     { title: "Website", items: hrefs("admin", "Website", "Course pages", "Guides", "Resources", "Sketch Studio", "Home Ed hub", "Page styles", "Home page symbols", "EdTech website") },
-    { title: "Main menu", items: CATALOGUE.admin.slice(0, 25).map((x) => x.href) }, // Dashboard first, then the daily pages
+    { title: "Main menu", items: CATALOGUE.admin.slice(0, 26).map((x) => x.href) }, // Dashboard first, then the daily pages
     { title: "Settings", items: hrefs("admin", "School settings", "/admin/email-settings", "Notifications", "Course labels", "Subject colours", "Test mode", "Timetable setup", "1:1 tutoring setup", "Lesson slides", "Staff & teachers", "Account", "EdTech trials", "Solo dashboard", "Menus") },
   ] },
   teacher: { hidden: [], groups: [{ title: "Menu", items: CATALOGUE.teacher.map((x) => x.href) }] },

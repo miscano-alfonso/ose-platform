@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Whiteboard | OH-SO ED</title>
+<link rel="icon" href="/ose-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+/* 3 Dec (Alfonso): the whiteboard editor. Opens a saved board (/whiteboard/b/<id>) or a shared link (/whiteboard/s/<token>),
+   saves as you go, and picks up other people's changes every few seconds. */
+:root{color-scheme:light dark;--navy:#0f1747;--lime:#e6f36a;--limeInk:#0f1747;
+ --shell:light-dark(#ffffff,#0d1124);--shell2:light-dark(#f3f4f8,#161b35);--line:light-dark(#e2e4ee,#262c4d);--ink:light-dark(#0f1747,#eef0f7);--mute:light-dark(#4b5274,#a9b0d6);
+ --board:light-dark(#fbfaf6,#121733);--dot:light-dark(#d9dbe6,#262d55);--pen:light-dark(#0f1747,#eef0f7);--good:light-dark(#177a46,#5bd393);--bad:light-dark(#b42323,#ff8080)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}body{margin:0;background:var(--shell2);color:var(--ink);font:15px/1.45 Jost,system-ui,sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}
+[hidden]{display:none!important}
+.app{display:flex;flex-direction:column;height:100dvh}.app>.main{flex:1}
+.top{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--navy);color:#fff;flex-wrap:wrap}
+.back{color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:6px 10px 6px 6px;font-weight:500;white-space:nowrap}
+.back:hover{background:#ffffff1a}.back svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.logo{height:30px;width:auto;display:block}
+.title{display:grid;line-height:1.2;flex:0 1 420px}
+.title input{background:transparent;border:1px solid transparent;color:#fff;border-radius:8px;padding:4px 8px;font:600 17px "Space Grotesk",system-ui,sans-serif;width:100%}
+.title input:hover{border-color:#ffffff40}.title input:focus{outline:0;border-color:var(--lime);background:#ffffff14}
+.title b{font:600 17px "Space Grotesk",system-ui,sans-serif;padding:4px 8px;overflow-wrap:anywhere}
+.title span{font-size:13px;color:#c9cff0;padding:0 9px}
+.status{font-size:13.5px;color:#c9cff0;white-space:nowrap}.status.bad{color:#ffb3b3;font-weight:600}
+.grow{flex:1}
+.btn{border:1px solid #ffffff4d;background:transparent;color:#fff;border-radius:99px;padding:8px 14px;min-height:38px;cursor:pointer;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center}
+.btn:hover{background:#ffffff1a}.btn.pri{background:var(--lime);color:var(--limeInk);border-color:transparent;font-weight:600}.btn.pri:hover{background:#f0fa8c}
+.banner{display:none;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 14px;background:#fdf1d8;color:#5c3700;font-size:14.5px;border-bottom:1px solid #f0dcae}
+.banner.show{display:flex}.banner b{font-weight:600}.banner .grow{flex:1}
+.banner button{border:1.5px solid #5c3700;background:transparent;color:#5c3700;border-radius:8px;padding:4px 10px;cursor:pointer;font-weight:600}
+.banner button.pri{background:#5c3700;color:#fdf1d8}
+.main{display:grid;grid-template-columns:auto 1fr 280px;min-height:0}
+.main.ro{grid-template-columns:1fr 280px}.main.ro .rail{display:none}
+.rail{background:var(--shell);border-right:1px solid var(--line);padding:10px 8px;display:flex;flex-direction:column;gap:4px;align-items:center;overflow-y:auto}
+.tool{width:44px;height:44px;border-radius:12px;border:0;background:transparent;display:grid;place-items:center;cursor:pointer;color:var(--mute);flex:none}
+.tool svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tool:hover{background:var(--shell2);color:var(--ink)}.tool.on{background:var(--navy);color:var(--lime)}
+.sep{width:28px;height:1px;background:var(--line);margin:4px 0;flex:none}
+.sw{width:22px;height:22px;border-radius:50%;border:2px solid var(--shell);box-shadow:0 0 0 1px var(--line);cursor:pointer;padding:0;flex:none}.sw.on{box-shadow:0 0 0 2px var(--ink)}
+.stage{position:relative;overflow:hidden;background:var(--board);background-image:radial-gradient(var(--dot) 1.2px,transparent 1.3px);touch-action:none;cursor:default}
+.stage.pan{cursor:grab}.stage.draw{cursor:crosshair}
+.world{position:absolute;left:0;top:0;transform-origin:0 0}
+.world svg{position:absolute;left:0;top:0;overflow:visible;width:1px;height:1px}
+.frame{position:absolute;border:1.5px dashed light-dark(#9aa0bd,#4a5288);border-radius:18px;pointer-events:none}
+.frame b{position:absolute;top:-32px;left:0;font:600 15px "Space Grotesk",system-ui,sans-serif;color:var(--mute);white-space:nowrap;pointer-events:auto;cursor:move;padding:2px 6px;border-radius:6px;outline:0}
+.frame.sel{border-color:#3d8fe0;border-style:solid}.frame.sel b{color:var(--ink);background:light-dark(#e3eefb,#1f2a4d)}
+.frame b.editing{cursor:text;box-shadow:0 0 0 2px var(--lime)}
+.note{position:absolute;padding:12px 12px 10px;border-radius:4px 4px 14px 4px;font:16px/1.3 Jost,system-ui,sans-serif;color:#0f1747;box-shadow:0 6px 14px #0f174726,0 1px 0 #0f17471a;cursor:move;outline:0;overflow-wrap:anywhere}
+.note .nt{outline:0;min-height:1.3em;white-space:pre-wrap}.note small{display:block;margin-top:8px;font-size:12px;opacity:.75}
+.note.editing{cursor:text;box-shadow:0 0 0 3px var(--lime),0 8px 18px #0f174733}
+.txt{position:absolute;font:600 22px/1.2 "Space Grotesk",system-ui,sans-serif;color:var(--pen);white-space:pre;cursor:move;outline:0;min-width:10px}
+.txt.editing{cursor:text;box-shadow:0 0 0 2px var(--lime);border-radius:4px}
+.ro .note,.ro .txt,.ro .frame b{cursor:inherit}
+.sel{outline:2px solid #3d8fe0;outline-offset:3px}
+.zoom{position:absolute;left:12px;bottom:12px;display:flex;gap:4px;background:var(--shell);border:1px solid var(--line);border-radius:14px;padding:4px;align-items:center}
+.zoom button{width:36px;height:36px;border:0;background:transparent;border-radius:10px;cursor:pointer;font-size:18px}.zoom button:hover{background:var(--shell2)}
+.zoom button:disabled{opacity:.35;cursor:default}
+.zoom output{width:52px;text-align:center;font:500 13px "Space Grotesk",system-ui,sans-serif}
+.toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:9px 16px;border-radius:99px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90%;text-align:center}
+.toast.show{opacity:1}
+.loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:16px;text-align:center;padding:20px}
+.loading b{display:block;color:var(--ink);font:600 20px "Space Grotesk",system-ui,sans-serif;margin-bottom:6px}
+.loading a{color:var(--ink);font-weight:600}
+.side{background:var(--shell);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;border-bottom:1px solid var(--line)}.tabs button{flex:1;border:0;background:transparent;padding:12px 4px;cursor:pointer;color:var(--mute);border-bottom:2px solid transparent;font-weight:500}
+.tabs button.on{color:var(--ink);border-color:var(--ink)}
+.pane{padding:14px;overflow-y:auto;display:grid;gap:12px;align-content:start}
+.pane h3{margin:0;font:600 15px "Space Grotesk",system-ui,sans-serif}
+.fr{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;border:1px solid var(--line);background:transparent;border-radius:12px;padding:10px 12px;cursor:pointer;min-height:44px}
+.fr:hover{background:var(--shell2)}.fr span{font-size:13px;color:var(--mute);white-space:nowrap}.fr b{font-weight:500;overflow-wrap:anywhere}
+.tpl{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tpl button{border:1px solid var(--line);background:var(--shell2);border-radius:12px;padding:12px 8px;cursor:pointer;text-align:left;min-height:64px}
+.tpl button b{display:block;font:600 14px "Space Grotesk",system-ui,sans-serif}.tpl button span{font-size:12.5px;color:var(--mute)}
+.timer{display:flex;align-items:center;gap:8px}.timer output{font:700 28px "Space Grotesk",system-ui,sans-serif;flex:1}
+.pill{border:1px solid var(--line);background:transparent;border-radius:99px;padding:6px 12px;cursor:pointer;min-height:36px}
+.note2{font-size:13px;color:var(--mute);margin:0}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--shell);color:var(--ink);padding:18px 20px;width:min(500px,calc(100% - 24px))}
+dialog::backdrop{background:#0a0c1673}
+dialog h2{margin:0 0 6px;font:600 19px "Space Grotesk",system-ui,sans-serif;overflow-wrap:anywhere}
+dialog p{margin:0 0 10px;color:var(--mute);font-size:14.5px}
+.sh{border-top:1px solid var(--line);padding:10px 0;display:grid;gap:8px}
+.sw2{display:flex;justify-content:space-between;align-items:center;gap:12px}.sw2 span{display:grid}.sw2 small{color:var(--mute);font-size:13.5px}
+.tog{width:46px;height:26px;border-radius:99px;border:0;background:var(--line);position:relative;cursor:pointer;flex:none;padding:0}.tog::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:left .2s}
+.tog.on{background:#177a46}.tog.on::after{left:23px}
+.lk{display:flex;gap:6px}.lk input{flex:1;border:1px solid var(--line);background:var(--shell2);border-radius:8px;padding:6px 8px;font-size:14px;color:var(--ink)}
+.dbtn{border:1.5px solid var(--ink);background:transparent;color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:600;white-space:nowrap}
+.dbtn.pri{background:var(--navy);border-color:var(--navy);color:#fff}
+:root[data-theme=dark] .dbtn.pri{background:var(--lime);border-color:var(--lime);color:var(--limeInk)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .dbtn.pri{background:var(--lime);border-color:var(--lime);color:var(--limeInk)}}
+.acts{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:6px}
+@media(max-width:900px){.main,.main.ro{grid-template-columns:auto 1fr}.main.ro{grid-template-columns:1fr}.side{position:fixed;right:8px;bottom:8px;left:68px;max-height:46vh;border:1px solid var(--line);border-radius:18px;box-shadow:0 10px 30px #0006;z-index:20}.main.ro .side{left:8px}.side.hide{display:none}.title span{display:none}}
+@media(min-width:901px){#panelBtn{display:none}}
+@media(max-width:560px){.logo{display:none}.top{gap:6px 8px;padding:6px 10px}.title{flex:1 1 160px}}
+</style></head><body>
+<div class="app">
+ <header class="top">
+  <a class="back" id="back" href="/whiteboard"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span id="backTxt">Boards</span></a>
+  <img class="logo" src="/ose-logo-white.png" alt="OH-SO ED">
+  <div class="title" id="title"></div>
+  <span class="status" id="status" role="status" aria-live="polite"></span>
+  <span class="grow"></span>
+  <button class="btn" id="panelBtn" type="button">Lesson panel</button>
+  <a class="btn" id="mine" href="/whiteboard" hidden>Make your own board</a>
+  <button class="btn pri" id="shareBtn" type="button" hidden>Share</button>
+ </header>
+ <div class="banner" id="banner"></div>
+ <div class="main" id="main">
+  <nav class="rail" id="rail" aria-label="Tools"></nav>
+  <div class="stage" id="stage"><div class="world" id="world"><svg id="ink"></svg></div>
+   <div class="zoom"><button id="zOut" aria-label="Zoom out" type="button">−</button><output id="zv">100%</output><button id="zIn" aria-label="Zoom in" type="button">+</button><button id="zFit" aria-label="Show the whole board" title="Show the whole board" type="button">⤢</button><button id="undo" aria-label="Undo" title="Undo (Ctrl Z)" type="button">↶</button><button id="redo" aria-label="Redo" title="Redo (Ctrl Shift Z)" type="button">↷</button></div>
+   <div class="toast" id="toast"></div>
+   <div class="loading" id="loading">Opening the board…</div>
+  </div>
+  <aside class="side" id="side">
+   <div class="tabs" role="tablist"><button class="on" data-tab="frames" type="button">Lesson</button><button data-tab="tpl" type="button">Add</button></div>
+   <div class="pane" id="pane"></div>
+  </aside>
+ </div>
+</div>
+<dialog id="shareDlg"></dialog>
+<script>
+{
+const $=(s)=>document.querySelector(s), stage=$('#stage'), world=$('#world'), ink=$('#ink');
+const esc=(t)=>String(t??'').replace(/[&<>"']/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COL=['#f7e27a','#a8e0b6','#a9c8f5','#f6b8c8','#f3c08f','#c9c3f2'], PENS=['ink','#d9443c','#1d7fd1','#1f9d5b','#d9a400'];
+const C=(c)=>c==='ink'?'var(--pen)':c;
+try{const t=document.cookie.match(/(?:^|; )ose_theme=(light|dark)/);if(t)document.documentElement.dataset.theme=t[1]}catch{}
+const ICON={select:'<path d="M5 3l14 8-6 1.5L10 19z"/>',hand:'<path d="M8 13V5a1.5 1.5 0 013 0v6m0-1V4a1.5 1.5 0 013 0v6m0-2a1.5 1.5 0 013 0v6c0 4-3 7-7 7-3 0-5-2-6-4l-2-4a1.5 1.5 0 012.6-1.5L8 13"/>',
+ pen:'<path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/>',marker:'<path d="M6 18l3 3h6l-9-9-3 3z"/><path d="M9 12l7-7 3 3-7 7"/>',erase:'<path d="M7 20h11M5 15l9-9 5 5-8 8H8z"/>',
+ note:'<path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5"/>',text:'<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',rect:'<rect x="4" y="6" width="16" height="12" rx="2"/>',ellipse:'<ellipse cx="12" cy="12" rx="8" ry="6"/>',
+ arrow:'<path d="M4 19L19 5M11 5h8v8"/>',frame:'<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><path d="M8 9h8"/>',laser:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>'};
+const TOOLS=[['select','Select and move (V)'],['hand','Move around the board (H)'],['pen','Pen (P)'],['marker','Highlighter'],['erase','Eraser (E)'],['note','Sticky note (N)'],['text','Text (T)'],['rect','Rectangle'],['ellipse','Circle'],['arrow','Arrow (A)'],['frame','Frame: a part of the lesson (F)'],['laser','Laser pointer: shows, then fades (L)']];
+let tool='select', pen=PENS[0], noteCol=COL[0], view={x:40,y:60,s:.8}, selId=null, selFr=null, edit=null;
+let els=[], FR=[];
+
+// ---- the board on the server
+const parts=location.pathname.split('/').filter(Boolean);   // whiteboard / b|s / <id|token>
+const REF=parts[1]==='s'?{t:parts[2]}:{id:parts[2]};
+const API='/admin/wb-api';
+let B=null, ver=0, role='view', saved='', saving=false, again=false, conflict=null, failed=0;
+const canEdit=()=>role==='owner'||role==='edit';
+const okCol=(c)=>typeof c==='string'&&(c==='ink'||/^#[0-9a-f]{3,8}$/i.test(c));
+const N=(v,d=0)=>Number.isFinite(+v)?Math.max(-1e6,Math.min(1e6,+v)):d;
+const S=(v,n=2000)=>String(v??'').slice(0,n);
+/** Only what the board knows how to draw, with safe values: a shared "can edit" link can save anything. */
+function clean(d){let id=1;const out=[],fr=[];
+ for(const e of Array.isArray(d?.els)?d.els.slice(0,5000):[]){if(!e||typeof e!=='object')continue;const t=e.t;
+  if(t==='path'&&Array.isArray(e.p)){out.push({id:id++,t,c:okCol(e.c)?e.c:'ink',w:Math.min(40,Math.max(1,N(e.w,4))),hl:!!e.hl,p:e.p.slice(0,4000).filter((q)=>Array.isArray(q)).map((q)=>[N(q[0]),N(q[1])])})}
+  else if(['rect','ellipse','arrow'].includes(t))out.push({id:id++,t,x:N(e.x),y:N(e.y),w:N(e.w),h:N(e.h),c:okCol(e.c)?e.c:'ink'});
+  else if(t==='note')out.push({id:id++,t,x:N(e.x),y:N(e.y),w:Math.max(60,N(e.w,160)),h:Math.max(40,N(e.h,110)),c:okCol(e.c)&&e.c!=='ink'?e.c:COL[0],s:S(e.s),...(e.by?{by:S(e.by,60)}:{})});
+  else if(t==='text')out.push({id:id++,t,x:N(e.x),y:N(e.y),s:S(e.s,500)})}
+ (Array.isArray(d?.frames)?d.frames.slice(0,200):[]).forEach((f,i)=>{if(f&&typeof f==='object')fr.push({id:'f'+(i+1),name:S(f.name,80)||'Frame',x:N(f.x),y:N(f.y),w:Math.max(40,N(f.w,400)),h:Math.max(40,N(f.h,300))})});
+ return {els:out,frames:fr}}
+const pack=()=>JSON.stringify({els:els.map(({id,...e})=>e),frames:FR.map(({id,...f})=>f)});
+async function getBoard(){const q=REF.t?'t='+encodeURIComponent(REF.t):'id='+encodeURIComponent(REF.id);const r=await fetch(API+'?action=board&'+q,{cache:'no-store'});if(!r.ok)throw Object.assign(new Error('gone'),{status:r.status});return r.json()}
+function take(b,keepView){B=b;ver=b.version;role=b.role;const d=clean(b.data);els=d.els;FR=d.frames;saved=pack();selId=null;selFr=null;
+ if(!keepView){document.title=(b.title||'Whiteboard')+' | OH-SO ED';top()}render();pane()}
+function status(m,bad){const s=$('#status');s.textContent=m;s.classList.toggle('bad',!!bad)}
+function top(){const own=role==='owner';
+ const back=$('#back');if(own&&B.owner_kind==='user'){back.href='/admin/teacher/whiteboards';$('#backTxt').textContent='My boards'}else if(own){back.href='/whiteboard';$('#backTxt').textContent='My boards'}else{back.href='/whiteboard';$('#backTxt').textContent='Whiteboards'}
+ $('#title').innerHTML=(own?`<input id="tIn" maxlength="120" aria-label="Board name" value="${esc(B.title)}">`:`<b>${esc(B.title)}</b>`)+`<span>${B.subject?esc(B.subject)+' · ':''}${own?'Your board':role==='edit'?'You can edit':'View only'}</span>`;
+ $('#shareBtn').hidden=!own;$('#mine').hidden=own;
+ $('#main').classList.toggle('ro',!canEdit());
+ if(!canEdit()){tool='hand';stage.classList.remove('draw');status('View only')}else status('Saved');
+ const ti=$('#tIn');if(ti){ti.onkeydown=(ev)=>{if(ev.key==='Enter'){ev.preventDefault();ti.blur()}if(ev.key==='Escape'){ti.value=B.title;ti.blur()}};
+  ti.onchange=()=>{const v=ti.value.replace(/\s+/g,' ').trim();if(!v){ti.value=B.title;return}B.title=v;document.title=v+' | OH-SO ED';titleDirty=true;save()}}
+ rail()}
+let titleDirty=false, tSave=null;
+function later(){if(!canEdit())return;clearTimeout(tSave);tSave=setTimeout(save,900)}
+async function save(){if(!canEdit()||conflict)return;if(drag||edit){later();return}
+ const now=pack();if(now===saved&&!titleDirty){status('Saved');return}
+ if(saving){again=true;return}saving=true;status('Saving…');
+ try{const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'save',...REF,data:JSON.parse(now),version:ver,...(titleDirty&&role==='owner'?{title:B.title}:{})})});
+  const j=await r.json().catch(()=>({}));
+  if(r.ok&&j.ok){ver=j.version;saved=now;titleDirty=false;failed=0;status('Saved')}
+  else if(r.status===409&&j.latest){conflict=j.latest;banner(`<b>Someone else changed this board while you were working.</b><span class="grow"></span><button type="button" data-b="theirs">Show their version</button><button type="button" class="pri" data-b="mine">Keep mine</button>`);status('Not saved',true)}
+  else if(r.status===403||r.status===404){status('Not saved',true);banner(`<b>${esc(j.error||'This board can’t be changed any more.')}</b> Its link may have been switched off.`)}
+  else throw new Error(j.error||'failed')}
+ catch(e){failed++;status('Not saved: trying again',true);setTimeout(save,Math.min(30000,2000*failed))}
+ finally{saving=false;if(again){again=false;later()}}}
+function banner(h){const b=$('#banner');b.innerHTML=h;b.classList.toggle('show',!!h)}
+$('#banner').addEventListener('click',(ev)=>{const b=ev.target.closest('button');if(!b||!conflict)return;const L=conflict;conflict=null;banner('');
+ if(b.dataset.b==='theirs'){take(L,true);toast('Showing the latest version')}else{ver=L.version;saved='';save()}});
+// pick up other people's changes
+async function poll(){if(document.hidden||!B||conflict)return;if(drag||edit||saving||pack()!==saved)return;
+ try{const b=await getBoard();if(b.version!==ver&&!drag&&!edit&&pack()===saved){const t=B.title;take(b,true);if(b.title!==t&&role==='owner'){const ti=$('#tIn');if(ti&&document.activeElement!==ti)ti.value=b.title}toast('Board updated')}}
+ catch(e){if(e.status===404){banner('<b>This board has been deleted, or its link switched off.</b>');B=null}}}
+setInterval(poll,4000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
+addEventListener('pagehide',()=>{if(canEdit()&&B&&!conflict&&(pack()!==saved||titleDirty))try{fetch(API,{method:'POST',keepalive:true,headers:{'content-type':'application/json'},body:JSON.stringify({action:'save',...REF,data:JSON.parse(pack()),version:ver,...(titleDirty&&role==='owner'?{title:B.title}:{})})})}catch{}});
+addEventListener('beforeunload',(ev)=>{if(canEdit()&&B&&(pack()!==saved||saving)){ev.preventDefault();ev.returnValue=''}});
+
+// ---- drawing (from the prototype)
+let hist=[], fut=[]; const snap=()=>{hist.push(JSON.stringify({els,FR}));if(hist.length>80)hist.shift();fut=[]};
+const nid=()=>Math.max(0,...els.map((e)=>e.id))+1;
+const W=(ev)=>{const r=stage.getBoundingClientRect();return[(ev.clientX-r.left-view.x)/view.s,(ev.clientY-r.top-view.y)/view.s]};
+function place(){world.style.transform=`translate(${view.x}px,${view.y}px) scale(${view.s})`;stage.style.backgroundSize=`${24*view.s}px ${24*view.s}px`;stage.style.backgroundPosition=`${view.x}px ${view.y}px`;$('#zv').value=Math.round(view.s*100)+'%'}
+const pathD=(p)=>p.map((q,i)=>(i?'L':'M')+q[0].toFixed(1)+' '+q[1].toFixed(1)).join(' ');
+function svgOf(e){const sel=e.id===selId?' filter="drop-shadow(0 0 3px #3d8fe0)"':'';
+ if(e.t==='path')return`<path data-id="${e.id}" d="${pathD(e.p)}" style="stroke:${C(e.c)}" stroke-width="${e.w}" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="${e.hl?.4:1}"${sel}/>`;
+ if(e.t==='rect')return`<rect data-id="${e.id}" x="${Math.min(e.x,e.x+e.w)}" y="${Math.min(e.y,e.y+e.h)}" width="${Math.abs(e.w)}" height="${Math.abs(e.h)}" rx="14" style="fill:${e.c==="ink"?"transparent":e.c+"22"};stroke:${C(e.c)}" stroke-width="3"${sel}/>`;
+ if(e.t==='ellipse')return`<ellipse data-id="${e.id}" cx="${e.x+e.w/2}" cy="${e.y+e.h/2}" rx="${Math.abs(e.w/2)}" ry="${Math.abs(e.h/2)}" style="fill:${e.c==="ink"?"transparent":e.c+"22"};stroke:${C(e.c)}" stroke-width="3"${sel}/>`;
+ if(e.t==='arrow'){const x2=e.x+e.w,y2=e.y+e.h,a=Math.atan2(e.h,e.w),k=14;return`<g data-id="${e.id}"${sel}><line x1="${e.x}" y1="${e.y}" x2="${x2}" y2="${y2}" style="stroke:${C(e.c)}" stroke-width="3.5" stroke-linecap="round"/><path d="M${x2-k*Math.cos(a-.45)} ${y2-k*Math.sin(a-.45)}L${x2} ${y2}L${x2-k*Math.cos(a+.45)} ${y2-k*Math.sin(a+.45)}" style="stroke:${C(e.c)}" stroke-width="3.5" fill="none" stroke-linecap="round"/><line x1="${e.x}" y1="${e.y}" x2="${x2}" y2="${y2}" stroke="transparent" stroke-width="18"/></g>`}
+ return''}
+function render(){
+ ink.innerHTML=els.map(svgOf).join('');
+ [...world.querySelectorAll('.frame,.note,.txt')].forEach((n)=>n.remove());
+ world.insertAdjacentHTML('afterbegin',FR.map((f)=>`<div class="frame${f.id===selFr?' sel':''}" style="left:${f.x}px;top:${f.y}px;width:${f.w}px;height:${f.h}px"><b data-fr="${f.id}">${esc(f.name)}</b></div>`).join(''));
+ world.insertAdjacentHTML('beforeend',els.map((e)=>e.t==='note'?`<div class="note${e.id===selId?' sel':''}" data-id="${e.id}" style="left:${e.x}px;top:${e.y}px;width:${e.w}px;min-height:${e.h}px;background:${e.c}"><div class="nt">${esc(e.s)}</div>${e.by?`<small>${esc(e.by)}</small>`:''}</div>`
+   :e.t==='text'?`<div class="txt${e.id===selId?' sel':''}" data-id="${e.id}" style="left:${e.x}px;top:${e.y}px">${esc(e.s)}</div>`:'').join(''));
+ $('#undo').disabled=!hist.length;$('#redo').disabled=!fut.length;
+ if(B&&canEdit()&&!drag)later()}
+const byId=(id)=>els.find((e)=>e.id===+id);
+function hit(ev){const n=ev.target.closest('[data-id]');return n&&world.contains(n)?byId(n.dataset.id):null}
+const hitFr=(ev)=>{const n=ev.target.closest('[data-fr]');return n?FR.find((f)=>f.id===n.dataset.fr):null};
+let drag=null;
+stage.addEventListener('pointerdown',(ev)=>{
+ if(ev.target.closest('.zoom')||edit||!B)return; ev.preventDefault(); const [x,y]=W(ev), h=hit(ev), hf=hitFr(ev);
+ if(ev.button===1||tool==='hand'||(tool==='select'&&!h&&!hf)||(!canEdit()&&tool!=='laser')){drag={k:'pan',sx:ev.clientX,sy:ev.clientY,vx:view.x,vy:view.y};stage.classList.add('pan');if(tool==='select'&&(selId||selFr)){selId=null;selFr=null;render()}}
+ else if(tool==='select'&&hf){selFr=hf.id;selId=null;snap();drag={k:'fmove',f:hf,x,y,ox:hf.x,oy:hf.y};render()}
+ else if(tool==='select'&&h){selId=h.id;selFr=null;snap();drag={k:'move',e:h,x,y,ox:h.x,oy:h.y,op:h.p&&h.p.map((q)=>[...q])};render()}
+ else if(tool==='erase'){snap();drag={k:'erase'};if(h){els=els.filter((e)=>e!==h);render()}}
+ else if(tool==='pen'||tool==='marker'){snap();const e={id:nid(),t:'path',c:pen,w:tool==='marker'?18:4,hl:tool==='marker',p:[[x,y]]};els.push(e);drag={k:'draw',e}}
+ else if(tool==='laser'){drag={k:'laser',p:[[x,y]]}}
+ else if(['rect','ellipse','arrow'].includes(tool)){snap();const e={id:nid(),t:tool,x,y,w:0,h:0,c:pen};els.push(e);drag={k:'shape',e}}
+ else if(tool==='frame'){snap();const f={id:'f'+Date.now(),name:'Part '+(FR.length+1),x,y,w:0,h:0};FR.push(f);selFr=f.id;drag={k:'frame',f}}
+ else if(tool==='note'){snap();const e={id:nid(),t:'note',x:x-80,y:y-55,w:160,h:110,c:noteCol,s:''};els.push(e);selId=e.id;render();startEdit(e);setTool('select');return}
+ else if(tool==='text'){snap();const e={id:nid(),t:'text',x,y:y-14,s:'Text'};els.push(e);selId=e.id;render();startEdit(e);setTool('select');return}
+ stage.setPointerCapture(ev.pointerId);
+});
+stage.addEventListener('pointermove',(ev)=>{
+ if(!drag)return; const [x,y]=W(ev);
+ if(drag.k==='pan'){view.x=drag.vx+ev.clientX-drag.sx;view.y=drag.vy+ev.clientY-drag.sy;place()}
+ else if(drag.k==='move'){const e=drag.e,dx=x-drag.x,dy=y-drag.y;if(e.p)e.p=drag.op.map((q)=>[q[0]+dx,q[1]+dy]);else{e.x=drag.ox+dx;e.y=drag.oy+dy}render()}
+ else if(drag.k==='fmove'){drag.f.x=drag.ox+x-drag.x;drag.f.y=drag.oy+y-drag.y;render()}
+ else if(drag.k==='draw'){drag.e.p.push([x,y]);ink.querySelector(`[data-id="${drag.e.id}"]`)?.setAttribute('d',pathD(drag.e.p))||render()}
+ else if(drag.k==='shape'){drag.e.w=x-drag.e.x;drag.e.h=y-drag.e.y;render()}
+ else if(drag.k==='frame'){drag.f.w=x-drag.f.x;drag.f.h=y-drag.f.y;render()}
+ else if(drag.k==='erase'){const h=hit(ev);if(h){els=els.filter((e)=>e!==h);render()}}
+ else if(drag.k==='laser'){drag.p.push([x,y]);laser(drag.p)}
+});
+const end=()=>{if(!drag)return;const d=drag;drag=null;stage.classList.remove('pan');
+ if(d.k==='shape'&&Math.abs(d.e.w)+Math.abs(d.e.h)<10){if(d.e.t==='arrow')d.e.w=120;else{d.e.w=160;d.e.h=110}}
+ if(d.k==='frame'){const f=d.f;if(Math.abs(f.w)+Math.abs(f.h)<30){f.w=560;f.h=400}if(f.w<0){f.x+=f.w;f.w=-f.w}if(f.h<0){f.y+=f.h;f.h=-f.h}setTool('select');render();pane();renameFrame(f);return}
+ if(d.k==='laser')setTimeout(()=>laser([]),700);
+ if((d.k==='move'&&d.e.x===d.ox&&d.e.y===d.oy&&!d.e.p)||(d.k==='fmove'&&d.f.x===d.ox&&d.f.y===d.oy))hist.pop();
+ if(d.k==='fmove')pane();
+ if(d.k!=='pan'&&d.k!=='laser')render()};
+stage.addEventListener('pointerup',end);stage.addEventListener('pointercancel',end);
+function laser(p){let g=ink.querySelector('#laser');if(!g){ink.insertAdjacentHTML('beforeend','<path id="laser" fill="none" stroke="#ff3b30" stroke-width="5" stroke-linecap="round" opacity=".85"/>');g=ink.querySelector('#laser')}g.setAttribute('d',p.length?pathD(p.slice(-40)):'')}
+stage.addEventListener('dblclick',(ev)=>{if(!canEdit())return;const h=hit(ev),f=hitFr(ev);if(h&&(h.t==='note'||h.t==='text'))startEdit(h);else if(f)renameFrame(f)});
+function editBox(box,done){box.contentEditable='true';box.classList.add('editing');box.focus();
+ const r=document.createRange();r.selectNodeContents(box);const s=getSelection();s.removeAllRanges();s.addRange(r);
+ box.addEventListener('keydown',(ev)=>{if(ev.key==='Escape'||(ev.key==='Enter'&&!ev.shiftKey&&box.closest('.frame,.txt'))){ev.preventDefault();box.blur()}});
+ box.addEventListener('blur',()=>{done(box.innerText.replace(/\n$/,''));edit=null;render();pane()},{once:true})}
+function startEdit(e){const n=world.querySelector(`[data-id="${e.id}"]`);if(!n)return;const box=e.t==='note'?n.querySelector('.nt'):n;edit=e;n.classList.add('editing');
+ editBox(box,(v)=>{e.s=e.t==='text'?v.slice(0,500):v.slice(0,2000);if(!e.s.trim())els=els.filter((x)=>x!==e)})}
+function renameFrame(f){const n=world.querySelector(`[data-fr="${f.id}"]`);if(!n)return;edit=f;snap();hist.pop();editBox(n,(v)=>{f.name=v.replace(/\s+/g,' ').trim().slice(0,80)||f.name})}
+stage.addEventListener('wheel',(ev)=>{ev.preventDefault();const r=stage.getBoundingClientRect(),mx=ev.clientX-r.left,my=ev.clientY-r.top;
+ if(ev.ctrlKey||ev.metaKey||Math.abs(ev.deltaY)>=50&&!ev.shiftKey&&ev.deltaX===0){zoomAt(mx,my,Math.exp(-ev.deltaY*(ev.ctrlKey?.01:.0015)))}else{view.x-=ev.deltaX;view.y-=ev.deltaY;place()}},{passive:false});
+function zoomAt(mx,my,f){const s=Math.min(3,Math.max(.1,view.s*f));view.x=mx-(mx-view.x)*s/view.s;view.y=my-(my-view.y)*s/view.s;view.s=s;place()}
+const mid=()=>{const r=stage.getBoundingClientRect();return[r.width/2,r.height/2]};
+$('#zIn').onclick=()=>zoomAt(...mid(),1.2);$('#zOut').onclick=()=>zoomAt(...mid(),1/1.2);
+function bounds(){const xs=[],ys=[];els.forEach((e)=>{if(e.p)e.p.forEach((q)=>{xs.push(q[0]);ys.push(q[1])});else{xs.push(e.x,e.x+(e.w??200));ys.push(e.y,e.y+(e.h??40))}});FR.forEach((f)=>{xs.push(f.x,f.x+f.w);ys.push(f.y-34,f.y+f.h)});
+ if(!xs.length)return null;const x=Math.min(...xs),y=Math.min(...ys);return{x:x-30,y:y-30,w:Math.max(...xs)-x+60,h:Math.max(...ys)-y+60}}
+function fit(b,anim=true){const r=stage.getBoundingClientRect();if(!b){view={x:r.width/2-300,y:r.height/2-200,s:1};place();return}const s=Math.min(1.5,(r.width-60)/b.w,(r.height-90)/b.h);view.s=Math.max(.1,s);view.x=(r.width-b.w*view.s)/2-b.x*view.s;view.y=(r.height-b.h*view.s)/2-b.y*view.s;
+ if(anim){world.style.transition='transform .45s';setTimeout(()=>world.style.transition='',460)}place()}
+$('#zFit').onclick=()=>fit(bounds());
+const restore=(s)=>{const o=JSON.parse(s);els=o.els;FR=o.FR;selId=null;selFr=null;render();pane()};
+const undo=()=>{if(!hist.length||!canEdit())return;fut.push(JSON.stringify({els,FR}));restore(hist.pop())},redo=()=>{if(!fut.length||!canEdit())return;hist.push(JSON.stringify({els,FR}));restore(fut.pop())};
+$('#undo').onclick=undo;$('#redo').onclick=redo;
+document.addEventListener('keydown',(ev)=>{if(edit||!B)return;const tg=ev.target;if(tg.closest&&tg.closest('input,textarea,[contenteditable=true],dialog'))return;const k=ev.key.toLowerCase();
+ if((ev.ctrlKey||ev.metaKey)&&k==='z'){ev.preventDefault();ev.shiftKey?redo():undo();return}
+ if((ev.ctrlKey||ev.metaKey)&&k==='y'){ev.preventDefault();redo();return}
+ if(!canEdit())return;
+ if((k==='delete'||k==='backspace')&&(selId||selFr)){snap();if(selId)els=els.filter((e)=>e.id!==selId);if(selFr)FR=FR.filter((f)=>f.id!==selFr);selId=null;selFr=null;render();pane();return}
+ const m={v:'select',h:'hand',p:'pen',e:'erase',n:'note',t:'text',a:'arrow',f:'frame',l:'laser'}[k];if(m&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey)setTool(m)});
+// tool rail
+function rail(){if(!canEdit()){$('#rail').innerHTML='';return}
+ $('#rail').innerHTML=TOOLS.map(([k,l])=>`<button type="button" class="tool${tool===k?' on':''}" data-tool="${k}" title="${l}" aria-label="${l}" aria-pressed="${tool===k}"><svg viewBox="0 0 24 24">${ICON[k]}</svg></button>`).join('')+'<div class="sep"></div>'+
+ (tool==='note'?COL:PENS).map((c)=>`<button type="button" class="sw${(tool==='note'?noteCol:pen)===c?' on':''}" data-col="${c}" style="background:${C(c)}" aria-label="Colour ${c==='ink'?'black':c}"></button>`).join('')}
+function setTool(t){tool=t;stage.classList.toggle('draw',!['select','hand'].includes(t));rail()}
+$('#rail').addEventListener('click',(ev)=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.tool)setTool(b.dataset.tool);if(b.dataset.col){if(tool==='note')noteCol=b.dataset.col;else pen=b.dataset.col;if(selId){const e=byId(selId);if(e){snap();if(e.t==='note'){if(tool==='note'||COL.includes(b.dataset.col))e.c=b.dataset.col}else if(e.t!=='text'&&PENS.includes(b.dataset.col))e.c=b.dataset.col;render()}}rail()}});
+// lesson panel
+let tab='frames', t0=300, ticking=null;
+const inFr=(f)=>els.filter((e)=>{const x=e.p?e.p[0][0]:e.x,y=e.p?e.p[0][1]:e.y;return x>=f.x&&x<=f.x+f.w&&y>=f.y&&y<=f.y+f.h}).length;
+const mmss=()=>`${String(Math.floor(t0/60)).padStart(2,'0')}:${String(t0%60).padStart(2,'0')}`;
+function pane(){const p=$('#pane');
+ if(tab==='frames')p.innerHTML=`<h3>Lesson parts</h3>${FR.length?FR.map((f)=>`<button type="button" class="fr" data-fr2="${f.id}"><b>${esc(f.name)}</b><span>${inFr(f)} item${inFr(f)===1?'':'s'}</span></button>`).join(''):`<p class="note2">${canEdit()?'Draw a frame (F) around each part of the lesson, then jump between them here.':'This board has no lesson parts.'}</p>`}
+  <button type="button" class="fr" data-whole="1"><b>The whole board</b><span>⤢</span></button>
+  <h3>Timer</h3><div class="timer"><output id="tv">${mmss()}</output><button type="button" class="pill" id="tGo">${ticking?'Pause':'Start'}</button><button type="button" class="pill" id="tAdd">+1 min</button></div>
+  <p class="note2">The timer is on your screen only.</p>`;
+ else p.innerHTML=canEdit()?`<h3>Add to the board</h3><div class="tpl">${[['mind','Mind map','Topic in the middle'],['kwl','Know · Want · Learned','Three columns'],['venn','Venn diagram','Compare two things'],['exit','Exit ticket','One sticky each'],['steps','Method steps','1 → 2 → 3'],['grid','Graph paper','For maths and science']].map(([k,b,s])=>`<button type="button" data-tpl="${k}"><b>${b}</b><span>${s}</span></button>`).join('')}</div><p class="note2">They drop in where you’re looking.</p>`:`<p class="note2">This board is view only.</p>`}
+document.querySelector('.tabs').addEventListener('click',(ev)=>{const b=ev.target.closest('button');if(!b)return;tab=b.dataset.tab;document.querySelectorAll('.tabs button').forEach((x)=>x.classList.toggle('on',x===b));pane()});
+$('#pane').addEventListener('click',(ev)=>{const b=ev.target.closest('button');if(!b)return;
+ const small=matchMedia('(max-width:900px)').matches;
+ if(b.dataset.fr2){const f=FR.find((x)=>x.id===b.dataset.fr2);if(f)fit({x:f.x-20,y:f.y-50,w:f.w+40,h:f.h+70});if(small)$('#side').classList.add('hide')}
+ if(b.dataset.whole){fit(bounds());if(small)$('#side').classList.add('hide')}
+ if(b.id==='tGo'){if(ticking){clearInterval(ticking);ticking=null}else ticking=setInterval(()=>{t0=Math.max(0,t0-1);const o=$('#tv');if(o)o.value=mmss();if(!t0){clearInterval(ticking);ticking=null;toast('Time’s up');t0=300;pane()}},1000);pane()}
+ if(b.id==='tAdd'){t0+=60;pane()}
+ if(b.dataset.tpl)addTpl(b.dataset.tpl)});
+function addTpl(k){snap();const r=stage.getBoundingClientRect(),cx=(r.width/2-view.x)/view.s,cy=(r.height/2-view.y)/view.s;let id=nid();const add=(e)=>els.push({id:id++,...e});
+ if(k==='mind'){add({t:'ellipse',x:cx-90,y:cy-45,w:180,h:90,c:'#1d7fd1'});add({t:'text',x:cx-40,y:cy-14,s:'Topic'});[[-260,-150],[180,-150],[-260,110],[180,110]].forEach(([dx,dy])=>{add({t:'note',x:cx+dx,y:cy+dy,w:140,h:90,c:noteCol,s:'Idea'});add({t:'arrow',x:cx+(dx<0?-90:90),y:cy+(dy<0?-30:30),w:dx<0?-40:40,h:dy<0?-60:60,c:'ink'})})}
+ if(k==='kwl')['Know','Want to know','Learned'].forEach((s,i)=>{add({t:'rect',x:cx-330+i*225,y:cy-150,w:210,h:300,c:['#1d7fd1','#d9a400','#1f9d5b'][i]});add({t:'text',x:cx-315+i*225,y:cy-140,s})});
+ if(k==='venn'){add({t:'ellipse',x:cx-230,y:cy-120,w:280,h:240,c:'#1d7fd1'});add({t:'ellipse',x:cx-50,y:cy-120,w:280,h:240,c:'#d9443c'});add({t:'text',x:cx-200,y:cy-160,s:'A'});add({t:'text',x:cx+190,y:cy-160,s:'B'})}
+ if(k==='exit'){add({t:'rect',x:cx-260,y:cy-130,w:520,h:260,c:'#1f9d5b'});add({t:'text',x:cx-240,y:cy-120,s:'Exit ticket: one thing I learned'})}
+ if(k==='steps')[0,1,2].forEach((i)=>{add({t:'note',x:cx-330+i*240,y:cy-55,w:180,h:110,c:noteCol,s:`Step ${i+1}`});if(i<2)add({t:'arrow',x:cx-140+i*240,y:cy,w:40,h:0,c:'ink'})});
+ if(k==='grid')for(let i=0;i<=10;i++){add({t:'path',c:'#1d7fd1',w:1,p:[[cx-250+i*50,cy-200],[cx-250+i*50,cy+200]]});if(i<=8)add({t:'path',c:'#1d7fd1',w:1,p:[[cx-250,cy-200+i*50],[cx+250,cy-200+i*50]]})}
+ render();toast('Added')}
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2600)}
+$('#panelBtn').onclick=()=>$('#side').classList.toggle('hide');if(matchMedia('(max-width:900px)').matches)$('#side').classList.add('hide');
+
+// ---- sharing (the owner only)
+const dlg=$('#shareDlg');
+async function shareDlg(){const L=(k)=>`${location.origin}/whiteboard/s/${k==='view'?B.view_token:B.edit_token}`;
+ dlg.innerHTML=`<h2>Share “${esc(B.title)}”</h2><p>Anyone with a link can open the board without an account. Switch a link off to stop it working.</p>
+ ${[['view','Can view','They can look and move around, but not change anything.'],['edit','Can edit','They can add, draw and change things, like you.']].map(([k,l,h])=>{const on=k==='view'?B.view_on:B.edit_on;
+  return`<div class="sh"><div class="sw2"><span><b>${l}</b><small>${h}</small></span><button type="button" class="tog${on?' on':''}" data-tog="${k}" aria-pressed="${on}" aria-label="${l} link"></button></div>${on?`<div class="lk"><input readonly value="${esc(L(k))}" aria-label="${l} link"><button type="button" class="dbtn" data-copy="${k}">Copy</button></div>`:''}</div>`}).join('')}
+ <div class="acts"><button type="button" class="dbtn" data-reset="1">Make new links</button><button type="button" class="dbtn pri" data-close="1">Done</button></div>`;
+ if(!dlg.open)dlg.showModal()}
+$('#shareBtn').onclick=shareDlg;
+dlg.addEventListener('click',async(ev)=>{const b=ev.target.closest('button');if(ev.target===dlg){dlg.close();return}if(!b)return;
+ if(b.dataset.close){dlg.close();return}
+ if(b.dataset.copy){const i=b.previousElementSibling;try{await navigator.clipboard.writeText(i.value);b.textContent='Copied';setTimeout(()=>b.textContent='Copy',2000)}catch{i.select()}return}
+ const body=b.dataset.tog?{[b.dataset.tog]:!(b.dataset.tog==='view'?B.view_on:B.edit_on)}:b.dataset.reset?{reset:true}:null;if(!body)return;
+ if(b.dataset.reset&&!confirmReset){confirmReset=true;b.textContent='Sure? Old links stop working';setTimeout(()=>{confirmReset=false},4000);return}confirmReset=false;
+ try{const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'share',id:B.id,...body})});if(!r.ok)throw 0;
+  const n=await getBoard();Object.assign(B,{view_on:n.view_on,edit_on:n.edit_on,view_token:n.view_token,edit_token:n.edit_token});shareDlg();if(body.reset)toast('New links made: the old ones no longer work')}
+ catch{toast('That didn’t work. Try again.')}});
+let confirmReset=false;
+
+// ---- open
+(async()=>{try{const b=await getBoard();$('#loading').remove();take(b,false);requestAnimationFrame(()=>fit(bounds(),false))}
+ catch(e){$('#loading').innerHTML=`<div><b>This board can’t be opened.</b>It may have been deleted, or its link switched off.<br><br><a href="/whiteboard">Go to Whiteboards</a></div>`;$('#rail').innerHTML='';$('#side').classList.add('hide')}})();
+rail();pane();place();
+new ResizeObserver(()=>place()).observe(stage);
+}
+</script>
+</body></html>

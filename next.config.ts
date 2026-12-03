@@ -4,8 +4,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // 27 Nov: Staff & access joined Teachers as one page, "Staff & teachers"
   async redirects() { return [{ source: "/admin/staff", destination: "/admin/teachers", permanent: false }]; },
-  // 3 Dec: the whiteboard prototype (a single page in public/whiteboard), behind the front-door password like the rest
-  async rewrites() { return [{ source: "/whiteboard", destination: "/whiteboard/index.html" }]; },
+  // 3 Dec: the whiteboard editor (public/whiteboard/board.html) opens saved boards and shared links
+  async rewrites() { return [{ source: "/whiteboard/b/:id", destination: "/whiteboard/board.html" }, { source: "/whiteboard/s/:token", destination: "/whiteboard/board.html" }]; },
   experimental: { serverActions: { bodySizeLimit: "4mb" } },
   async headers() {
     return [{
