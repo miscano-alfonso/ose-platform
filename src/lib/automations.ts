@@ -22,8 +22,10 @@ export const mdLink = (text: string, url: string | null | undefined) => {
 };
 export const MARKING_KEYS = ["marking_reminder", "marking_overdue"] as const;
 /** Whether a piece of work belongs in that marking email: overdue → only past the deadline; due soon → 0 to the set days left. */
+// 2 Dec (Alfonso: "go out the day before they are due"): "due soon" lists only work whose marking deadline is exactly the
+// set number of days away (1 = tomorrow), so each piece is in one email, the day before.
 export const markingFits = (key: string, daysLeft: number, within: number | null | undefined) =>
-  key === "marking_overdue" ? daysLeft < 0 : daysLeft >= 0 && daysLeft <= (within ?? 2);
+  key === "marking_overdue" ? daysLeft < 0 : daysLeft === (within ?? 1);
 type MarkLine = { title: string; link: string | null; cls: string; toMark: number; daysLeft: number };
 export const markLine = (m: MarkLine, countdown: (d: number) => string) => {
   const t = m.title.replace(/[[\]]/g, (x) => x === "[" ? "(" : ")");
@@ -154,9 +156,9 @@ export const DEFS: AutoDef[] = [
     body: "Hi {{name}},\n\nYour work for {{class}}, “[{{work}}]({{link}})”, {{problem}}, so your teacher can’t mark it yet.\n\nTo fix it: open it in Google Classroom, press **Unsubmit**, {{fix}}, then press **Hand in** again.\n\n[Open it in Classroom]({{link}})\n\nThank you,\n{{school}}" },
   // 6 Nov: to the teacher, not families
   // 1 Dec (Alfonso): split in two. "Due soon" lists only work with days left (from 2 days left); overdue work has its own email.
-  { key: "marking_reminder", name: "Marking due soon to the teacher", when: "Once a day (between 8am and 8pm) while any handed-in work in their classes is close to the 7-day marking deadline (overdue work goes in “Marking overdue”). It lists work with", timing: { label: "days or fewer left (from the 7-day deadline)", unit: "days", default: 2 }, to_parent: false, to_student: false, to_teacher: true,
+  { key: "marking_reminder", name: "Marking due tomorrow to the teacher", when: "Once a day (between 8am and 8pm): handed-in work whose 7-day marking deadline is tomorrow, so each piece is emailed once, the day before (overdue work goes in “Marking overdue”). Sent", timing: { label: "day(s) before the marking deadline", unit: "days", default: 1 }, to_parent: false, to_student: false, to_teacher: true,
     fields: ["teacher", "count", "list", "dashboard_link", "school"],
-    subject: "Marking due soon: {{count}}",
+    subject: "Marking due tomorrow: {{count}}",
     body: "Hello {{teacher}},\n\nA reminder that this handed-in work needs marking and returning in Google Classroom within the 7-day turnaround:\n\n{{list}}\n\nWork comes off this list once it’s returned to the student in Classroom. Your dashboard shows the countdown: {{dashboard_link}}\n\nThank you,\n{{school}}" },
   { key: "marking_overdue", name: "Marking overdue to the teacher", when: "Once a day (between 8am and 8pm) while any handed-in work in their classes is past the 7-day marking deadline. It lists only overdue work.", timing: null, to_parent: false, to_student: false, to_teacher: true,
     fields: ["teacher", "count", "list", "dashboard_link", "school"],
@@ -599,7 +601,7 @@ export async function testAutomation(key: string, to: Recipient, d: { subject: s
   const school = (await withSchool((q) => q<{ name: string }>(`select name from schools where id = current_school()`)))[0]?.name ?? "OH-SO ED";
   const vars = { parent: to.name.split(" ")[0], child: "Sam", class: "KS3 Maths", date: fmtDate(new Date(Date.now() + 864e5).toISOString().slice(0, 10)), time: "16:00", teacher: "Becky",
     meet_link: "https://meet.google.com/abc-defg-hij", book_link: (process.env.SITE_URL || "") + "/courses", amount: "£150.00", hours: "48", report: "Term 1 Progress Report", school,
-    how: "collected by Direct Debit", payments_link: (process.env.SITE_URL || "") + "/parent/payments", count: "2 pieces of work", list: key === "marking_overdue" ? "• [Essay plan](https://classroom.google.com/c/sample/a/essay/details) (iGCSE English Language) · 3 to mark · 3 days overdue\n• [Poetry comparison](https://classroom.google.com/c/sample/a/poetry/details) (iGCSE English Language) · 1 to mark · 1 day overdue" : "• [Essay plan](https://classroom.google.com/c/sample/a/essay/details) (iGCSE English Language) · 3 to mark · 2 days left\n• [Poetry comparison](https://classroom.google.com/c/sample/a/poetry/details) (iGCSE English Language) · 1 to mark · Due tomorrow", dashboard_link: (process.env.SITE_URL || "") + "/admin/teacher" };
+    how: "collected by Direct Debit", payments_link: (process.env.SITE_URL || "") + "/parent/payments", count: "2 pieces of work", list: key === "marking_overdue" ? "• [Essay plan](https://classroom.google.com/c/sample/a/essay/details) (iGCSE English Language) · 3 to mark · 3 days overdue\n• [Poetry comparison](https://classroom.google.com/c/sample/a/poetry/details) (iGCSE English Language) · 1 to mark · 1 day overdue" : "• [Essay plan](https://classroom.google.com/c/sample/a/essay/details) (iGCSE English Language) · 3 to mark · Due tomorrow\n• [Poetry comparison](https://classroom.google.com/c/sample/a/poetry/details) (iGCSE English Language) · 1 to mark · Due tomorrow", dashboard_link: (process.env.SITE_URL || "") + "/admin/teacher" };
   const { sampleVars } = await import("./automation-review");   // 27 Nov: the same examples as the previews, for anything not set above
   // 1 Dec: the example list and count above are the marking emails'; other emails (e.g. Classroom work due) use the previews' own
   const own = key.startsWith("marking") ? vars : Object.fromEntries(Object.entries(vars).filter(([k]) => k !== "list" && k !== "count"));
@@ -631,7 +633,7 @@ async function savedCfg(key: string): Promise<Cfg> {
 /** Who a "Send now" would go to, with what their email would list. Ticked to start: the people the daily run would email. */
 export async function sendNowCandidates(key: string): Promise<SendNowPerson[]> {
   if (!(MARKING_KEYS as readonly string[]).includes(key)) return [];
-  const c = await savedCfg(key), within = c.minutes ?? DEFS.find((d) => d.key === key)?.timing?.default ?? 2;
+  const c = await savedCfg(key), within = c.minutes ?? DEFS.find((d) => d.key === key)?.timing?.default ?? 1;
   const { markingQueue, countdown } = await import("./marking");
   // 1 Dec: only the work that email is about (overdue, or due soon)
   const all = (await markingQueue(null)).filter((m) => m.teacherEmail && m.teacherUserId && markingFits(key, m.daysLeft, within));

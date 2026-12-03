@@ -64,7 +64,7 @@ export default async function Automations({ searchParams }: { searchParams: Prom
       {sp.now === r.key && nowList && <form action={sendNowAction} className="sn-box">
         <input type="hidden" name="key" value={r.key} />
         <h3>Send now: who should it go to?</h3>
-        <p className="cs">{r.key === "marking_overdue" ? "Teachers with work past the marking deadline, ticked to start." : `Teachers with work ${r.minutes ?? r.timing?.default ?? 2} days or fewer from the marking deadline (not overdue), ticked to start.`} Each gets their own list, with your saved wording. It counts as today’s email, so they won’t get a second one today.{!r.enabled && " This automation is switched off, so it only sends when you press Send now."}</p>
+        <p className="cs">{r.key === "marking_overdue" ? "Teachers with work past the marking deadline, ticked to start." : `Teachers with work whose marking deadline is ${(r.minutes ?? r.timing?.default ?? 1) === 1 ? "tomorrow" : `in ${r.minutes} days`}, ticked to start.`} Each gets their own list, with your saved wording. It counts as today’s email, so they won’t get a second one today.{!r.enabled && " This automation is switched off, so it only sends when you press Send now."}</p>
         {nowList.length === 0 ? <p className="empty">{r.key === "marking_overdue" ? "No marking is overdue right now." : "Nobody has marking due soon right now."}</p> : <ul className="sn-list">{nowList.map((p) => <li key={p.id}><label>
           <input type="checkbox" name="pick" value={p.id} defaultChecked={p.suggested} />
           <span><b>{p.name}</b> <span className="muted">{p.detail}</span>
