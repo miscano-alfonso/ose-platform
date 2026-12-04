@@ -2342,3 +2342,4 @@ html:has(.adm[data-theme=dark]),html:has(.adm[data-theme=dark]) body{background:
 .adm .dx-tl .bd .dx-tin.in{color:var(--good);background:color-mix(in srgb,var(--good) 14%,transparent)}
 .adm .dx-tl .bd .dx-tin.out{color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,transparent)}
 .adm .dx-tl .bd .dx-tin.left{color:var(--warn);background:color-mix(in srgb,var(--warn) 16%,transparent)}
+.adm .ttcell.tt-wait{border-style:dashed;opacity:.85}.adm .ttcell.tt-wait .pill{justify-self:start;margin-top:4px}
