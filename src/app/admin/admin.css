@@ -2343,3 +2343,15 @@ html:has(.adm[data-theme=dark]),html:has(.adm[data-theme=dark]) body{background:
 .adm .dx-tl .bd .dx-tin.out{color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,transparent)}
 .adm .dx-tl .bd .dx-tin.left{color:var(--warn);background:color-mix(in srgb,var(--warn) 16%,transparent)}
 .adm .ttcell.tt-wait{border-style:dashed;opacity:.85}.adm .ttcell.tt-wait .pill{justify-self:start;margin-top:4px}
+/* 4 Dec (Alfonso, option 2): the class being edited on Classes lifts out as a card (accent border, shadow) with its form,
+   and the other classes fade back until it's closed */
+.adm .cls-tw{--edge:color-mix(in srgb,var(--brand-accent) 80%,var(--ink))}
+.adm table.cls-table{border-collapse:separate;border-spacing:0}
+.adm table.cls-table:has(details.edit[open]) tbody.cls-row:not(:has(details.edit[open])){opacity:.5;transition:opacity .15s}
+.adm table.cls-table:has(details.edit[open]) tbody.cls-row:not(:has(details.edit[open])):hover{opacity:1}
+.adm tbody.cls-row:has(details.edit[open]){filter:drop-shadow(0 12px 22px rgba(0,0,0,.4))}
+.adm .cls-row:has(details.edit[open]) .xrow>td{background:var(--soft);border-top:2px solid var(--edge);border-bottom:1px solid var(--line)}
+.adm .cls-row:has(details.edit[open]) .xrow>td:first-child{border-left:2px solid var(--edge);border-top-left-radius:14px}
+.adm .cls-row:has(details.edit[open]) .xrow>td:last-child{border-right:2px solid var(--edge);border-top-right-radius:14px}
+.adm .cls-row .editrow:has(details[open])>td{padding:14px 16px 16px;background:var(--soft);border:2px solid var(--edge);border-top:0;border-radius:0 0 14px 14px}
+.adm .cls-row details.edit[open] .eform{margin-top:0}

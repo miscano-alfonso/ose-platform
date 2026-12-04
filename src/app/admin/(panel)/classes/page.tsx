@@ -90,7 +90,7 @@ export default async function Classes({ searchParams }: { searchParams: Promise<
       <p className="cs" style={{ marginTop: 8 }}>The list shows the subjects set up in Prices &amp; rules, which also sets the price. Then add lesson times and the teacher under Timetable.</p></details>
     {years.map((y) => <div key={y}>
       {years.length > 1 && <h2 style={{ font: "600 20px Jost", margin: "8px 0 10px" }}>{yearLabel(y)}</h2>}
-      <div className="tw"><table>
+      <div className="tw cls-tw"><table className="cls-table">
         <thead><tr><Th k="class" label="Class" /><Th k="teacher" label="Teacher" /><Th k="lessons" label="Lessons" /><Th k="places" label="Places" /><Th k="status" label="Status" /><th>Website label</th><th>Homepage</th><th>Google Classroom</th></tr></thead>
         {groups.filter((g) => g.year_label === y).map((g) => {
           const pct = g.capacity ? Math.min(100, Math.round((g.taken / g.capacity) * 100)) : 0;
@@ -110,7 +110,7 @@ export default async function Classes({ searchParams }: { searchParams: Promise<
             </ExpandRow>
             <tr className="editrow"><td colSpan={8}>
               <details className="edit" id={`ed-${g.id}`}><summary className="sr-only">Edit {g.code}</summary>
-                <form action={updateGroupAction} className="eform" style={{ marginTop: 10 }}>
+                <form action={updateGroupAction} className="eform">
                   <input type="hidden" name="id" value={g.id} />
                   <label className="fld">Teacher<select name="teacher" defaultValue={g.teacher_id ?? ""}><option value="">Not set</option>{opts.teachers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select><small>Moves its weekly lessons and future lessons to them</small></label>
                   <label className="fld">Capacity<input type="number" name="capacity" min={1} max={200} placeholder={`${def.capacity}`} defaultValue={g.capacity_custom ? g.capacity ?? "" : ""} style={{ width: 90 }} /><small>{g.capacity_custom ? `Own number (default ${def.capacity}). Empty: use the default` : `Default (${def.capacity})`}</small></label>
