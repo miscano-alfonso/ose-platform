@@ -135,6 +135,8 @@ export async function classFormOptions() {
     rules: await q<{ year_id: string; level_id: string; level: string; subject_id: string; subject: string }>(`select s.academic_year_id as year_id, s.level_id, l.name as level, s.subject_id, sj.name as subject
       from subject_rules s join levels l on l.id = s.level_id join subjects sj on sj.id = s.subject_id join academic_years y on y.id = s.academic_year_id
       where y.ends_on >= current_date order by y.starts_on, l.sort_order, sj.name`),
+    // 4 Dec: for the Teacher box on Classes
+    teachers: await q<{ id: string; name: string }>(`select t.id, u.name from teachers t join users u on u.id = t.user_id where t.archived_at is null order by u.name`),
   }));
 }
 

@@ -57,8 +57,8 @@ export default async function CoursePage({ params }: { params: Promise<{ level: 
           {p.groups.length > 1 && <h3>{c.year_label.replace("/", "–")}{c.is_next ? ` · starts ${monthYear(c.year_start)}` : ""}</h3>}
           <table className="cd-table"><tbody>
             {c.head_start && <tr><th>Booking</th><td>Families on the waiting list are booking first. Open to everyone from {fmtHeadStart(c.head_start)}. On the list? Use the link in our email.</td></tr>}
-            {c.status === "waitlist" ? <tr><th>Day &amp; time</th><td>Announced when the course opens</td></tr>
-              : (c.slots ?? []).map((s, i) => <tr key={i}><th>Day &amp; time{(c.slots?.length ?? 0) > 1 ? ` ${i + 1}` : ""}</th><td>{DAYS[s.d]} – {s.t}</td></tr>)}
+            {c.status === "waitlist" && !(c.slots?.length) ? <tr><th>Day &amp; time</th><td>Announced when the course opens</td></tr>
+              : (c.slots ?? []).map((s, i) => <tr key={i}><th>Day &amp; time{(c.slots?.length ?? 0) > 1 ? ` ${i + 1}` : ""}</th><td>{DAYS[s.d]} – {s.t}{c.status === "waitlist" && i === 0 ? <><br /><small>Planned: the course opens when enough students join the waiting list.</small></> : null}</td></tr>)}
             <tr><th>Level</th><td>{c.level}</td></tr>
             {p.exam_board && <tr><th>Exam board</th><td>{p.exam_board}</td></tr>}
             <tr><th>Course duration</th><td>{c.course_years} year{c.course_years > 1 ? "s" : ""}</td></tr>

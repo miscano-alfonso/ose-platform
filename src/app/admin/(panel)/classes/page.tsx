@@ -112,6 +112,7 @@ export default async function Classes({ searchParams }: { searchParams: Promise<
               <details className="edit" id={`ed-${g.id}`}><summary className="sr-only">Edit {g.code}</summary>
                 <form action={updateGroupAction} className="eform" style={{ marginTop: 10 }}>
                   <input type="hidden" name="id" value={g.id} />
+                  <label className="fld">Teacher<select name="teacher" defaultValue={g.teacher_id ?? ""}><option value="">Not set</option>{opts.teachers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select><small>Moves its weekly lessons and future lessons to them</small></label>
                   <label className="fld">Capacity<input type="number" name="capacity" min={1} max={200} placeholder={`${def.capacity}`} defaultValue={g.capacity_custom ? g.capacity ?? "" : ""} style={{ width: 90 }} /><small>{g.capacity_custom ? `Own number (default ${def.capacity}). Empty: use the default` : `Default (${def.capacity})`}</small></label>
                   <label className="fld">When full<select name="capacity_mode" defaultValue={g.capacity_mode}>{Object.entries(MODE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
                   <label className="fld">Website label<select name="sticky_label" defaultValue={g.sticky_label}>{Object.entries(LABEL).map(([k, v]) => <option key={k} value={k}>{(words as Record<string, string>)[k] ?? v}</option>)}</select></label>

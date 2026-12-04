@@ -174,10 +174,19 @@ export async function updateGroupAction(f: FormData) {
     await q(`insert into audit_log (school_id, actor_user_id, action, entity, entity_id, detail) values (current_school(), $1, 'update', 'course_group', $2, $3)`,
       [me.id, id, JSON.stringify({ before: before[0], after: { capacity, capacity_mode: mode, sticky_label: label, status, homepage, homepage_order: homepageOrder } })]);
   });
+  // 4 Dec (Alfonso): the teacher can be changed here too (same as Timetable setup: weekly lessons and future lessons move)
+  let teacherErr: string | null = null;
+  if (f.has("teacher")) {
+    const want = str(f, "teacher", 40) || null;
+    const [cur] = await withSchool((q) => q<{ teacher_id: string | null; lesson_minutes: number | null }>(`select teacher_id, lesson_minutes from course_groups where id = $1`, [id]));
+    if (cur && (cur.teacher_id ?? null) !== want && (!want || /^[0-9a-f-]{36}$/.test(want))) teacherErr = await setClassTeacher(me.id, id, want, cur.lesson_minutes ?? 45);
+  }
   // 2 Dec: on or off the waiting list (or trial changed): its lessons come off / go back on the timetable straight away
   await import("@/lib/ops").then((o) => o.ensureLessonDates()).catch(() => 0);
   revalidatePath("/admin/timetable"); revalidatePath("/admin/timetable-setup");
   revalidatePath("/admin/classes"); revalidatePath("/admin"); revalidatePath("/courses"); revalidatePath("/");
+  revalidatePath("/teachers"); revalidatePath("/admin/teacher/timetable");
+  if (teacherErr) redirect(`/admin/classes?err=${encodeURIComponent(teacherErr)}#g-${id}`);
 }
 
 // ---------- workshops ----------
