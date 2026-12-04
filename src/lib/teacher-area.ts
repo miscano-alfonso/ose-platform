@@ -192,12 +192,16 @@ export async function myPayItems(userId: string): Promise<Record<string, PayItem
   });
 }
 
+// 4 Dec (Alfonso): `running` is false for a class on the waiting list (not a trial): it keeps its day, time and teacher
+// (and stays on the website), but it isn't on the teacher's timetable until it opens.
 export async function myTimetable(userId: string) {
-  return withSchool((q) => q<{ slot_id: string; weekday: number; time: string; ends: string; level: string; subject: string; code: string; students: number }>(`
+  return withSchool((q) => q<{ slot_id: string; weekday: number; time: string; ends: string; level: string; subject: string; code: string; students: number; running: boolean; waiting: number }>(`
     select s.id as slot_id, s.weekday, to_char(s.starts_at,'HH24:MI') as time, to_char(s.ends_at,'HH24:MI') as ends, l.name as level, coalesce(sj.short_name, sj.name) as subject, g.code,
-      (select count(*)::int from enrolments e where e.group_id = g.id and e.status in ('pending','active') and not e.is_taster) as students
+      (select count(*)::int from enrolments e where e.group_id = g.id and e.status in ('pending','active') and not e.is_taster) as students,
+      not (g.status = 'waitlist' and not coalesce(g.trial, false)) as running,
+      (select count(*)::int from waitlist_entries w where w.group_id = g.id and w.enrolled_at is null) as waiting
     from lesson_slots s join course_groups g on g.id = s.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
-    where s.teacher_id = ${ME} and s.academic_year_id = ${YEAR_NOW} and s.one_off_on is null order by s.starts_at, s.weekday`, [userId]));
+    where s.teacher_id = ${ME} and s.academic_year_id = ${YEAR_NOW} and s.one_off_on is null and g.status <> 'hidden' order by s.starts_at, s.weekday`, [userId]));
 }
 
 export async function myOnes(userId: string) {
