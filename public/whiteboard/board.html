@@ -28,7 +28,8 @@ button,input{font:inherit;color:inherit}
 .status{font-size:13.5px;color:#c9cff0;white-space:nowrap}.status.bad{color:#ffb3b3;font-weight:600}
 .grow{flex:1}
 .btn{border:1px solid #ffffff4d;background:transparent;color:#fff;border-radius:99px;padding:8px 14px;min-height:38px;cursor:pointer;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center}
-.btn:hover{background:#ffffff1a}.btn.pri{background:var(--lime);color:var(--limeInk);border-color:transparent;font-weight:600}.btn.pri:hover{background:#f0fa8c}
+.btn:hover{background:#ffffff1a}
+.btn.ico{width:38px;padding:0;justify-content:center}.btn.ico svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.btn.pri{background:var(--lime);color:var(--limeInk);border-color:transparent;font-weight:600}.btn.pri:hover{background:#f0fa8c}
 .banner{display:none;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 14px;background:#fdf1d8;color:#5c3700;font-size:14.5px;border-bottom:1px solid #f0dcae}
 .banner.show{display:flex}.banner b{font-weight:600}.banner .grow{flex:1}
 .banner button{border:1.5px solid #5c3700;background:transparent;color:#5c3700;border-radius:8px;padding:4px 10px;cursor:pointer;font-weight:600}
@@ -102,6 +103,7 @@ dialog p{margin:0 0 10px;color:var(--mute);font-size:14.5px}
   <div class="title" id="title"></div>
   <span class="status" id="status" role="status" aria-live="polite"></span>
   <span class="grow"></span>
+  <button class="btn ico" id="themeBtn" type="button" aria-label="Switch to dark mode" title="Dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="themeIco" d=""/></svg></button>
   <button class="btn" id="panelBtn" type="button">Lesson panel</button>
   <a class="btn" id="mine" href="/whiteboard" hidden>Make your own board</a>
   <button class="btn pri" id="shareBtn" type="button" hidden>Share</button>
@@ -128,6 +130,12 @@ const esc=(t)=>String(t??'').replace(/[&<>"']/g,(c)=>({'&':'&amp;','<':'&lt;','>
 const COL=['#f7e27a','#a8e0b6','#a9c8f5','#f6b8c8','#f3c08f','#c9c3f2'], PENS=['ink','#d9443c','#1d7fd1','#1f9d5b','#d9a400'];
 const C=(c)=>c==='ink'?'var(--pen)':c;
 try{const t=document.cookie.match(/(?:^|; )ose_theme=(light|dark)/);if(t)document.documentElement.dataset.theme=t[1]}catch{}
+// 4 Dec (Alfonso): light / dark switch (the ose_theme cookie, shared with the website and dashboards)
+{const SUN='M12 4V2M12 22v-2M4 12H2M22 12h-2M5 5 3.6 3.6M20.4 20.4 19 19M5 19l-1.4 1.4M20.4 3.6 19 5M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',MOON='M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z';
+ const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+ const show=()=>{const d=isDark(),b=$('#themeBtn');$('#themeIco').setAttribute('d',d?SUN:MOON);b.setAttribute('aria-label',d?'Switch to light mode':'Switch to dark mode');b.title=d?'Light mode':'Dark mode'};
+ $('#themeBtn').onclick=()=>{const v=isDark()?'light':'dark';document.documentElement.dataset.theme=v;document.cookie=`ose_theme=${v}; path=/; max-age=31536000; samesite=lax`;show()};
+ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',show);show()}
 const ICON={select:'<path d="M5 3l14 8-6 1.5L10 19z"/>',hand:'<path d="M8 13V5a1.5 1.5 0 013 0v6m0-1V4a1.5 1.5 0 013 0v6m0-2a1.5 1.5 0 013 0v6c0 4-3 7-7 7-3 0-5-2-6-4l-2-4a1.5 1.5 0 012.6-1.5L8 13"/>',
  pen:'<path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/>',marker:'<path d="M6 18l3 3h6l-9-9-3 3z"/><path d="M9 12l7-7 3 3-7 7"/>',erase:'<path d="M7 20h11M5 15l9-9 5 5-8 8H8z"/>',
  note:'<path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5"/>',text:'<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',rect:'<rect x="4" y="6" width="16" height="12" rx="2"/>',ellipse:'<ellipse cx="12" cy="12" rx="8" ry="6"/>',

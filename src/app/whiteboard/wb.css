@@ -78,3 +78,4 @@
 .adm .wb-bar a{color:#fff;font-weight:600;white-space:nowrap}
 .adm .wb-page{max-width:1280px;margin:0 auto;padding:20px}
 @media (max-width:520px){.adm .wb-bar{padding:10px 14px;gap:6px 10px}.adm .wb-bar b{font-size:17px}.adm .wb-page{padding:14px}}
+.adm .wb-bar .theme-ico{color:#fff;border-color:#ffffff59;background:transparent}.adm .wb-bar .theme-ico:hover{background:#ffffff1f}
