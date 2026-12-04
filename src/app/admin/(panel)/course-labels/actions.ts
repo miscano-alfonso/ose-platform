@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireStaff } from "@/lib/auth";
-import { saveLabelWords, LABEL_KEYS } from "@/lib/course-labels";
+import { saveLabelWords, LABEL_KEYS, saveCardTexts, CARD_TEXT_KEYS } from "@/lib/course-labels";
 
 export async function courseLabelsAction(f: FormData): Promise<void> {
   const me = await requireStaff(); if (me.role !== "school_admin") redirect("/admin");
@@ -40,4 +40,12 @@ export async function labelRulesAction(f: FormData): Promise<void> {
   });
   revalidatePath("/", "layout");
   redirect("/admin/course-labels?ok=Automatic label rules saved. Classes set to Automatic follow them now.#auto");
+}
+
+/** 4 Dec: the wording under a waiting-list course's day and time on the website. Empty = the standard wording. */
+export async function cardTextsAction(f: FormData): Promise<void> {
+  const me = await requireStaff(); if (me.role !== "school_admin") redirect("/admin");
+  await saveCardTexts(Object.fromEntries(CARD_TEXT_KEYS.map((k) => [k.key, String(f.get(k.key) ?? "")])));
+  revalidatePath("/", "layout");
+  redirect("/admin/course-labels?ok=Saved. The website shows the new wording now.#card-text");
 }

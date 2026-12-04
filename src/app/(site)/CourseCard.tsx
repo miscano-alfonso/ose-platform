@@ -2,6 +2,7 @@ import { AddToCart } from "./AddToCart";
 import Link from "@/app/(site)/HoverLink";
 import type { Course } from "@/lib/data";
 import { money, DAYS, monthYear } from "@/lib/format";
+import { cardTexts } from "@/lib/course-labels";
 
 const LABEL_CLASS: Record<string, string> = { "Few spaces left": "few", "Almost full": "almost", "New Group!": "new", "New Group Launching Soon!": "soon" };
 /** The sticker on a course: "No spaces left" (orange) for a full group (20 Nov), else its label ("Few spaces left"…). */
@@ -43,7 +44,8 @@ export function Roundel({ subject, className, size }: { subject: string; classNa
 /** (23 Nov) The subject's own colour, set in Settings → Subject colours (the brand sheet's), else its roundel's. */
 export const subjectColour = (subject: string, colour: string) => colour || (FACE.find(([re]) => re.test(subject))?.[1] ?? "#8494c2");
 
-export function CourseCard({ c, mark = "OH–SO" }: { c: Course; mark?: string }) {
+export async function CourseCard({ c, mark = "OH–SO" }: { c: Course; mark?: string }) {
+  const ct = await cardTexts();   // 4 Dec: wording set in Settings → Course labels
   const lessons = `${c.lessons_per_week} lesson${c.lessons_per_week > 1 ? "s" : ""} per week`;
   return (
     <article className={`course${c.is_full ? " is-full" : ""}`} style={{ ["--c" as string]: mark === "OH–SO" ? subjectColour(c.subject, c.colour) : c.colour }}>
@@ -64,7 +66,7 @@ export function CourseCard({ c, mark = "OH–SO" }: { c: Course; mark?: string }
         : c.head_start ? <p className="when wl">Families on the waiting list are booking first. Open to everyone from {fmtHeadStart(c.head_start)}.</p>
         : c.status === "waitlist" ? <>{/* 4 Dec (Alfonso): the planned day and time, so families can check the child is free */}
             {c.slots?.length ? <ul className="slots">{c.slots.map((s, i) => <li key={i}>{DAYS[s.d]} – {s.t}</li>)}</ul> : null}
-            <p className="when wl">{c.slots?.length ? "Planned day and time. The course opens when enough students join the waiting list." : "Days and times announced when the course opens"}</p></>
+            <p className="when wl">{c.slots?.length ? ct.wl_times : ct.wl_no_times}</p></>
         : c.slots?.length ? <ul className="slots">{c.slots.map((s, i) => <li key={i}>{DAYS[s.d]} – {s.t}</li>)}</ul> : null}
       {c.is_next && <p className="starts">Starts {monthYear(c.year_start)}</p>}
       <p className="price">{money(c.course_total_pence)}</p>

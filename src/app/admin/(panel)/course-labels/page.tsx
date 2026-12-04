@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { requireStaff } from "@/lib/auth";
 import { LABEL_KEYS, labelWords } from "@/lib/course-labels";
-import { courseLabelsAction, shortNamesAction, labelRulesAction } from "./actions";
+import { courseLabelsAction, shortNamesAction, labelRulesAction, cardTextsAction } from "./actions";
+import { cardTexts, CARD_TEXT_KEYS, DEFAULT_CARD_TEXTS } from "@/lib/course-labels";
 import { withSchool } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 // Settings → Course labels: the wording of the stickers on course cards ("Few spaces left", "Launching Soon!"…).
 export default async function CourseLabels({ searchParams }: { searchParams: Promise<{ ok?: string }> }) {
   const [sp] = await Promise.all([searchParams, requireStaff()]);
-  const w = await labelWords();
+  const [w, ct] = await Promise.all([labelWords(), cardTexts()]);
   const subjects = await withSchool((q) => q<{ id: string; name: string; short_name: string | null; used: boolean }>(`select s.id, s.name, s.short_name,
     exists (select 1 from course_groups g where g.subject_id = s.id) as used from subjects s order by s.name`)).catch(() => []);
   const rules = (await withSchool((q) => q<{ few: number; almost: number }>(`select few_places_at::int as few, almost_full_at::int as almost from schools where id = current_school()`)).catch(() => []))[0] ?? { few: 5, almost: 2 };
@@ -19,6 +20,14 @@ export default async function CourseLabels({ searchParams }: { searchParams: Pro
     <form action={courseLabelsAction} className="card" style={{ display: "grid", gap: 14, maxWidth: 720 }}>
       {LABEL_KEYS.map((k) => <label className="fld" key={k.key}>{k.hint}
         <input name={k.key} defaultValue={w[k.key]} maxLength={40} required /></label>)}
+      <div><button className="abtn pri" type="submit">Save</button></div>
+    </form>
+    {/* 4 Dec (Alfonso): the wording on waiting-list courses */}
+    <h2 id="card-text" style={{ marginTop: 28 }}>Waiting-list course wording</h2>
+    <p className="muted" style={{ maxWidth: 720 }}>What families read on the website under a waiting-list course’s day and time (on its card and its course page). Leave a box empty to use the standard wording.</p>
+    <form action={cardTextsAction} className="card" style={{ display: "grid", gap: 14, maxWidth: 720 }}>
+      {CARD_TEXT_KEYS.map((k) => <label className="fld" key={k.key}>{k.name}
+        <textarea name={k.key} defaultValue={ct[k.key]} maxLength={k.max} rows={2} placeholder={DEFAULT_CARD_TEXTS[k.key]} style={{ font: "inherit", border: "1px solid var(--line)", background: "var(--panel)", color: "var(--ink)", borderRadius: 8, padding: "7px 9px" }} /><small>{k.hint}</small></label>)}
       <div><button className="abtn pri" type="submit">Save</button></div>
     </form>
     {/* 28 Nov (Alfonso): the rules behind "Automatic" */}
