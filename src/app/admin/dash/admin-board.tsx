@@ -109,10 +109,19 @@ export async function adminModules(me: Staff, plan: PlanId | null): Promise<Boar
   // the teacher is in the class's Google Meet, read live from the Meet API (as on the register; cached 30s)
   const soon = (l: (typeof m.day.lessons)[number]) => m.day.today && l.status !== "cancelled" && m.day.now < l.ends && Date.parse(l.start_at) - Date.now() < 10 * 60e3;
   const { liveArrivals } = await import("@/lib/meet-live");
-  const teacherIn = new Map<string, "in" | "left" | "out">(await Promise.all(m.day.lessons.filter((l) => soon(l) && l.teacher && l.meet).map(async (l) => {
-    const r = await liveArrivals(`dash:${l.id}`, l.meet, l.start_at, [{ id: "t", name: l.teacher!, first: l.teacher!.split(" ")[0] }]).catch(() => null);
+  // 4 Dec (Alfonso): and how many of the class's students are in the call now ("4/6 students"), from the same Meet read
+  const live = m.day.lessons.filter((l) => soon(l) && l.meet);
+  const { withSchool } = await import("@/lib/db");
+  const roster = live.length ? await withSchool((q) => q<{ group_id: string; id: string; name: string; first: string }>(`select e.group_id, s.id, s.first_name || ' ' || s.last_name as name,
+      coalesce(nullif(s.known_as, ''), s.first_name) as first from enrolments e join students s on s.id = e.student_id
+    where e.group_id = any($1::uuid[]) and e.status in ('pending','active') and not e.is_taster`, [live.map((l) => l.group_id)])).catch(() => []) : [];
+  const inCall = new Map<string, number>();
+  const teacherIn = new Map<string, "in" | "left" | "out">(await Promise.all(live.map(async (l) => {
+    const people = [...(l.teacher ? [{ id: "t", name: l.teacher, first: l.teacher.split(" ")[0] }] : []), ...roster.filter((x) => x.group_id === l.group_id)];
+    const r = await liveArrivals(`dash:${l.id}`, l.meet, l.start_at, people).catch(() => null);
+    if (r && r.ok) inCall.set(l.id, Object.entries(r.matched).filter(([id, p]) => id !== "t" && !p.left).length);
     const p = r && r.ok ? r.matched.t : undefined;
-    return [l.id, !r || !r.ok ? null : p ? (p.left ? "left" : "in") : "out"] as const;
+    return [l.id, !l.teacher || !r || !r.ok ? null : p ? (p.left ? "left" : "in") : "out"] as const;
   })).then((xs) => xs.filter((x): x is [string, "in" | "left" | "out"] => !!x[1])));
 
   const tasters = attention.filter((a) => a.kind === "enquiry").length;
@@ -156,7 +165,7 @@ export async function adminModules(me: Staff, plan: PlanId | null): Promise<Boar
           {/* 2 Dec (Alfonso): clicking a lesson opens its attendance page (Join stays its own button) */}
           <Link className="dx-tl-go" href={`/admin/register/${l.id}`} aria-label={`Attendance: ${l.name}, ${l.starts}`} />
           <span className="tm">{l.starts}<small>{l.ends}</small></span>
-          <span className="bd"><b>{l.name}</b><span>{l.teacher ?? "No teacher set"}{teacherIn.has(l.id) && <span className={`dx-tin ${teacherIn.get(l.id)}`}>{teacherIn.get(l.id) === "in" ? "In the call" : teacherIn.get(l.id) === "left" ? "Left the call" : s === "live" ? "Not in the call" : "Not in yet"}</span>}</span><span>{l.students} student{l.students === 1 ? "" : "s"} · {l.code}</span></span>
+          <span className="bd"><b>{l.name}</b><span>{l.teacher ?? "No teacher set"}{teacherIn.has(l.id) && <span className={`dx-tin ${teacherIn.get(l.id)}`}>{teacherIn.get(l.id) === "in" ? "In the call" : teacherIn.get(l.id) === "left" ? "Left the call" : s === "live" ? "Not in the call" : "Not in yet"}</span>}</span><span>{s === "live" && inCall.has(l.id) ? <span className="dx-incall" title={`${inCall.get(l.id)} of ${l.students} in the Google Meet now`}>{inCall.get(l.id)}/</span> : null}{l.students} student{l.students === 1 ? "" : "s"} · {l.code}</span></span>
           <span className="ac">{s === "live" ? <span className="dx-live">Live now</span> : s === "done" ? <span className="pill mute">Done</span> : s === "cancelled" ? <span className="pill bad">Cancelled</span> : i === nextIdx ? <span className="pill info">Next</span> : null}
             {l.meet && s !== "cancelled" && s !== "done" && <JoinOpen date={m.day.date} time={l.starts} endTime={l.ends}><a className="abtn sm" href={l.meet} target="_blank" rel="noopener">Join</a></JoinOpen>}</span>
         </li>; })}</ol></ScrollNow>}

@@ -2355,3 +2355,4 @@ html:has(.adm[data-theme=dark]),html:has(.adm[data-theme=dark]) body{background:
 .adm .cls-row:has(details.edit[open]) .xrow>td:last-child{border-right:2px solid var(--edge);border-top-right-radius:14px}
 .adm .cls-row .editrow:has(details[open])>td{padding:14px 16px 16px;background:var(--soft);border:2px solid var(--edge);border-top:0;border-radius:0 0 14px 14px}
 .adm .cls-row details.edit[open] .eform{margin-top:0}
+.adm .dx-tl .bd .dx-incall{display:inline;color:var(--good);font-weight:700}
