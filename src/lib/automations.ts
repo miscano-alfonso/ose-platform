@@ -27,6 +27,8 @@ export const MARKING_KEYS = ["marking_reminder", "marking_overdue"] as const;
 export const markingFits = (key: string, daysLeft: number, within: number | null | undefined) =>
   key === "marking_overdue" ? daysLeft < 0 : daysLeft === (within ?? 1);
 type MarkLine = { title: string; link: string | null; cls: string; toMark: number; daysLeft: number };
+// 5 Dec (Alfonso): {{count}} in the marking emails is the number of hand-ins to mark (5 + 5 + 4 = 14), not of assignments
+export const markCount = (n: number) => `${n} piece${n === 1 ? "" : "s"} of work`;
 export const markLine = (m: MarkLine, countdown: (d: number) => string) => {
   const t = m.title.replace(/[[\]]/g, (x) => x === "[" ? "(" : ")");
   const name = m.link && /^https:\/\/[^\s()]+$/.test(m.link) ? `[${t}](${m.link})` : t;
@@ -297,7 +299,7 @@ export async function runAutomations(limit = 150): Promise<{ sent: number }> {
       for (const t of [...new Set(near.map((m) => m.teacherUserId!))]) {
         const mine = near.filter((m) => m.teacherUserId === t), first = mine[0];
         await deliver(q, key, c, { ref: `${t}:${today}`, to: [{ name: first.teacher ?? "", email: first.teacherEmail! }], vars: { teacher: (first.teacher ?? "").split(" ")[0], parent: "",
-          count: `${mine.length} piece${mine.length === 1 ? "" : "s"} of work`, list: mine.map((m) => markLine(m, countdown)).join("\n"),
+          count: markCount(mine.reduce((a, m) => a + m.toMark, 0)), list: mine.map((m) => markLine(m, countdown)).join("\n"),
           dashboard_link: base ? `${base}/admin/teacher` : "your dashboard", school } }, budget);
       }
     }
@@ -601,7 +603,7 @@ export async function testAutomation(key: string, to: Recipient, d: { subject: s
   const school = (await withSchool((q) => q<{ name: string }>(`select name from schools where id = current_school()`)))[0]?.name ?? "OH-SO ED";
   const vars = { parent: to.name.split(" ")[0], child: "Sam", class: "KS3 Maths", date: fmtDate(new Date(Date.now() + 864e5).toISOString().slice(0, 10)), time: "16:00", teacher: "Becky",
     meet_link: "https://meet.google.com/abc-defg-hij", book_link: (process.env.SITE_URL || "") + "/courses", amount: "£150.00", hours: "48", report: "Term 1 Progress Report", school,
-    how: "collected by Direct Debit", payments_link: (process.env.SITE_URL || "") + "/parent/payments", count: "2 pieces of work", list: key === "marking_overdue" ? "• [Essay plan](https://classroom.google.com/c/sample/a/essay/details) (iGCSE English Language) · 3 to mark · 3 days overdue\n• [Poetry comparison](https://classroom.google.com/c/sample/a/poetry/details) (iGCSE English Language) · 1 to mark · 1 day overdue" : "• [Essay plan](https://classroom.google.com/c/sample/a/essay/details) (iGCSE English Language) · 3 to mark · Due tomorrow\n• [Poetry comparison](https://classroom.google.com/c/sample/a/poetry/details) (iGCSE English Language) · 1 to mark · Due tomorrow", dashboard_link: (process.env.SITE_URL || "") + "/admin/teacher" };
+    how: "collected by Direct Debit", payments_link: (process.env.SITE_URL || "") + "/parent/payments", count: "4 pieces of work", list: key === "marking_overdue" ? "• [Essay plan](https://classroom.google.com/c/sample/a/essay/details) (iGCSE English Language) · 3 to mark · 3 days overdue\n• [Poetry comparison](https://classroom.google.com/c/sample/a/poetry/details) (iGCSE English Language) · 1 to mark · 1 day overdue" : "• [Essay plan](https://classroom.google.com/c/sample/a/essay/details) (iGCSE English Language) · 3 to mark · Due tomorrow\n• [Poetry comparison](https://classroom.google.com/c/sample/a/poetry/details) (iGCSE English Language) · 1 to mark · Due tomorrow", dashboard_link: (process.env.SITE_URL || "") + "/admin/teacher" };
   const { sampleVars } = await import("./automation-review");   // 27 Nov: the same examples as the previews, for anything not set above
   // 1 Dec: the example list and count above are the marking emails'; other emails (e.g. Classroom work due) use the previews' own
   const own = key.startsWith("marking") ? vars : Object.fromEntries(Object.entries(vars).filter(([k]) => k !== "list" && k !== "count"));
@@ -622,7 +624,7 @@ export async function automationsBackground() {
 // who it would go to now, the admin ticks who should get it, and it goes with the saved wording. It counts as that day's
 // email, so the automatic run doesn't send the same person a second one. Test mode still holds it.
 export const SEND_NOW_KEYS = MARKING_KEYS;
-export type SendNowPerson = { id: string; name: string; email: string; detail: string; lines: string[]; suggested: boolean };
+export type SendNowPerson = { id: string; name: string; email: string; detail: string; lines: string[]; suggested: boolean; toMark: number };
 
 async function savedCfg(key: string): Promise<Cfg> {
   const d = DEFS.find((x) => x.key === key)!;
@@ -642,7 +644,7 @@ export async function sendNowCandidates(key: string): Promise<SendNowPerson[]> {
     const mine = all.filter((m) => m.teacherUserId === t), over = mine.filter((m) => m.daysLeft < 0).length, soon = mine.filter((m) => m.daysLeft >= 0 && m.daysLeft <= within).length;
     out.push({ id: t, name: mine[0].teacher ?? "", email: mine[0].teacherEmail!, suggested: true,
       detail: `${mine.reduce((a, m) => a + m.toMark, 0)} to mark in ${mine.length} piece${mine.length === 1 ? "" : "s"}${over ? ` · ${over} overdue` : ""}${soon ? ` · ${soon} due soon` : ""}`,
-      lines: mine.map((m) => markLine(m, countdown)) });
+      lines: mine.map((m) => markLine(m, countdown)), toMark: mine.reduce((a, m) => a + m.toMark, 0) });
   }
   return out.sort((a, b) => Number(b.suggested) - Number(a.suggested) || a.name.localeCompare(b.name));
 }
@@ -658,7 +660,7 @@ export async function sendNow(key: string, ids: string[]): Promise<{ sent: numbe
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
   const r = { sent: 0, held: 0, failed: 0 };
   for (const p of people) {
-    const vars = { teacher: p.name.split(" ")[0], parent: "", child: "", count: `${p.lines.length} piece${p.lines.length === 1 ? "" : "s"} of work`, list: p.lines.join("\n"),
+    const vars = { teacher: p.name.split(" ")[0], parent: "", child: "", count: markCount(p.toMark), list: p.lines.join("\n"),
       dashboard_link: base ? `${base}/admin/teacher` : "your dashboard", school };
     const res = await sendOne([{ name: p.name, email: p.email }], fill(c.subject, vars), fill(linkWords(c.body), vars), { tag: `auto-${key}` });
     const status = res.held ? "held" : res.ok ? "sent" : "failed";
