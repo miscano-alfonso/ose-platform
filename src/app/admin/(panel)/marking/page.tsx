@@ -1,3 +1,4 @@
+import { LateTip } from "../../LateTip";
 import Link from "next/link";
 import { lateNotMarkedAction } from "../../(staff)/teacher/marking/actions";
 import { markingOverview, markingCounts, countdown, tone, TURNAROUND_DAYS, REMIND_DAYS, type MarkItem } from "@/lib/marking";
@@ -23,7 +24,7 @@ export default async function AdminMarking({ searchParams }: { searchParams: Pro
   const Row = ({ m }: { m: MarkItem }) => { const c = counts.get(m.cw);
     return <li className={`am-piece ${tone(m.daysLeft)}`}>
       <span className="t"><b>{m.link ? <a href={m.link} target="_blank" rel="noopener">{m.title}</a> : m.title}</b>
-        <span>{m.cls} · {m.toMark} to mark{m.late ? <> (<b className="mk-late">{m.late} late</b>)</> : ""}{m.empty ? <> · <b className="mk-empty">{m.empty} with nothing attached</b></> : ""} · return by {dayMonth(m.deadline.slice(0, 10))}</span></span>
+        <span>{m.cls} · {m.toMark} to mark{m.late ? <> (<LateTip n={m.late} list={m.lateList} />)</> : ""}{m.empty ? <> · <b className="mk-empty">{m.empty} with nothing attached</b></> : ""} · return by {dayMonth(m.deadline.slice(0, 10))}</span></span>
       {c && c.total > 0 && <span className="mk-count">{c.handed}/{c.total} handed in</span>}
       <span className={`pill ${PILL[tone(m.daysLeft)]}`}>{countdown(m.daysLeft)}</span>
       {/* 5 Dec (Alfonso): admins can skip the late hand-ins too (put back from the teacher's Marking page) */}

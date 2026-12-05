@@ -1,3 +1,4 @@
+import { LateTip } from "../../../LateTip";
 import Link from "next/link";
 import { requireViewer } from "@/lib/auth";
 import { markingQueue, markingSubmissions, markingRoster, markingArchive, countdown, tone, TURNAROUND_DAYS, type MarkItem, type MarkSub, type RosterRow, type ArchItem } from "@/lib/marking";
@@ -35,7 +36,7 @@ function Piece({ m, subs, roster, showClass }: { m: MarkItem; subs: MarkSub[]; r
           <button className="abtn sm" type="submit" title={state === "to_mark" ? "It leaves your marking list; the student and parent see “Not marked: handed in late”" : "Put it back on your marking list"}>{state === "to_mark" ? "Don’t mark (late)" : "Mark it after all"}</button></form>}
       </li>; })}</>; };
   return <details className="mk-piece">
-    <summary><div className="t"><b>{m.title}</b><span>{showClass ? `${m.cls} · ` : ""}{m.toMark} to mark{m.late || m.empty ? <> ({[m.late && <b key="l" className="mk-late">{m.late} late</b>, m.empty && <b key="e" className="mk-empty">{m.empty} with nothing attached</b>].filter(Boolean).flatMap((x, i) => i ? [", ", x] : [x])})</> : ""} · return by {dm(m.deadline)}</span></div>
+    <summary><div className="t"><b>{m.title}</b><span>{showClass ? `${m.cls} · ` : ""}{m.toMark} to mark{m.late || m.empty ? <> ({[m.late && <LateTip key="l" n={m.late} list={m.lateList} />, m.empty && <b key="e" className="mk-empty">{m.empty} with nothing attached</b>].filter(Boolean).flatMap((x, i) => i ? [", ", x] : [x])})</> : ""} · return by {dm(m.deadline)}</span></div>
       {total > 0 && <span className="mk-count" title="Students who have handed it in, out of everyone on the class">{handed}/{total} handed in</span>}<Pill m={m} /></summary>
     <ul className="mk-subs">{total ? <>{group("to_mark", "To mark")}{group("late_skipped", "Handed in late, not being marked")}{group("marked", "Marked")}{group("sent_back", "Sent back to redo")}{group("not_in", "Not handed in yet")}</>
       : subs.map((x) => <li key={x.sid}><span className="mk-who"><b>{x.student}</b><span>{x.turnedIn ? `Handed in ${dm(x.turnedIn)}` : "Handed in"}</span></span></li>)}</ul>

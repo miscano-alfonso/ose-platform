@@ -11,7 +11,8 @@ export const REMIND_DAYS = 2;
 const LIVE_SQL = `c.resolved_at is null and not coursework_earlier_term(c.title, coalesce(c.due_at, c.created_at))`;
 
 export type MarkItem = { cw: string; title: string; link: string | null; gid: string; cls: string; teacherUserId: string | null; teacher: string | null; teacherEmail: string | null;
-  toMark: number; late: number; empty: number; deadline: string; daysLeft: number; names: string[] };   // empty: handed in with nothing attached (27 Nov)   // daysLeft: whole days, negative once past
+  toMark: number; late: number; empty: number; deadline: string; daysLeft: number; names: string[];
+  lateList: { n: string; d: number | null }[] };   // 5 Dec: who handed in late, and how many days after the due date   // empty: handed in with nothing attached (27 Nov)   // daysLeft: whole days, negative once past
 
 /** Handed-in work waiting to be returned, one row per piece of work, soonest deadline first. Only this teacher's classes when given. */
 type Q = <T = Record<string, unknown>>(s: string, p?: unknown[]) => Promise<T[]>;
@@ -19,7 +20,10 @@ export async function markingQueue(teacherUserId: string | null = null, qq?: Q):
   const run = (q: Q) => q<Omit<MarkItem, "daysLeft">>(`select c.id as cw, c.title, c.link, g.id as gid, l.name || ' ' || coalesce(sj.short_name, sj.name) as cls,
       t.user_id as "teacherUserId", u.name as teacher, u.email::text as "teacherEmail",
       count(*)::int as "toMark", count(*) filter (where s.late)::int as late, count(*) filter (where s.content = 'none')::int as empty, min(coalesce(c.due_at, s.turned_in_at) + make_interval(days => $2))::text as deadline,
-      array_agg(st.first_name || ' ' || st.last_name order by s.turned_in_at nulls last) as names
+      array_agg(st.first_name || ' ' || st.last_name order by s.turned_in_at nulls last) as names,
+      coalesce(json_agg(json_build_object('n', st.first_name || ' ' || st.last_name,
+        'd', case when c.due_at is not null and s.turned_in_at is not null then greatest(1, ceil(extract(epoch from (s.turned_in_at - c.due_at)) / 86400))::int end)
+        order by s.turned_in_at) filter (where s.late), '[]'::json) as "lateList"
     from classroom_submissions s join classroom_coursework c on c.id = s.coursework_id join course_groups g on g.id = c.group_id
       join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id join students st on st.id = s.student_id
       left join teachers t on t.id = g.teacher_id left join users u on u.id = t.user_id

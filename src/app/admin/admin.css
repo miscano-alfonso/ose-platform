@@ -2356,3 +2356,10 @@ html:has(.adm[data-theme=dark]),html:has(.adm[data-theme=dark]) body{background:
 .adm .cls-row .editrow:has(details[open])>td{padding:14px 16px 16px;background:var(--soft);border:2px solid var(--edge);border-top:0;border-radius:0 0 14px 14px}
 .adm .cls-row details.edit[open] .eform{margin-top:0}
 .adm .dx-tl .bd .dx-incall{display:inline;color:var(--good);font-weight:700}
+/* 5 Dec: hover list of who handed in late (LateTip) */
+.adm .late-tip{position:relative;display:inline-block;cursor:help;border-radius:4px;outline:0}
+.adm .late-tip .mk-late{text-decoration:underline dotted;text-underline-offset:3px}
+.adm .late-tip:focus-visible{box-shadow:0 0 0 2px var(--info)}
+.adm .late-pop{display:grid;gap:4px;position:fixed;z-index:200;min-width:220px;max-width:320px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 28px rgba(0,0,0,.28);padding:8px 10px;font-size:14px;font-weight:400;white-space:normal;text-align:left}
+.adm .late-pop .lt-h{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.adm .late-pop .lt-r{display:flex;justify-content:space-between;gap:14px}.adm .late-pop .lt-r span:last-child{color:var(--warn);font-weight:600;white-space:nowrap}
