@@ -641,9 +641,10 @@ export async function sendNowCandidates(key: string): Promise<SendNowPerson[]> {
   const all = (await markingQueue(null)).filter((m) => m.teacherEmail && m.teacherUserId && markingFits(key, m.daysLeft, within));
   const out: SendNowPerson[] = [];
   for (const t of [...new Set(all.map((m) => m.teacherUserId!))]) {
-    const mine = all.filter((m) => m.teacherUserId === t), over = mine.filter((m) => m.daysLeft < 0).length, soon = mine.filter((m) => m.daysLeft >= 0 && m.daysLeft <= within).length;
+    const sum = (xs: typeof all) => xs.reduce((a, m) => a + m.toMark, 0);
+    const mine = all.filter((m) => m.teacherUserId === t), over = sum(mine.filter((m) => m.daysLeft < 0)), soon = sum(mine.filter((m) => m.daysLeft >= 0 && m.daysLeft <= within));
     out.push({ id: t, name: mine[0].teacher ?? "", email: mine[0].teacherEmail!, suggested: true,
-      detail: `${mine.reduce((a, m) => a + m.toMark, 0)} to mark in ${mine.length} piece${mine.length === 1 ? "" : "s"}${over ? ` · ${over} overdue` : ""}${soon ? ` · ${soon} due soon` : ""}`,
+      detail: `${sum(mine)} to mark${over ? ` · ${over} overdue` : ""}${soon ? ` · ${soon} due soon` : ""}`,
       lines: mine.map((m) => markLine(m, countdown)), toMark: mine.reduce((a, m) => a + m.toMark, 0) });
   }
   return out.sort((a, b) => Number(b.suggested) - Number(a.suggested) || a.name.localeCompare(b.name));

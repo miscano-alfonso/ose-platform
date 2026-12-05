@@ -65,7 +65,7 @@ export async function adminModules(me: Staff, plan: PlanId | null): Promise<Boar
   const replies = officeAll.filter((x) => x.unread > 0);
   // 27 Nov (Alfonso): every teacher's marking, so the office can keep tabs
   const mk = await markingOverview().catch(() => null);
-  const mkQ = mk?.queue ?? [], mkOver = mkQ.filter((x) => x.daysLeft < 0).length;
+  const mkQ = mk?.queue ?? [], mkOver = mkQ.filter((x) => x.daysLeft < 0).reduce((a, x) => a + x.toMark, 0);   // 5 Dec: hand-ins, not pieces
   const mkMarked = mk ? mk.teachers.reduce((a, x) => a + x.marked30, 0) : 0, mkOnTime = mk ? mk.teachers.reduce((a, x) => a + x.onTime30, 0) : 0;
   const fromParent = threads.filter((x) => x.last_sender === "parent").length + replies.length;
   const mail = box?.connected ? await inboxList("new").catch(() => ({ rows: [], unread: 0 })) : { rows: [], unread: 0 };
@@ -228,11 +228,11 @@ export async function adminModules(me: Staff, plan: PlanId | null): Promise<Boar
               <span className="go" aria-hidden="true">→</span></Link>; })}</MoreList></>}
     </section> },
     { id: "marking", title: "Marking", node: <section className="dx-card dx-amk">
-      <header><h2>Marking</h2>{mkOver > 0 && <span className="dx-count" title="Pieces of work past the 7-day turnaround">{mkOver}</span>}<span className="dx-sub">7-day turnaround</span><Link className="dx-more" href="/admin/marking">All marking →</Link></header>
+      <header><h2>Marking</h2>{mkOver > 0 && <span className="dx-count" title="Hand-ins past the 7-day turnaround">{mkOver}</span>}<span className="dx-sub">7-day turnaround</span><Link className="dx-more" href="/admin/marking">All marking →</Link></header>
       {!mk ? <p className="empty">Couldn’t load the marking.</p> : <>
         <div className="dx-mini">
           <Link href="/admin/marking"><b>{mkQ.reduce((a, x) => a + x.toMark, 0)}</b><span>students’ hand-ins waiting to be marked</span></Link>
-          <Link href="/admin/marking" className={mkOver ? "bad" : undefined}><b>{mkOver}</b><span>piece{mkOver === 1 ? "" : "s"} of work past the 7-day marking deadline</span></Link>
+          <Link href="/admin/marking" className={mkOver ? "bad" : undefined}><b>{mkOver}</b><span>to mark past the 7-day marking deadline</span></Link>
           <Link href="/admin/marking"><b>{mkMarked ? `${Math.round((mkOnTime / mkMarked) * 100)}%` : "–"}</b><span>of hand-ins marked within 7 days (last 30 days)</span></Link>
         </div>
         {/* 28 Nov: only teachers with work past the 7-day window; work still within it isn't listed */}

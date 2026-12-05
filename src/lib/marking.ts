@@ -143,18 +143,19 @@ export async function markingOverview(): Promise<{ teachers: TeacherMarking[]; q
   const extra = queue.filter((m) => !m.teacherUserId || !known.has(m.teacherUserId));
   const rows = [...staff, ...(extra.length ? [{ userId: "", name: "No teacher set", marked30: 0, onTime30: 0, resolved: 0 }] : [])].map((s) => {
     const items = s.userId ? byUser.get(s.userId) ?? [] : extra;
-    const overdue = items.filter((m) => m.daysLeft < 0).length;
+    // 5 Dec (Alfonso): overdue / due soon count students' hand-ins (the work to mark), not pieces of work
+    const overdue = items.filter((m) => m.daysLeft < 0).reduce((a, m) => a + m.toMark, 0);
     return { ...s, items, pieces: items.length, toMark: items.reduce((a, m) => a + m.toMark, 0), overdue, late: items.reduce((a, m) => a + m.late, 0),
-      soon: items.filter((m) => m.daysLeft >= 0 && m.daysLeft <= REMIND_DAYS).length, worst: items.length ? Math.min(...items.map((m) => m.daysLeft)) : null };
+      soon: items.filter((m) => m.daysLeft >= 0 && m.daysLeft <= REMIND_DAYS).reduce((a, m) => a + m.toMark, 0), worst: items.length ? Math.min(...items.map((m) => m.daysLeft)) : null };
   });
   // most behind first: overdue pieces (oldest first), then due soon, then most to mark
   rows.sort((a, b) => b.overdue - a.overdue || (a.worst ?? 99) - (b.worst ?? 99) || b.soon - a.soon || b.toMark - a.toMark || a.name.localeCompare(b.name));
   return { teachers: rows, queue, resolved: recent };
 }
 
-/** The admin menu's Marking badge: pieces of work past their marking deadline, across the school. */
+/** The admin menu's Marking badge: students' hand-ins past their marking deadline, across the school (5 Dec: hand-ins, not pieces). */
 export async function overdueMarkingCount(): Promise<number> {
-  const r = await withSchool((q) => q<{ n: number }>(`select count(*)::int as n from (select c.id from classroom_submissions s join classroom_coursework c on c.id = s.coursework_id
+  const r = await withSchool((q) => q<{ n: number }>(`select coalesce(sum(x.k), 0)::int as n from (select c.id, count(*) as k from classroom_submissions s join classroom_coursework c on c.id = s.coursework_id
       where s.state = 'turned_in' and ${LIVE_SQL} and coalesce(c.due_at, s.turned_in_at) is not null
         and exists (select 1 from enrolments e where e.group_id = c.group_id and e.student_id = s.student_id and e.status in ('active', 'pending'))
       group by c.id having min(coalesce(c.due_at, s.turned_in_at)) + make_interval(days => $1) < now()) x`, [TURNAROUND_DAYS])).catch(() => [{ n: 0 }]);
