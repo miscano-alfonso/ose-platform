@@ -64,7 +64,8 @@ export function MenuNav({ id, label, groups, counts = {}, root, alias = {}, tabb
   const best = groups.flatMap((g) => g.items.map((x) => x.href)).filter(under).sort((a, b) => b.length - a.length)[0];
   const here = (h: string) => h === best;
   const { section, pick: setSection, start } = useSection(groups, path, root);
-  const icon = (x: ResolvedGroup["items"][number]) => <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[x.icon] ?? ICONS.home} /></svg>;
+  // 5 Dec (Alfonso): a class link is a circle in its subject's colour with the subject's first letter
+  const icon = (x: ResolvedGroup["items"][number]) => x.colour ? <i className="nav-badge" aria-hidden="true" style={{ background: x.colour, color: inkFor(x.colour) }}>{x.label.trim().charAt(0).toUpperCase()}</i> : <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[x.icon] ?? ICONS.home} /></svg>;
   const list = (g: ResolvedGroup) => <div className="ngrp-list">{g.items.filter((x) => !(tabbed && x.href === root)).map((x) => x.newTab
     // 5 Dec: View the website opens in a new tab
     ? <a key={x.href} href={x.href} target="_blank" rel="noopener" onClick={() => setOpen(false)}>{icon(x)}<span>{x.label}</span><span className="sr-only"> (opens in a new tab)</span></a>
@@ -83,4 +84,12 @@ export function MenuNav({ id, label, groups, counts = {}, root, alias = {}, tabb
         {section === g.title && list(g)}</div>)}
     </nav>
   </>;
+}
+
+/** Navy or white text, whichever reads better on a colour (#rgb or #rrggbb). */
+function inkFor(hex: string): string {
+  const h = hex.replace("#", ""), f = h.length === 3 ? h.split("").map((c) => c + c).join("") : h.slice(0, 6);
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(f.slice(i, i + 2), 16) / 255).map((c) => c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const L = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return Number.isFinite(L) && L > 0.32 ? "#0f1747" : "#ffffff";
 }

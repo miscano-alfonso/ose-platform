@@ -3,7 +3,7 @@
 // Safe to import on the client: no database access here.
 
 export type MenuArea = "admin" | "teacher" | "parent" | "student";
-export type MenuItem = { label: string; href: string; icon: string; off?: boolean; newTab?: boolean };   // off: shown greyed (switched off for the school); newTab: opens in a new tab (5 Dec: View the website)
+export type MenuItem = { label: string; href: string; icon: string; off?: boolean; newTab?: boolean; colour?: string };   // colour: a class link shows a circle in its subject colour with its first letter (5 Dec)   // off: shown greyed (switched off for the school); newTab: opens in a new tab (5 Dec: View the website)
 export type MenuGroup = { title: string; items: string[] };
 export type MenuConfig = { groups: MenuGroup[]; hidden: string[] };
 export type ResolvedGroup = { title: string; items: MenuItem[] };
