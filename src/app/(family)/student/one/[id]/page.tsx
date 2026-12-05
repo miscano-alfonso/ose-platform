@@ -20,7 +20,7 @@ export default async function StudentOne({ params }: { params: Promise<{ id: str
         : c.items.map((w) => <div className="li" key={w.id}><div className="t"><b>{w.link ? <a href={w.link} target="_blank" rel="noopener">{w.title}</a> : w.title}</b>
             <span>{w.status === "returned" ? "Returned: open it to see the comments" : w.turned_in_at ? `Handed in ${dlong(w.turned_in_at)}${w.late ? ", late" : ""}` : w.due_at ? `Due ${dlong(w.due_at)}` : "No due date"}</span></div>
           {w.status === "returned" ? <span className="pill good">{w.points != null && w.max ? `${w.points}/${w.max}` : "Returned"}</span>
-            : w.status === "handed_in" ? <span className="pill info">Handed in</span> : w.status === "missing" ? <span className="pill bad">Missing</span> : <span className="pill mute">To do</span>}</div>)}
+            : w.status === "handed_in" ? <span className="pill info">Handed in</span> : w.status === "missing" ? <span className="pill mute">Too late to hand in</span> : <span className="pill good">To do</span>}</div>)}
     </section>
     <p className="note">You do this work, hand it in and read {c.teacher.split(" ")[0]}’s comments in Google Classroom, with your school account. Each piece of work opens there.</p>
   </>;
