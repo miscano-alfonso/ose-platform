@@ -55,7 +55,7 @@ export const CATALOGUE: Record<MenuArea, MenuItem[]> = {
     it("Workshops", "/parent/workshops", "cal"), it("Resources", "/parent/resources", "rep"), it("Messages", "/parent/messages", "chat"), it("Other parents", "/parent/connect", "fam"), it("My details", "/parent/details", "set"),
     it("Privacy", "/parent/privacy", "set"), it("Reports", "/parent/reports", "rep"), it("Payments", "/parent/payments", "pay"), it("Calendar sync", "/parent/calendar", "cal"), it("Notifications", "/parent/notifications", "set"), SITE
   ],
-  student: [it("Home", "/student", "home"), it("My classes", CLASSES_TOKEN, "cls"), it("Chat", "/student/chat", "chat"), it("Messages", "/student/messages", "mail"), it("Rewards", "/student/rewards", "star"), it("Resources", "/student/resources", "rep"), it("Calendar sync", "/student/calendar", "cal"), it("Notifications", "/student/notifications", "set"), SITE],
+  student: [it("Home", "/student", "home"), it("My classes", CLASSES_TOKEN, "cls"), it("Assignments", "/student/assignments", "rep"), it("Chat", "/student/chat", "chat"), it("Messages", "/student/messages", "mail"), it("Rewards", "/student/rewards", "star"), it("Resources", "/student/resources", "rep"), it("Calendar sync", "/student/calendar", "cal"), it("Notifications", "/student/notifications", "set"), SITE],
 };
 
 const hrefs = (a: MenuArea, ...ls: string[]) => ls.map((l) => l.startsWith("/") ? l : CATALOGUE[a].find((x) => x.label === l)!.href);   // a label, or the link itself when two items share a label

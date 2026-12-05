@@ -353,16 +353,18 @@ export async function studentClass(studentId: string, groupId: string) {
     if (!g) return null;
     return {
       g,
-      // 5 Dec (Alfonso): each lesson links to the teacher's Classroom post for it (work whose title says "Lesson n", n = the
-      // lesson's number this term), else to the class in Classroom
+      // 5 Dec (Alfonso): each lesson links to its recording's post in Classroom ("🎥 T2 Lesson 10"), else the teacher's post
+      // for it (work whose title says "Lesson n", n = the lesson's number this term), else to the class in Classroom
       lessons: await q<{ date: string; time: string; ends: string; status: string; mark: string | null; post: string | null }>(`with ev as (
           select e.id, e.lesson_date, s.starts_at, s.ends_at, e.status, t.starts_on, row_number() over (order by e.lesson_date, s.starts_at) as n
           from lesson_events e join lesson_slots s on s.id = e.slot_id join terms t on t.id = e.term_id
           where e.group_id = $2 and e.term_id = ${TERM_NOW} and e.status <> 'cancelled')
         select ev.lesson_date::text as date, to_char(ev.starts_at,'HH24:MI') as time, to_char(ev.ends_at,'HH24:MI') as ends, ev.status::text,
           (select m.mark::text from attendance_marks m where m.lesson_event_id = ev.id and m.student_id = $1) as mark,
-          (select c.link from classroom_coursework c where c.group_id = $2 and c.link is not null and coalesce(c.posted_at, c.created_at) >= ev.starts_on
-            and c.title ~* ('lesson\\s*0*' || ev.n || '([^0-9]|$)') order by coalesce(c.posted_at, c.created_at) desc limit 1) as post
+          coalesce((select r.classroom_link from recordings r join rec_lessons rl on rl.id = r.lesson_id where rl.group_id = $2 and r.classroom_link is not null
+              and (r.recorded_at at time zone 'Europe/London')::date = ev.lesson_date order by r.recorded_at limit 1),   -- 5 Dec: the lesson's recording post first
+            (select c.link from classroom_coursework c where c.group_id = $2 and c.link is not null and coalesce(c.posted_at, c.created_at) >= ev.starts_on
+            and c.title ~* ('lesson\\s*0*' || ev.n || '([^0-9]|$)') order by coalesce(c.posted_at, c.created_at) desc limit 1)) as post
         from ev order by ev.lesson_date, ev.starts_at`, [studentId, groupId]),
       work: await q<{ title: string; due_at: string | null; link: string | null; status: string; points: number | null; max: number | null; content: string | null; photo_check: string | null; not_marked_late: boolean }>(`select title, due_at::text, link, parent_status as status, points::float, max_points::float as max, content, photo_check, coalesce(not_marked_late, false) as not_marked_late
         from student_assignments where student_id = $1 and group_id = $2 order by due_at desc nulls last limit 30`, [studentId, groupId]),

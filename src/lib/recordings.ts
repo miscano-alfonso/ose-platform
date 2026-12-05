@@ -87,7 +87,7 @@ export async function saveLesson(d: { id?: string; kind: string; meet_code: stri
 }
 
 // ---------- Classroom: the teacher's lesson post, and our recording post ----------
-type Post = { id: string; title?: string; text?: string; description?: string; creationTime: string; topicId?: string; creatorUserId?: string;
+type Post = { id: string; title?: string; text?: string; description?: string; creationTime: string; topicId?: string; creatorUserId?: string; alternateLink?: string;
   materials?: { driveFile?: { driveFile?: { title?: string } } }[] };
 async function lessonPosts(token: string, courseId: string, lessonNumber: number, termStart: string): Promise<{ post: Post; kind: string }[]> {
   const pattern = new RegExp("lesson\\s*0*" + lessonNumber + "\\b", "i"), since = new Date(termStart + "T00:00:00Z").toISOString(), out: { post: Post; kind: string }[] = [];
@@ -108,7 +108,7 @@ async function lessonPosts(token: string, courseId: string, lessonNumber: number
   return out.sort((a, b) => (a.post.creationTime < b.post.creationTime ? 1 : -1));
 }
 /** attachRecordingToClassroom_: needs a teacher post mentioning "Lesson n" this term (unless forced); posts "🎥 T<n> Lesson <n>" once, under the same topic. */
-async function postToClassroom(token: string, courseId: string | null, lessonNumber: number, term: Term, fileId: string, force: boolean): Promise<{ state: string; note?: string }> {
+async function postToClassroom(token: string, courseId: string | null, lessonNumber: number, term: Term, fileId: string, force: boolean): Promise<{ state: string; note?: string; link?: string }> {
   if (!courseId) return { state: "no_course", note: "No Classroom course set for this class." };
   const found = await lessonPosts(token, courseId, lessonNumber, term.starts);
   if (!found.length && !force) return { state: "waiting", note: `No Classroom post mentions “Lesson ${lessonNumber}” yet.` };
@@ -116,12 +116,13 @@ async function postToClassroom(token: string, courseId: string | null, lessonNum
   const title = `🎥 T${term.number} Lesson ${lessonNumber}`, since = new Date(term.starts + "T00:00:00Z").toISOString(), c = encodeURIComponent(courseId);
   try {
     const ex = await g<{ courseWorkMaterial?: Post[] }>(token, `${CLASSROOM()}/courses/${c}/courseWorkMaterials?orderBy=updateTime%20desc&pageSize=30&courseWorkMaterialStates=PUBLISHED`);
-    if ((ex.courseWorkMaterial ?? []).some((m) => m.title === title && m.creationTime >= since)) return { state: "already", note: `“${title}” was already in Classroom.` };
+    const there = (ex.courseWorkMaterial ?? []).find((m) => m.title === title && m.creationTime >= since);
+    if (there) return { state: "already", note: `“${title}” was already in Classroom.`, link: there.alternateLink };
   } catch { /* fall through and try to create it, as the script does */ }
   try {
-    await g(token, `${CLASSROOM()}/courses/${c}/courseWorkMaterials`, { method: "POST", body: JSON.stringify({ title, state: "PUBLISHED", ...(topicId ? { topicId } : {}),
+    const made = await g<Post>(token, `${CLASSROOM()}/courses/${c}/courseWorkMaterials`, { method: "POST", body: JSON.stringify({ title, state: "PUBLISHED", ...(topicId ? { topicId } : {}),
       materials: [{ driveFile: { driveFile: { id: fileId }, shareMode: "VIEW" } }] }) });
-    return { state: "posted", note: title };
+    return { state: "posted", note: title, link: made?.alternateLink };
   } catch (e) { return { state: "error", note: e instanceof Error ? e.message : String(e) }; }
 }
 
@@ -221,7 +222,7 @@ export async function runRecordings(by: string): Promise<RunInfo> {
       const term = termFor(terms, londonDay(w.recorded_at)); if (!term) continue;
       const res = await postToClassroom(token, w.course_id, w.lesson_number, term, w.file_id, w.force_post);
       if (res.state === "posted") info.posted!++;
-      await withSchool((q) => q(`update recordings set classroom = $2, classroom_note = $3, classroom_tries = classroom_tries + 1, force_post = false where id = $1`, [w.id, res.state === "waiting" && w.tries > 40 ? "gave_up" : res.state, res.note ?? null]));
+      await withSchool((q) => q(`update recordings set classroom = $2, classroom_note = $3, classroom_tries = classroom_tries + 1, force_post = false, classroom_link = coalesce($4, classroom_link) where id = $1`, [w.id, res.state === "waiting" && w.tries > 40 ? "gave_up" : res.state, res.note ?? null, res.link ?? null]));
     }
     await withSchool((q) => q(`update recordings set classroom = 'gave_up' where classroom = 'waiting' and recorded_at <= now() - interval '14 days'`));
     // 3) title cards
@@ -274,16 +275,21 @@ export async function importFiled(token: string, cfg: RecCfg, lessons: Lesson[],
 
 /** Watch only: is each recent recording's "🎥 T<n> Lesson <n>" post in Classroom yet? (read-only) */
 async function checkClassroom(token: string, terms: Term[]) {
-  const rows = await withSchool((q) => q<{ id: string; course_id: string | null; term_number: number; lesson_number: number; recorded_at: string }>(`select r.id, l.course_id, r.term_number, r.lesson_number, r.recorded_at::text
-    from recordings r join rec_lessons l on l.id = r.lesson_id where r.status = 'filed' and r.classroom in ('not_needed', 'waiting') and r.recorded_at > now() - interval '21 days'`));
+  // 5 Dec: also posted recordings whose post link isn't known yet (for students' attendance), from the last 4 months
+  const rows = await withSchool((q) => q<{ id: string; course_id: string | null; term_number: number; lesson_number: number; recorded_at: string; linkOnly: boolean }>(`select r.id, l.course_id, r.term_number, r.lesson_number, r.recorded_at::text,
+      (r.classroom in ('already', 'posted') or r.recorded_at <= now() - interval '21 days') as "linkOnly"
+    from recordings r join rec_lessons l on l.id = r.lesson_id where r.status = 'filed' and (
+      (r.classroom in ('not_needed', 'waiting') and r.recorded_at > now() - interval '21 days')
+      or (r.classroom in ('already', 'posted', 'not_needed') and r.classroom_link is null and r.recorded_at > now() - interval '120 days')) limit 200`));
   const byCourse = new Map<string, Post[]>();
   for (const r of rows) {
     if (!r.course_id) continue;
-    if (!byCourse.has(r.course_id)) byCourse.set(r.course_id, ((await g<{ courseWorkMaterial?: Post[] }>(token, `${CLASSROOM()}/courses/${encodeURIComponent(r.course_id)}/courseWorkMaterials?orderBy=updateTime%20desc&pageSize=60&courseWorkMaterialStates=PUBLISHED`).catch(() => ({}))) as { courseWorkMaterial?: Post[] }).courseWorkMaterial ?? []);
+    if (!byCourse.has(r.course_id)) byCourse.set(r.course_id, ((await g<{ courseWorkMaterial?: Post[] }>(token, `${CLASSROOM()}/courses/${encodeURIComponent(r.course_id)}/courseWorkMaterials?orderBy=updateTime%20desc&pageSize=100&courseWorkMaterialStates=PUBLISHED`).catch(() => ({}))) as { courseWorkMaterial?: Post[] }).courseWorkMaterial ?? []);
     const term = terms.find((t) => t.number === r.term_number && londonDay(r.recorded_at) >= t.starts && londonDay(r.recorded_at) <= t.ends);
     const title = `🎥 T${r.term_number} Lesson ${r.lesson_number}`, since = term ? new Date(term.starts + "T00:00:00Z").toISOString() : "";
-    const there = byCourse.get(r.course_id)!.some((m) => m.title === title && m.creationTime >= since);
-    await withSchool((q) => q(`update recordings set classroom = $2, classroom_note = $3 where id = $1`, [r.id, there ? "already" : "waiting", there ? title : "Not in Classroom. The Apps Script checks only once, when it files the recording, so if the teacher posted the lesson later it was skipped: press Post now."]));
+    const found = byCourse.get(r.course_id)!.find((m) => m.title === title && m.creationTime >= since), there = !!found;
+    if (r.linkOnly) { if (found?.alternateLink) await withSchool((q) => q(`update recordings set classroom_link = $2 where id = $1`, [r.id, found.alternateLink])); continue; }
+    await withSchool((q) => q(`update recordings set classroom = $2, classroom_link = coalesce($4, classroom_link), classroom_note = $3 where id = $1`, [r.id, there ? "already" : "waiting", there ? title : "Not in Classroom. The Apps Script checks only once, when it files the recording, so if the teacher posted the lesson later it was skipped: press Post now.", found?.alternateLink ?? null]));
   }
 }
 
@@ -462,7 +468,7 @@ export async function postNow(id: string): Promise<{ ok: boolean; note: string }
   const term = termFor(terms, londonDay(r.recorded_at));
   if (!term) return { ok: false, note: "Couldn’t work out which term this recording is in." };
   const res = await postToClassroom(token, r.course_id, r.lesson_number, term, r.file_id, true);
-  await withSchool((q) => q(`update recordings set classroom = $2, classroom_note = $3, force_post = false where id = $1`, [id, res.state, res.note ?? null]));
+  await withSchool((q) => q(`update recordings set classroom = $2, classroom_note = $3, force_post = false, classroom_link = coalesce($4, classroom_link) where id = $1`, [id, res.state, res.note ?? null, res.link ?? null]));
   if (res.state === "posted") return { ok: true, note: `Posted “${res.note}” in Classroom.` };
   if (res.state === "already") return { ok: true, note: res.note ?? "It was already in Classroom." };
   return { ok: false, note: res.note ?? "Classroom didn’t accept it." };

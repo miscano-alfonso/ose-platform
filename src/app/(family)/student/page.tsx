@@ -5,7 +5,8 @@ import Link from "next/link";
 import { JoinOpen, LessonClock, LessonCountdown, RefreshAt } from "../../LessonClock";
 const ldate = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Europe/London" });
 import { requireStudent } from "@/lib/family-auth";
-import { studentHome, studentNextOne, weekOrNext } from "@/lib/family";
+import { studentHome, studentNextOne, weekOrNext, assignments } from "@/lib/family";
+import { WorkPill, dueText } from "./WorkPill";
 import { ThisWeek } from "../ThisWeek";
 import { studentOneCourses } from "@/lib/one-courses";
 import { studentLastSlides } from "@/lib/lesson-slides";
@@ -20,7 +21,10 @@ import { termWeekFor, heroWhen } from "@/lib/term-week";
 // The student's home, Bento style: the next lesson up top with Join, reward points in lime, a coloured tile per class.
 export default async function StudentHome() {
   const f = await requireStudent();
-  const [h, last, one, ones, week] = await Promise.all([studentHome(f.id), studentLastSlides(f.id).catch(() => new Map()), studentNextOne(f.id).catch(() => null), studentOneCourses(f.id), weekOrNext({ student: f.id })]);
+  const [h, last, one, ones, week, work] = await Promise.all([studentHome(f.id), studentLastSlides(f.id).catch(() => new Map()), studentNextOne(f.id).catch(() => null), studentOneCourses(f.id), weekOrNext({ student: f.id }),
+    assignments([f.id]).catch(() => [])]);
+  // 5 Dec (Alfonso): the work still to do (handed-in work and work it's too late for are on the Assignments page), soonest due first
+  const todo = work.filter((w) => w.status === "due" || w.sent_back || (w.status === "overdue" && w.content === "none")).sort((a, b) => (a.due_at ?? "9999").localeCompare(b.due_at ?? "9999"));
   const now = Date.now();
   const next = h.classes.filter((c) => c.next).sort((a, b) => Date.parse(a.next!) - Date.parse(b.next!))[0];
   const pts = h.points?.points ?? 0, rank = h.points?.rank;
@@ -56,6 +60,12 @@ export default async function StudentHome() {
     { id: "points", title: "Reward points", node: <Link href="/student/rewards" className="dx-pop c4"><span>Reward points this term</span><b className="fx-big">{pts}</b>
         <span>{rank && pts ? `${ordinal(rank)} in the school →` : "Earn points for great work →"}</span></Link> },
     { id: "thisweek", title: "This week", size: "l", node: <ThisWeek rows={week.rows} next={week.next} more={{ href: "/student/calendar", label: "Calendar" }} /> },
+    { id: "work", title: "Assignments", size: "l", node: <section className="dx-card c6"><header><h2>Assignments</h2>{todo.length > 0 && <span className="dx-count">{todo.length}</span>}<Link className="dx-more" href="/student/assignments">All work →</Link></header>
+        {todo.length === 0 ? <div className="dx-clear"><Ico d={IC.check} /><b>Nothing to do right now</b><span>{work.length ? "Well done! New work shows here when your teachers set it." : "Your work shows here once your classes are linked to Google Classroom."}</span></div>
+        : <div className="dx-list">{todo.slice(0, 5).map((w, i) => { const Row = w.link ? "a" : "div";
+          return <Row key={i} className="li li-link fx-work" {...(w.link ? { href: w.link, target: "_blank", rel: "noopener" } : {})}>
+            <span className="dot" style={{ background: w.colour }} /><div className="t"><b>{w.title}</b><span>{w.class} · {dueText(w.due_at)}</span></div><WorkPill w={w} /></Row>; })}
+          {todo.length > 5 && <Link className="dx-more" href="/student/assignments">{todo.length - 5} more →</Link>}</div>}</section> },
     { id: "classes", title: "My classes", size: "full", node: <div className="fx-tiles">{h.classes.map((c) => <Link key={c.group_id} href={`/student/class/${c.group_id}`} className="fx-cls c4" style={{ ["--c" as string]: c.colour }}>
         <small>{c.level}</small><b>{c.subject}</b>{c.invited && <em>Accept your Classroom invitation</em>}
         <span>{c.next ? `${dlong(c.next)} ${hm(c.next)}` : c.slots ?? "Times to follow"}</span></Link>)}
@@ -72,5 +82,5 @@ export default async function StudentHome() {
 }
 
 const BUILT_IN: { id: string; size: "s" | "q" | "m" | "l" | "xl" | "full" }[] = [
-  { id: "hero", size: "xl" }, { id: "points", size: "m" }, { id: "thisweek", size: "l" }, { id: "chat", size: "l" }, { id: "classes", size: "full" },
+  { id: "hero", size: "xl" }, { id: "points", size: "m" }, { id: "thisweek", size: "l" }, { id: "work", size: "l" }, { id: "chat", size: "l" }, { id: "classes", size: "full" },
 ];
