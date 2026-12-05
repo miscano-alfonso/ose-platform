@@ -64,9 +64,12 @@ export function MenuNav({ id, label, groups, counts = {}, root, alias = {}, tabb
   const best = groups.flatMap((g) => g.items.map((x) => x.href)).filter(under).sort((a, b) => b.length - a.length)[0];
   const here = (h: string) => h === best;
   const { section, pick: setSection, start } = useSection(groups, path, root);
-  const list = (g: ResolvedGroup) => <div className="ngrp-list">{g.items.filter((x) => !(tabbed && x.href === root)).map((x) => <Link key={x.href} href={x.href} aria-current={here(x.href) ? "page" : undefined} onClick={() => setOpen(false)} className={x.off ? "off" : undefined} title={x.off ? "Switched off for now" : undefined}>
-    <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[x.icon] ?? ICONS.home} /></svg>
-    <span>{x.label}</span>{counts[x.href] ? <b className="cnt">{counts[x.href]}</b> : null}</Link>)}</div>;
+  const icon = (x: ResolvedGroup["items"][number]) => <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[x.icon] ?? ICONS.home} /></svg>;
+  const list = (g: ResolvedGroup) => <div className="ngrp-list">{g.items.filter((x) => !(tabbed && x.href === root)).map((x) => x.newTab
+    // 5 Dec: View the website opens in a new tab
+    ? <a key={x.href} href={x.href} target="_blank" rel="noopener" onClick={() => setOpen(false)}>{icon(x)}<span>{x.label}</span><span className="sr-only"> (opens in a new tab)</span></a>
+    : <Link key={x.href} href={x.href} aria-current={here(x.href) ? "page" : undefined} onClick={() => setOpen(false)} className={x.off ? "off" : undefined} title={x.off ? "Switched off for now" : undefined}>
+    {icon(x)}<span>{x.label}</span>{counts[x.href] ? <b className="cnt">{counts[x.href]}</b> : null}</Link>)}</div>;
   return <>
     <button className="abtn side-btn menu-toggle" aria-expanded={open} aria-controls={id} aria-label={open ? "Close menu" : "Menu"} onClick={() => setOpen(!open)}>
       {/* 30 Nov (Alfonso): a hamburger on phones */}<svg className="mt-i" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d={open ? "M5 5l10 10M15 5L5 15" : "M3.5 5.5h13M3.5 10h13M3.5 14.5h13"} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>

@@ -2365,6 +2365,6 @@ html:has(.adm[data-theme=dark]),html:has(.adm[data-theme=dark]) body{background:
 .adm .late-pop .lt-r{display:flex;justify-content:space-between;gap:14px}.adm .late-pop .lt-r span:last-child{color:var(--warn);font-weight:600;white-space:nowrap}
 .adm .mk-subs .mk-acts{display:inline-flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;margin-left:auto}
 /* 5 Dec (Alfonso): the website link as a menu item under the menu; the footer's buttons on one row */
-.adm .side .nav.sf-site{display:grid;margin-top:2px}
+.adm .side .nav.sf-site{display:grid;margin-top:0}
 .adm .side .sf-row.sf-one{flex-wrap:nowrap;gap:8px}
 .adm .side .sf-row.sf-note{justify-content:flex-start}

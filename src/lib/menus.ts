@@ -3,7 +3,7 @@
 // Safe to import on the client: no database access here.
 
 export type MenuArea = "admin" | "teacher" | "parent" | "student";
-export type MenuItem = { label: string; href: string; icon: string; off?: boolean };   // off: shown greyed (switched off for the school)
+export type MenuItem = { label: string; href: string; icon: string; off?: boolean; newTab?: boolean };   // off: shown greyed (switched off for the school); newTab: opens in a new tab (5 Dec: View the website)
 export type MenuGroup = { title: string; items: string[] };
 export type MenuConfig = { groups: MenuGroup[]; hidden: string[] };
 export type ResolvedGroup = { title: string; items: MenuItem[] };
@@ -25,9 +25,12 @@ export const ICONS: Record<string, string> = {
   price: "M10.5 2.5h6v6l-8 8-6-6z M13.5 4.5a1 1 0 1 0 0 2a1 1 0 1 0 0-2", web: "M10 2.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0-15 M2.5 10h15 M10 2.5c2.2 2.3 2.2 12.7 0 15 M10 2.5c-2.2 2.3-2.2 12.7 0 15",
   set: "M10 7.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5 M10 2v2.5M10 15.5V18M2 10h2.5M15.5 10H18M4.3 4.3l1.8 1.8M13.9 13.9l1.8 1.8M4.3 15.7l1.8-1.8M13.9 6.1l1.8-1.8",
   menu: "M3 5h14M3 10h14M3 15h9",
+  ext: "M11 4h5v5 M16 4l-7 7 M14 11.5V15a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 4 15V7.5A1.5 1.5 0 0 1 5.5 6H9",
 };
 
 const it = (label: string, href: string, icon: string): MenuItem => ({ label, href, icon });
+/** 5 Dec (Alfonso): the school's website as a menu item in every dashboard (opens in a new tab; can be hidden in Admin → Menus). */
+const SITE: MenuItem = { label: "View the website", href: "/", icon: "ext", newTab: true };
 /** The student's class links change with their enrolments, so the menu holds one placeholder that becomes one link per class. */
 export const CLASSES_TOKEN = "@classes";
 
@@ -41,18 +44,18 @@ export const CATALOGUE: Record<MenuArea, MenuItem[]> = {
     it("Overview", "/admin/marketing", "mkt"), it("Newsletter", "/admin/newsletter", "mail"), it("Subscribers", "/admin/subscribers", "fam"), it("Email stats", "/admin/email-stats", "rep"), it("Social", "/admin/social", "mkt"), it("Fill a class", "/admin/fill-classes", "mkt"),
     it("Website", "/admin/website", "web"), it("Course pages", "/admin/website/courses", "web"), it("EdTech website", "/admin/cms", "web"), it("Home page symbols", "/admin/hero-symbols", "star"), it("Home Ed hub", "/admin/home-ed", "web"), it("Guides", "/admin/guides", "rep"), it("Resources", "/admin/resources", "rep"), it("Sketch Studio", "/studio", "star"), it("Page styles", "/admin/styles", "set"),
     it("School settings", "/admin/school", "set"), it("Lesson slides", "/admin/lesson-slides", "set"), it("Staff & teachers", "/admin/teachers", "fam"), it("Account", "/admin/account", "set"),
-    it("EdTech trials", "/admin/edtech", "set"), it("Solo dashboard", "/admin/solo-dashboard", "home"), it("Menus", "/admin/menus", "menu"), it("Timetable setup", "/admin/timetable-setup", "cal"), it("1:1 tutoring setup", "/admin/tutoring-setup", "fam"), it("Test mode", "/admin/test-mode", "set"), it("Notifications", "/admin/notifications", "set"), it("Email", "/admin/email-settings", "mail"), it("Course labels", "/admin/course-labels", "set"), it("Subject colours", "/admin/subject-colours", "set"),
+    it("EdTech trials", "/admin/edtech", "set"), it("Solo dashboard", "/admin/solo-dashboard", "home"), it("Menus", "/admin/menus", "menu"), it("Timetable setup", "/admin/timetable-setup", "cal"), it("1:1 tutoring setup", "/admin/tutoring-setup", "fam"), it("Test mode", "/admin/test-mode", "set"), it("Notifications", "/admin/notifications", "set"), it("Email", "/admin/email-settings", "mail"), it("Course labels", "/admin/course-labels", "set"), it("Subject colours", "/admin/subject-colours", "set"), SITE
   ],
   teacher: [
     it("My day", "/admin/teacher", "home"), it("My classes", "/admin/teacher/classes", "cls"), it("My students", "/admin/teacher/students", "fam"), it("Marking", "/admin/teacher/marking", "rep"), it("Quizzes", "/admin/teacher/quizzes", "star"), it("Whiteboards", "/admin/teacher/whiteboards", "cls"), it("1:1s & workshops", "/admin/teacher/ones", "fam"), it("Resources", "/admin/teacher/resources", "rep"), it("Messages", "/admin/teacher/messages", "chat"), it("Class chats", "/admin/teacher/chats", "chat"),
-    it("Reward points", "/admin/points", "star"), it("Reports", "/admin/teacher/reports", "rep"), it("My timetable", "/admin/teacher/timetable", "cal"), it("Calendar sync", "/admin/teacher/calendar", "cal"), it("Google Drive", "/admin/teacher/drive", "set"), it("Notifications", "/admin/teacher/notifications", "set"), it("My pay", "/admin/teacher/pay", "gbp"),
+    it("Reward points", "/admin/points", "star"), it("Reports", "/admin/teacher/reports", "rep"), it("My timetable", "/admin/teacher/timetable", "cal"), it("Calendar sync", "/admin/teacher/calendar", "cal"), it("Google Drive", "/admin/teacher/drive", "set"), it("Notifications", "/admin/teacher/notifications", "set"), it("My pay", "/admin/teacher/pay", "gbp"), SITE
   ],
   parent: [
     it("Home", "/parent", "home"), it("Timetable", "/parent/attendance", "cal"), it("Assignments", "/parent/assignments", "rep"), it("Book a 1:1", "/parent/book", "fam"),
     it("Workshops", "/parent/workshops", "cal"), it("Resources", "/parent/resources", "rep"), it("Messages", "/parent/messages", "chat"), it("Other parents", "/parent/connect", "fam"), it("My details", "/parent/details", "set"),
-    it("Privacy", "/parent/privacy", "set"), it("Reports", "/parent/reports", "rep"), it("Payments", "/parent/payments", "pay"), it("Calendar sync", "/parent/calendar", "cal"), it("Notifications", "/parent/notifications", "set"),
+    it("Privacy", "/parent/privacy", "set"), it("Reports", "/parent/reports", "rep"), it("Payments", "/parent/payments", "pay"), it("Calendar sync", "/parent/calendar", "cal"), it("Notifications", "/parent/notifications", "set"), SITE
   ],
-  student: [it("Home", "/student", "home"), it("My classes", CLASSES_TOKEN, "cls"), it("Chat", "/student/chat", "chat"), it("Messages", "/student/messages", "mail"), it("Rewards", "/student/rewards", "star"), it("Resources", "/student/resources", "rep"), it("Calendar sync", "/student/calendar", "cal"), it("Notifications", "/student/notifications", "set")],
+  student: [it("Home", "/student", "home"), it("My classes", CLASSES_TOKEN, "cls"), it("Chat", "/student/chat", "chat"), it("Messages", "/student/messages", "mail"), it("Rewards", "/student/rewards", "star"), it("Resources", "/student/resources", "rep"), it("Calendar sync", "/student/calendar", "cal"), it("Notifications", "/student/notifications", "set"), SITE],
 };
 
 const hrefs = (a: MenuArea, ...ls: string[]) => ls.map((l) => l.startsWith("/") ? l : CATALOGUE[a].find((x) => x.label === l)!.href);   // a label, or the link itself when two items share a label
@@ -60,7 +63,7 @@ export const DEFAULT_MENUS: Record<MenuArea, MenuConfig> = {
   admin: { hidden: [], groups: [
     { title: "Marketing", items: hrefs("admin", "Overview", "Fill a class", "Newsletter", "Subscribers", "Email stats", "Social") },
     { title: "Website", items: hrefs("admin", "Website", "Course pages", "Guides", "Resources", "Sketch Studio", "Home Ed hub", "Page styles", "Home page symbols", "EdTech website") },
-    { title: "Main menu", items: CATALOGUE.admin.slice(0, 26).map((x) => x.href) }, // Dashboard first, then the daily pages
+    { title: "Main menu", items: [...CATALOGUE.admin.slice(0, 26).map((x) => x.href), SITE.href] }, // Dashboard first, then the daily pages (and the website, 5 Dec)
     { title: "Settings", items: hrefs("admin", "School settings", "/admin/email-settings", "Notifications", "Course labels", "Subject colours", "Test mode", "Timetable setup", "1:1 tutoring setup", "Lesson slides", "Staff & teachers", "Account", "EdTech trials", "Solo dashboard", "Menus") },
   ] },
   teacher: { hidden: [], groups: [{ title: "Menu", items: CATALOGUE.teacher.map((x) => x.href) }] },
@@ -90,6 +93,7 @@ export function cleanMenu(area: MenuArea, raw: unknown): MenuConfig {
   // admin pages added since go in the main group, after the page listed just before them in the catalogue when it's there
   const main = area === "admin" ? groups.find((g) => /^main/i.test(g.title)) : undefined;
   for (const h of missing) {
+    if (h === SITE.href) { (main ?? groups[groups.length - 1]).items.push(h); continue; }   // 5 Dec: the website link, at the end of the main menu
     // (21 Nov) beside the page listed just before it in the catalogue, in whichever group holds it (e.g. Resources after Guides / Workshops / Rewards)
     const cat = CATALOGUE[area].map((x) => x.href), prev = cat[cat.indexOf(h) - 1];
     const near = prev ? groups.find((g) => g.items.includes(prev)) : undefined;
