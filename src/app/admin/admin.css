@@ -2381,8 +2381,11 @@ html:has(.adm[data-theme=dark]),html:has(.adm[data-theme=dark]) body{background:
 .adm .fx-cls-rd .fx-cls-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:0}
 .adm .fx-cls-rd .fx-cls-name{display:grid;gap:4px;margin:0;font-size:inherit;font-weight:inherit;min-width:0}
 .adm .fx-cls-rd small{color:var(--muted);letter-spacing:.06em}
-.adm .fx-cls-rd b{font-size:26px;line-height:1.08;overflow-wrap:anywhere}
-.adm .fx-cls-rd .fx-cls-roundel{width:96px;height:96px;flex:none;border-radius:50%;display:block}
+/* 5 Dec: every name on one line at the same size: sized to fit the longest name (--nl letters) beside the roundel */
+.adm .fx-cls.fx-cls-rd{container-type:inline-size}
+.adm .fx-cls-rd{--rd:clamp(52px,26cqi,96px)}
+.adm .fx-cls-rd b{white-space:nowrap;line-height:1.08;font-size:clamp(15px,calc((100cqi - 44px - var(--rd) - 12px) / (var(--nl,10) * .62)),26px)}
+.adm .fx-cls-rd .fx-cls-roundel{width:var(--rd);height:var(--rd);flex:none;border-radius:50%;display:block}
 .adm .fx-cls-rd .fx-cls-when{margin-top:auto;color:var(--muted);font-size:14.5px;font-weight:500}
 .adm .fx-cls-rd em{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
-@media (max-width:520px){.adm .fx-cls-rd .fx-cls-roundel{width:72px;height:72px}.adm .fx-cls-rd b{font-size:22px}}
+

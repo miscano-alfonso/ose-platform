@@ -13,7 +13,7 @@ export const stickerOf = (g: { is_full?: boolean; label?: string | null; label_t
 
 // The subject roundels (files in public/roundels, from the OSE "Roundels" Drive folder; 500px versions from 20 Nov, plus Computing).
 const ROUNDEL: [RegExp, string][] = [
-  [/english/i, "OSE English Roundel.png"],
+  [/english|literature/i, "OSE English Roundel.png"],   // 5 Dec: "Literature" (a short name) is English too
   [/french|spanish|german|italian|latin|language/i, "OSE Language Roundel.png"],
   [/math/i, "OSE Maths Roundel.png"],
   [/science|biology|chemistry|physics/i, "OSE Science Roundel.png"],
@@ -29,7 +29,7 @@ export const roundelSrc = (subject: string, demo = false) => demo ? "/osedtech/d
 
 /** Each subject's roundel colour and word (from the image files): used for colours, and as text where there's no image. */
 const FACE: [RegExp, string, string][] = [
-  [/english/i, "#008cdb", "English"], [/french|spanish|german|italian|latin|language/i, "#a7dd63", "Languages"], [/math/i, "#14af7c", "Maths"],
+  [/english|literature/i, "#008cdb", "English"], [/french|spanish|german|italian|latin|language/i, "#a7dd63", "Languages"], [/math/i, "#14af7c", "Maths"],
   [/science|biology|chemistry|physics/i, "#cdc100", "Science"], [/geography/i, "#ff914d", "Geography"], [/history/i, "#804ac2", "History"],
   [/business/i, "#9fb4cd", "Business"], [/economics/i, "#506fa6", "Economics"], [/media/i, "#cf65a6", "Media"], [/religio/i, "#cf65a6", "Religion"],
   [/computing|computer|\bict\b/i, "#0cc0df", "Computing"],

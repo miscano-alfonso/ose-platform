@@ -68,7 +68,7 @@ export default async function StudentHome() {
             <span className="dot" style={{ background: w.colour }} /><div className="t"><b>{w.title}</b><span>{w.class} · {dueText(w.due_at)}</span></div><WorkPill w={w} /></Row>; })}
           {todo.length > 5 && <Link className="dx-more" href="/student/assignments">{todo.length - 5} more →</Link>}</div>}</section> },
     // 5 Dec (Alfonso: "make the courses look like they do on the website, ie use the roundel")
-    { id: "classes", title: "My classes", size: "full", node: <div className="fx-tiles">{h.classes.map((c) => <Link key={c.group_id} href={`/student/class/${c.group_id}`} className="fx-cls fx-cls-rd c4" style={{ ["--c" as string]: c.colour }}>
+    { id: "classes", title: "My classes", size: "full", node: <div className="fx-tiles" style={{ ["--nl" as string]: Math.max(6, ...h.classes.map((c) => c.subject.length), ...ones.map((o) => (o.subject ?? "My 1:1").length)) }}>{h.classes.map((c) => <Link key={c.group_id} href={`/student/class/${c.group_id}`} className="fx-cls fx-cls-rd c4" style={{ ["--c" as string]: c.colour }}>
         <span className="fx-cls-top"><span className="fx-cls-name"><small>{c.level}</small><b>{c.subject}</b></span><Roundel subject={c.subject} className="fx-cls-roundel" size={96} /></span>
         {c.invited && <em>Accept your Classroom invitation</em>}
         <span className="fx-cls-when">{c.next ? `Next: ${dlong(c.next)} ${hm(c.next)}` : c.slots ?? "Times to follow"}</span></Link>)}
