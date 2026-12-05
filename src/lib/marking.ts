@@ -65,7 +65,7 @@ export async function markingSubmissions(teacherUserId: string): Promise<MarkSub
 
 /** 26 Nov: everyone booked on the class for each piece of work, with where they are: handed in (to mark), marked
  *  (returned), or not handed in. For the Marking page's "2/6 handed in" and its full list of students. */
-export type RosterRow = { cw: string; sid: string | null; studentId: string; student: string; state: "to_mark" | "marked" | "sent_back" | "not_in" | "late_skipped"; late: boolean; turnedIn: string | null; link: string | null; pct: number | null;
+export type RosterRow = { cw: string; sid: string | null; studentId: string; student: string; state: "to_mark" | "marked" | "sent_back" | "not_in" | "late_skipped"; late: boolean; daysLate: number | null; turnedIn: string | null; link: string | null; pct: number | null;
   content: "files" | "answer" | "template_only" | "none" | null; photo: string | null };
 export async function markingRoster(cwIds: string[]): Promise<RosterRow[]> {
   if (!cwIds.length) return [];
@@ -73,6 +73,7 @@ export async function markingRoster(cwIds: string[]): Promise<RosterRow[]> {
       case when s.state = 'turned_in' and s.late_dismissed_at is not null then 'late_skipped' when s.state = 'turned_in' then 'to_mark' when s.state = 'returned' and s.points is null and c.max_points is not null then 'sent_back'
         when s.state = 'returned' then 'marked' else 'not_in' end as state,
       coalesce(s.late, false) as late, s.turned_in_at::text as "turnedIn", s.link, s.content, s.photo_check as photo,
+      case when s.late and c.due_at is not null and s.turned_in_at is not null then greatest(1, ceil(extract(epoch from (s.turned_in_at - c.due_at)) / 86400))::int end as "daysLate",
       case when s.points is not null and c.max_points > 0 then round(s.points / c.max_points * 100)::int end as pct
     from classroom_coursework c join enrolments e on e.group_id = c.group_id and e.status in ('active', 'pending') and not e.is_taster
       join students st on st.id = e.student_id
