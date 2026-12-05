@@ -347,15 +347,23 @@ export async function studentHome(studentId: string) {
 }
 export async function studentClass(studentId: string, groupId: string) {
   return withSchool(async (q) => {
-    const g = (await q<{ subject: string; level: string; teacher: string | null; meet: string | null; slots: string | null }>(`select coalesce(sj.short_name, sj.name) as subject, l.name as level, u.name as teacher, g.meet_url as meet, ${SLOTS} as slots
+    const g = (await q<{ subject: string; level: string; teacher: string | null; meet: string | null; slots: string | null; course: string | null }>(`select coalesce(sj.short_name, sj.name) as subject, l.name as level, u.name as teacher, g.meet_url as meet, ${SLOTS} as slots, g.google_course_id as course
       from course_groups g join enrolments x on x.group_id = g.id and x.student_id = $1 and x.status = 'active' join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
       left join teachers t on t.id = g.teacher_id left join users u on u.id = t.user_id where g.id = $2`, [studentId, groupId]))[0];
     if (!g) return null;
     return {
       g,
-      lessons: await q<{ date: string; time: string; ends: string; status: string; mark: string | null }>(`select e.lesson_date::text as date, to_char(s.starts_at,'HH24:MI') as time, to_char(s.ends_at,'HH24:MI') as ends, e.status::text,
-          (select m.mark::text from attendance_marks m where m.lesson_event_id = e.id and m.student_id = $1) as mark
-        from lesson_events e join lesson_slots s on s.id = e.slot_id where e.group_id = $2 and e.term_id = ${TERM_NOW} and e.status <> 'cancelled' order by e.lesson_date, s.starts_at`, [studentId, groupId]),
+      // 5 Dec (Alfonso): each lesson links to the teacher's Classroom post for it (work whose title says "Lesson n", n = the
+      // lesson's number this term), else to the class in Classroom
+      lessons: await q<{ date: string; time: string; ends: string; status: string; mark: string | null; post: string | null }>(`with ev as (
+          select e.id, e.lesson_date, s.starts_at, s.ends_at, e.status, t.starts_on, row_number() over (order by e.lesson_date, s.starts_at) as n
+          from lesson_events e join lesson_slots s on s.id = e.slot_id join terms t on t.id = e.term_id
+          where e.group_id = $2 and e.term_id = ${TERM_NOW} and e.status <> 'cancelled')
+        select ev.lesson_date::text as date, to_char(ev.starts_at,'HH24:MI') as time, to_char(ev.ends_at,'HH24:MI') as ends, ev.status::text,
+          (select m.mark::text from attendance_marks m where m.lesson_event_id = ev.id and m.student_id = $1) as mark,
+          (select c.link from classroom_coursework c where c.group_id = $2 and c.link is not null and coalesce(c.posted_at, c.created_at) >= ev.starts_on
+            and c.title ~* ('lesson\\s*0*' || ev.n || '([^0-9]|$)') order by coalesce(c.posted_at, c.created_at) desc limit 1) as post
+        from ev order by ev.lesson_date, ev.starts_at`, [studentId, groupId]),
       work: await q<{ title: string; due_at: string | null; link: string | null; status: string; points: number | null; max: number | null; content: string | null; photo_check: string | null; not_marked_late: boolean }>(`select title, due_at::text, link, parent_status as status, points::float, max_points::float as max, content, photo_check, coalesce(not_marked_late, false) as not_marked_late
         from student_assignments where student_id = $1 and group_id = $2 order by due_at desc nulls last limit 30`, [studentId, groupId]),
       classmates: (await q<{ first: string }>(`select s.first_name as first from enrolments x join students s on s.id = x.student_id where x.group_id = $1 and x.status = 'active' and not x.is_taster and s.id <> $2 order by s.first_name`, [groupId, studentId])).map((r) => r.first),

@@ -2368,3 +2368,8 @@ html:has(.adm[data-theme=dark]),html:has(.adm[data-theme=dark]) body{background:
 .adm .side .nav.sf-site{display:grid;margin-top:0}
 .adm .side .sf-row.sf-one{flex-wrap:nowrap;gap:8px}
 .adm .side .sf-row.sf-note{justify-content:flex-start}
+/* 5 Dec (Alfonso): list rows that are links (a student's work and lessons) tint on hover */
+.adm a.li.li-link{color:inherit;text-decoration:none;border-radius:10px;margin-left:-10px;margin-right:-10px;padding-left:10px;padding-right:10px;transition:background-color .12s}
+.adm a.li.li-link:hover,.adm a.li.li-link:focus-visible{background:var(--hover)}
+.adm a.li.li-link:hover b{text-decoration:underline}
+.adm .li + a.li.li-link,.adm a.li.li-link + .li{border-top:1px solid var(--line)}
