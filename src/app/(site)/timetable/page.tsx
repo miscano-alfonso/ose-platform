@@ -10,7 +10,7 @@ export default async function Timetable({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const all = (await getCourses()).filter((c) => !c.is_next);
   const levels = [...new Set(all.map((c) => c.level))];
-  const lessons: Lesson[] = all.filter((c) => c.shows_times).flatMap((c) => (c.slots || []).map((s) => ({ d: s.d, t: s.t, mins: 45, subject: c.subject, level: c.level,
+  const lessons: Lesson[] = all.filter((c) => c.shows_times).flatMap((c) => (c.slots || []).map((s) => ({ d: s.d, t: s.t, mins: 45, subject: c.subject, short: c.short_subject || c.subject, level: c.level,
     colour: c.colour, href: `/courses/${c.page_slug}`, teacher: c.teacher })));
   const soon = all.filter((c) => !c.shows_times);
   const lv = levels.includes(sp.level || "") ? sp.level! : null;

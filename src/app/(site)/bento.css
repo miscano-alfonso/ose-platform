@@ -395,7 +395,7 @@ body:has(.bh-home,.s-phead){background:transparent}
 .wk-day h3{margin:0 0 12px;font-size:15px;height:28px;font-weight:600}
 .wk-col{position:relative;border-radius:12px;background-image:linear-gradient(var(--b-line) 1px,transparent 1px)}
 .wk-blk{position:absolute;padding:6px 10px;border-radius:10px;background:color-mix(in srgb,var(--c) 18%,var(--b-inset));border-left:4px solid var(--c);color:var(--b-ink);text-decoration:none;font-size:12.5px;line-height:1.2;overflow:hidden;display:grid;align-content:start;gap:2px}
-.wk-blk b{font-size:13.5px;line-height:1.15}.wk-blk span{color:var(--b-muted)}
+.wk-blk b{font-size:13.5px;line-height:1.15;overflow-wrap:anywhere;min-width:0}.wk-blk span{color:var(--b-muted)}
 .wk-blk:hover,.wk-blk:focus-visible{background:#68bbe4;color:#050f2d;z-index:2}.wk-blk:hover span,.wk-blk:focus-visible span{color:#050f2d}
 .wk-col{background-image:none}
 .wk-line{position:absolute;left:0;right:0;border-top:1px dashed var(--b-line)}
