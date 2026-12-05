@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { lateNotMarkedAction } from "../../(staff)/teacher/marking/actions";
 import { markingOverview, markingCounts, countdown, tone, TURNAROUND_DAYS, REMIND_DAYS, type MarkItem } from "@/lib/marking";
 import { dayMonth } from "@/lib/format";
 
@@ -9,7 +10,7 @@ const PILL = { ok: "good", warn: "warn", bad: "bad" } as const;
 // Admin → Marking (27 Nov, Alfonso: "like teachers, admin needs an overview of all markings, so we can keep tabs"):
 // every teacher's hand-ins still to mark and return in Google Classroom, most behind first, with what each has marked
 // in the last 30 days and how much of it inside the 7-day turnaround. Marking itself stays in Classroom.
-export default async function AdminMarking({ searchParams }: { searchParams: Promise<{ t?: string }> }) {
+export default async function AdminMarking({ searchParams }: { searchParams: Promise<{ t?: string; ok?: string; err?: string }> }) {
   const sp = await searchParams;
   const { teachers, queue, resolved } = await markingOverview();
   const counts = await markingCounts(queue.map((m) => m.cw));
@@ -24,11 +25,15 @@ export default async function AdminMarking({ searchParams }: { searchParams: Pro
       <span className="t"><b>{m.link ? <a href={m.link} target="_blank" rel="noopener">{m.title}</a> : m.title}</b>
         <span>{m.cls} · {m.toMark} to mark{m.late ? <> (<b className="mk-late">{m.late} late</b>)</> : ""}{m.empty ? <> · <b className="mk-empty">{m.empty} with nothing attached</b></> : ""} · return by {dayMonth(m.deadline.slice(0, 10))}</span></span>
       {c && c.total > 0 && <span className="mk-count">{c.handed}/{c.total} handed in</span>}
-      <span className={`pill ${PILL[tone(m.daysLeft)]}`}>{countdown(m.daysLeft)}</span></li>; };
+      <span className={`pill ${PILL[tone(m.daysLeft)]}`}>{countdown(m.daysLeft)}</span>
+      {/* 5 Dec (Alfonso): admins can skip the late hand-ins too (put back from the teacher's Marking page) */}
+      {m.late > 0 && <form action={lateNotMarkedAction}><input type="hidden" name="cw" value={m.cw} /><input type="hidden" name="on" value="1" /><input type="hidden" name="back" value="admin" />{sp.t && <input type="hidden" name="t" value={sp.t} />}
+        <button className="abtn sm" type="submit" title="Those late hand-ins leave the marking list; the student and parent see “Not marked: handed in late”">Don’t mark the {m.late} late</button></form>}</li>; };
   return <>
     <div className="top"><div><h1>Marking</h1>
       <div className="sub">Every teacher’s work still to mark · teachers mark and return it in Google Classroom within {TURNAROUND_DAYS} days of its due date</div></div></div>
 
+    {sp.ok && <p className="note msg">{sp.ok}</p>}{sp.err && <p className="note msg bad">{sp.err}</p>}
     <div className="dx-mini am-tiles">
       <a href="#teachers"><b>{toMark}</b><span>students’ hand-ins waiting to be marked</span></a>
       <a href="#teachers" className={overdue ? "bad" : undefined}><b>{overdue}</b><span>to mark past the 7-day marking deadline</span></a>

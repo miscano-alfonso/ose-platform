@@ -23,7 +23,7 @@ export async function markingQueue(teacherUserId: string | null = null, qq?: Q):
     from classroom_submissions s join classroom_coursework c on c.id = s.coursework_id join course_groups g on g.id = c.group_id
       join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id join students st on st.id = s.student_id
       left join teachers t on t.id = g.teacher_id left join users u on u.id = t.user_id
-    where s.state = 'turned_in' and coalesce(c.due_at, s.turned_in_at) is not null and ($1::uuid is null or t.user_id = $1)
+    where s.state = 'turned_in' and s.late_dismissed_at is null and coalesce(c.due_at, s.turned_in_at) is not null and ($1::uuid is null or t.user_id = $1)
       and ${LIVE_SQL}
       and exists (select 1 from enrolments e where e.group_id = g.id and e.student_id = s.student_id and e.status in ('active', 'pending'))
     group by c.id, c.title, c.link, g.id, l.name, coalesce(sj.short_name, sj.name), t.user_id, u.name, u.email
@@ -53,7 +53,7 @@ export async function markingSubmissions(teacherUserId: string): Promise<MarkSub
     from classroom_submissions s join classroom_coursework c on c.id = s.coursework_id join course_groups g on g.id = c.group_id
       join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id join students st on st.id = s.student_id
       join teachers t on t.id = g.teacher_id
-    where s.state = 'turned_in' and t.user_id = $1
+    where s.state = 'turned_in' and s.late_dismissed_at is null and t.user_id = $1
       and ${LIVE_SQL}
       and exists (select 1 from enrolments e where e.group_id = g.id and e.student_id = s.student_id and e.status in ('active', 'pending'))
     order by s.turned_in_at nulls last, st.last_name`, [teacherUserId])).catch(() => []);
@@ -61,12 +61,12 @@ export async function markingSubmissions(teacherUserId: string): Promise<MarkSub
 
 /** 26 Nov: everyone booked on the class for each piece of work, with where they are: handed in (to mark), marked
  *  (returned), or not handed in. For the Marking page's "2/6 handed in" and its full list of students. */
-export type RosterRow = { cw: string; studentId: string; student: string; state: "to_mark" | "marked" | "sent_back" | "not_in"; late: boolean; turnedIn: string | null; link: string | null; pct: number | null;
+export type RosterRow = { cw: string; sid: string | null; studentId: string; student: string; state: "to_mark" | "marked" | "sent_back" | "not_in" | "late_skipped"; late: boolean; turnedIn: string | null; link: string | null; pct: number | null;
   content: "files" | "answer" | "template_only" | "none" | null; photo: string | null };
 export async function markingRoster(cwIds: string[]): Promise<RosterRow[]> {
   if (!cwIds.length) return [];
-  return withSchool((q) => q<RosterRow>(`select c.id as cw, st.id as "studentId", st.first_name || ' ' || st.last_name as student,
-      case when s.state = 'turned_in' then 'to_mark' when s.state = 'returned' and s.points is null and c.max_points is not null then 'sent_back'
+  return withSchool((q) => q<RosterRow>(`select c.id as cw, s.id as sid, st.id as "studentId", st.first_name || ' ' || st.last_name as student,
+      case when s.state = 'turned_in' and s.late_dismissed_at is not null then 'late_skipped' when s.state = 'turned_in' then 'to_mark' when s.state = 'returned' and s.points is null and c.max_points is not null then 'sent_back'
         when s.state = 'returned' then 'marked' else 'not_in' end as state,
       coalesce(s.late, false) as late, s.turned_in_at::text as "turnedIn", s.link, s.content, s.photo_check as photo,
       case when s.points is not null and c.max_points > 0 then round(s.points / c.max_points * 100)::int end as pct
@@ -90,15 +90,18 @@ export async function markingCounts(cwIds: string[]): Promise<Map<string, { hand
 
 /** 27 Nov (Alfonso): the Marking page's Archived list: handed-in work still not marked that is from an earlier term, or
  *  that the teacher resolved (chose not to mark). */
-export type ArchItem = { cw: string; title: string; cls: string; toMark: number; due: string | null; resolvedAt: string | null; note: string | null };
+export type ArchItem = { cw: string; title: string; cls: string; toMark: number; due: string | null; resolvedAt: string | null; note: string | null; lateSkipped: number; live: boolean };
 export async function markingArchive(teacherUserId: string): Promise<ArchItem[]> {
   return withSchool((q) => q<ArchItem>(`select c.id as cw, c.title, l.name || ' ' || coalesce(sj.short_name, sj.name) as cls,
-      count(s.id) filter (where s.state = 'turned_in')::int as "toMark", c.due_at::text as due, c.resolved_at::text as "resolvedAt", c.resolved_note as note
+      count(s.id) filter (where s.state = 'turned_in')::int as "toMark", c.due_at::text as due, c.resolved_at::text as "resolvedAt", c.resolved_note as note,
+      count(s.id) filter (where s.state = 'turned_in' and s.late_dismissed_at is not null)::int as "lateSkipped", (${LIVE_SQL}) as live
     from classroom_coursework c join course_groups g on g.id = c.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
       join teachers t on t.id = g.teacher_id left join classroom_submissions s on s.coursework_id = c.id
-    where t.user_id = $1 and (c.resolved_at is not null or coursework_earlier_term(c.title, coalesce(c.due_at, c.created_at)))
+    where t.user_id = $1
     group by c.id, l.name, sj.short_name, sj.name
-    having c.resolved_at is not null or count(s.id) filter (where s.state = 'turned_in') > 0
+    -- 5 Dec: also work whose late hand-ins the teacher chose not to mark (so they can be put back)
+    having (c.resolved_at is not null or coursework_earlier_term(c.title, coalesce(c.due_at, c.created_at))) and (c.resolved_at is not null or count(s.id) filter (where s.state = 'turned_in') > 0)
+      or count(s.id) filter (where s.state = 'turned_in' and s.late_dismissed_at is not null) > 0
     order by coalesce(c.resolved_at, c.due_at) desc nulls last limit 200`, [teacherUserId])).catch(() => []);
 }
 /** Resolve a piece of work (won't be marked), or put it back on the list. Only the class's teacher (or an admin). */
@@ -156,8 +159,23 @@ export async function markingOverview(): Promise<{ teachers: TeacherMarking[]; q
 /** The admin menu's Marking badge: students' hand-ins past their marking deadline, across the school (5 Dec: hand-ins, not pieces). */
 export async function overdueMarkingCount(): Promise<number> {
   const r = await withSchool((q) => q<{ n: number }>(`select coalesce(sum(x.k), 0)::int as n from (select c.id, count(*) as k from classroom_submissions s join classroom_coursework c on c.id = s.coursework_id
-      where s.state = 'turned_in' and ${LIVE_SQL} and coalesce(c.due_at, s.turned_in_at) is not null
+      where s.state = 'turned_in' and s.late_dismissed_at is null and ${LIVE_SQL} and coalesce(c.due_at, s.turned_in_at) is not null
         and exists (select 1 from enrolments e where e.group_id = c.group_id and e.student_id = s.student_id and e.status in ('active', 'pending'))
       group by c.id having min(coalesce(c.due_at, s.turned_in_at)) + make_interval(days => $1) < now()) x`, [TURNAROUND_DAYS])).catch(() => [{ n: 0 }]);
   return r[0]?.n ?? 0;
+}
+
+/** 5 Dec (Alfonso): a late hand-in the teacher (or an admin) won't mark, or put back on the list. `ids`: hand-ins
+ *  (classroom_submissions), or every late hand-in of a piece of work with `cw`. Only late, handed-in work; only the class's
+ *  teacher or an admin. Returns how many changed. */
+export async function setLateNotMarked(userId: string, on: boolean, ref: { ids?: string[]; cw?: string }): Promise<number> {
+  const ids = (ref.ids ?? []).filter((x) => /^[0-9a-f-]{36}$/.test(x)), cw = ref.cw && /^[0-9a-f-]{36}$/.test(ref.cw) ? ref.cw : null;
+  if (!ids.length && !cw) return 0;
+  const r = await withSchool((q) => q(`update classroom_submissions s set late_dismissed_at = case when $3 then now() end, late_dismissed_by = case when $3 then $4::uuid end
+    from classroom_coursework c join course_groups g on g.id = c.group_id
+    where c.id = s.coursework_id and s.state = 'turned_in' and coalesce(s.late, false)
+      and (s.id = any($1::uuid[]) or c.id = $2::uuid) and (s.late_dismissed_at is null) = $3
+      and (exists (select 1 from teachers t where t.id = g.teacher_id and t.user_id = $4) or exists (select 1 from users u where u.id = $4 and u.role = 'school_admin'))
+    returning s.id`, [ids, cw, on, userId])).catch(() => []);
+  return r.length;
 }

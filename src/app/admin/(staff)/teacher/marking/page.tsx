@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireViewer } from "@/lib/auth";
 import { markingQueue, markingSubmissions, markingRoster, markingArchive, countdown, tone, TURNAROUND_DAYS, type MarkItem, type MarkSub, type RosterRow, type ArchItem } from "@/lib/marking";
-import { resolveWorkAction } from "./actions";
+import { lateNotMarkedAction, resolveWorkAction } from "./actions";
 import { dm } from "../fmt";
 import * as P from "@/lib/past-papers";
 import { paperDelayAction, paperReturnAction } from "../../../papers-actions";
@@ -19,24 +19,29 @@ const Pill = ({ m }: { m: MarkItem }) => <span className={`pill ${PILL[tone(m.da
 // 26 Nov: each piece shows "2/6 handed in", and opens to every student on the class: to mark (handed in, with Open in
 // Classroom), marked (returned, with the mark) and not handed in yet.
 function Piece({ m, subs, roster, showClass }: { m: MarkItem; subs: MarkSub[]; roster: RosterRow[]; showClass: boolean }) {
-  const handed = roster.filter((r) => r.state === "to_mark" || r.state === "marked").length, total = roster.length;
+  const handed = roster.filter((r) => r.state === "to_mark" || r.state === "marked" || r.state === "late_skipped").length, total = roster.length;
   const group = (state: RosterRow["state"], label: string) => { const rows = roster.filter((r) => r.state === state); if (!rows.length) return null;
     return <><li className={`mk-grp ${state}`}>{label} · {rows.length}</li>{rows.map((r) => { const link = r.link;
       return <li key={r.studentId} className={`mk-st ${state}${state === "not_in" ? " mk-not" : ""}`}>
-        <span className="mk-who"><b>{r.student}</b><span>{state === "not_in" ? (r.content === "none" ? `Handed in${r.turnedIn ? ` ${dm(r.turnedIn)}` : ""} with nothing attached` : "Not handed in") : state === "sent_back" ? "Returned without a mark, to redo" : r.turnedIn ? `Handed in ${dm(r.turnedIn)}` : "Handed in"}</span>
-          {r.late && state !== "not_in" && <span className="pill warn">Late</span>}{state === "marked" && r.pct != null && <span className="pill good">{r.pct}%</span>}
+        <span className="mk-who"><b>{r.student}</b><span>{state === "late_skipped" ? `Handed in late${r.turnedIn ? ` ${dm(r.turnedIn)}` : ""}: not being marked` : state === "not_in" ? (r.content === "none" ? `Handed in${r.turnedIn ? ` ${dm(r.turnedIn)}` : ""} with nothing attached` : "Not handed in") : state === "sent_back" ? "Returned without a mark, to redo" : r.turnedIn ? `Handed in ${dm(r.turnedIn)}` : "Handed in"}</span>
+          {r.late && state !== "not_in" && state !== "late_skipped" && <span className="pill warn">Late</span>}{state === "late_skipped" && <span className="pill mute">Not marked: late</span>}{state === "marked" && r.pct != null && <span className="pill good">{r.pct}%</span>}
           {/* 27 Nov (Alfonso): handed in with nothing in it */}
           {(r.photo === "sideways" || r.photo === "upside_down") && state === "to_mark" && <span className="pill warn" title="The photo they handed in looks the wrong way round. They’ve been emailed to turn it and hand it in again.">Photo {r.photo === "sideways" ? "sideways" : "upside down"} · asked to redo</span>}
           {r.content === "none" && <span className="pill bad" title="They pressed Hand in in Classroom with no file, link or answer attached, so it counts as missing. Return it in Classroom so they can hand it in again.">Counts as missing</span>}
           {state !== "not_in" && r.content === "template_only" && <span className="pill mute" title="Only the copy of your file that Classroom made for them is attached. Open it to check they’ve written in it.">Only your template copy</span>}</span>
         {state !== "not_in" && (link ? <a className="abtn sm" href={link} target="_blank" rel="noopener">Open in Classroom</a> : m.link && <a className="abtn sm" href={m.link} target="_blank" rel="noopener">Open in Classroom</a>)}
+        {/* 5 Dec (Alfonso): a late hand-in the teacher won't mark, or put back */}
+        {r.sid && ((state === "to_mark" && r.late) || state === "late_skipped") && <form action={lateNotMarkedAction}><input type="hidden" name="sid" value={r.sid} /><input type="hidden" name="on" value={state === "to_mark" ? "1" : "0"} />
+          <button className="abtn sm" type="submit" title={state === "to_mark" ? "It leaves your marking list; the student and parent see “Not marked: handed in late”" : "Put it back on your marking list"}>{state === "to_mark" ? "Don’t mark (late)" : "Mark it after all"}</button></form>}
       </li>; })}</>; };
   return <details className="mk-piece">
     <summary><div className="t"><b>{m.title}</b><span>{showClass ? `${m.cls} · ` : ""}{m.toMark} to mark{m.late || m.empty ? <> ({[m.late && <b key="l" className="mk-late">{m.late} late</b>, m.empty && <b key="e" className="mk-empty">{m.empty} with nothing attached</b>].filter(Boolean).flatMap((x, i) => i ? [", ", x] : [x])})</> : ""} · return by {dm(m.deadline)}</span></div>
       {total > 0 && <span className="mk-count" title="Students who have handed it in, out of everyone on the class">{handed}/{total} handed in</span>}<Pill m={m} /></summary>
-    <ul className="mk-subs">{total ? <>{group("to_mark", "To mark")}{group("marked", "Marked")}{group("sent_back", "Sent back to redo")}{group("not_in", "Not handed in yet")}</>
+    <ul className="mk-subs">{total ? <>{group("to_mark", "To mark")}{group("late_skipped", "Handed in late, not being marked")}{group("marked", "Marked")}{group("sent_back", "Sent back to redo")}{group("not_in", "Not handed in yet")}</>
       : subs.map((x) => <li key={x.sid}><span className="mk-who"><b>{x.student}</b><span>{x.turnedIn ? `Handed in ${dm(x.turnedIn)}` : "Handed in"}</span></span></li>)}</ul>
     {m.link && <p className="mk-all"><a href={m.link} target="_blank" rel="noopener">All hand-ins for this work in Classroom ↗</a></p>}
+    {m.late > 0 && <form action={lateNotMarkedAction} className="mk-resolve"><input type="hidden" name="cw" value={m.cw} /><input type="hidden" name="on" value="1" />
+      <span className="muted">{m.late} handed in late.</span><button className="abtn sm" type="submit">Don’t mark the late {m.late === 1 ? "one" : `${m.late}`}</button></form>}
     {/* 27 Nov (Alfonso): not marking this one? Resolve it: it leaves the list (and the reminders), and can be put back */}
     <form action={resolveWorkAction} className="mk-resolve"><input type="hidden" name="cw" value={m.cw} /><input type="hidden" name="on" value="1" />
       <span className="muted">Not marking this one?</span>
@@ -113,10 +118,12 @@ function Papers({ papers }: { papers: P.PaperJob[] }) {
 // 27 Nov (Alfonso): handed-in work from an earlier term that wasn't marked, and work the teacher resolved
 function Archived({ items }: { items: ArchItem[] }) {
   return <details className="card mk-card mk-arch"><summary><h2 style={{ display: "inline", margin: 0 }}>Archived</h2> <span className="muted">· {items.length} piece{items.length === 1 ? "" : "s"} of work, off your list</span></summary>
-    <p className="cs">Work from an earlier term that wasn’t marked, and work you chose not to mark. Nothing here counts towards your marking or sends reminders.</p>
-    <ul className="mk-arch-list">{items.map((a) => <li key={a.cw}><div className="t"><b>{a.title}</b><span>{a.cls}{a.toMark ? ` · ${a.toMark} handed in, not marked` : ""}{a.due ? ` · due ${dm(a.due)}` : ""}</span></div>
+    <p className="cs">Work from an earlier term that wasn’t marked, work you chose not to mark, and late hand-ins you’re not marking. Nothing here counts towards your marking or sends reminders.</p>
+    <ul className="mk-arch-list">{items.map((a) => <li key={a.cw}><div className="t"><b>{a.title}</b><span>{a.cls}{a.live && a.lateSkipped ? ` · ${a.lateSkipped} handed in late, not marked` : a.toMark ? ` · ${a.toMark} handed in, not marked` : ""}{a.due ? ` · due ${dm(a.due)}` : ""}</span></div>
       {a.resolvedAt ? <><span className="pill mute" title={a.note ?? undefined}>Resolved{a.note ? `: ${a.note}` : ""}</span>
         <form action={resolveWorkAction}><input type="hidden" name="cw" value={a.cw} /><input type="hidden" name="on" value="0" /><button className="abtn sm" type="submit">Put back</button></form></>
+        : a.live && a.lateSkipped ? <><span className="pill mute">Not marked: late</span>
+        <form action={lateNotMarkedAction}><input type="hidden" name="cw" value={a.cw} /><input type="hidden" name="on" value="0" /><button className="abtn sm" type="submit">Mark {a.lateSkipped === 1 ? "it" : "them"} after all</button></form></>
         : <span className="pill mute">Earlier term</span>}</li>)}</ul>
   </details>;
 }
