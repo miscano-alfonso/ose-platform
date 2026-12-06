@@ -72,9 +72,9 @@ export async function setRunStatus(actorId: string, runId: string, to: "approved
 }
 
 // ---------- the prototype's Payroll view: one term at a time ----------
-export const RATE = (lvl: string, tch: string, d: string) => `coalesce(
-  (select r.rate_pence from pay_rates r where r.level_id = ${lvl} and r.teacher_id = ${tch} and r.valid_from <= ${d} order by r.valid_from desc limit 1),
-  (select r.rate_pence from pay_rates r where r.level_id = ${lvl} and r.teacher_id is null and r.valid_from <= ${d} order by r.valid_from desc limit 1), 0)`;
+// 6 Dec: one rule, in the database (db/149 lesson_pay_pence): the teacher's own rate, else the level's rate; a class
+// marked "Taught as a 1:1" pays the 1:1 rate for its level instead. Every caller has the class as \`g\` (course_groups).
+export const RATE = (_lvl: string, tch: string, d: string, grp = "g.id") => `coalesce(lesson_pay_pence(${grp}, ${tch}, ${d}), 0)`;
 export type PayTermOpt = { id: string; number: number; name: string; starts_on: string; ends_on: string; pay_date: string; run_id: string | null; status: string | null };
 export type PayRow = { teacher_id: string; teacher: string; lessons: number; taught: number; by_level: Record<string, number>; lesson_pay: number; extras: number; extras_pay: number; adj: number; adj_note: string | null; gross: number; line_id: string | null };
 type Q = <T = Record<string, unknown>>(s: string, p?: unknown[]) => Promise<T[]>;

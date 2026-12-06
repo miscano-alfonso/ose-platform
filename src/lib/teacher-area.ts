@@ -166,13 +166,13 @@ export type PayItems = {
 export async function myPayItems(userId: string): Promise<Record<string, PayItems>> {
   return withSchool(async (q) => {
     const lessons = await q<{ term_id: string; cls: string; level: string; cover: boolean; n: number; taught: number; rate: number; pay: number }>(`
-      select e.term_id, l.name || ' ' || coalesce(sj.short_name, sj.name) as cls, l.name as level, (e.teacher_id is distinct from s.teacher_id) as cover,
+      select e.term_id, l.name || ' ' || coalesce(sj.short_name, sj.name) || case when g.pay_as_one then ' · 1:1' else '' end as cls, l.name as level, (e.teacher_id is distinct from s.teacher_id) as cover,
         count(*)::int as n, count(*) filter (where e.status = 'taught')::int as taught, ${RATE("g.level_id", "e.teacher_id", "e.lesson_date")}::int as rate,
         sum(${RATE("g.level_id", "e.teacher_id", "e.lesson_date")})::int as pay
       from lesson_events e join course_groups g on g.id = e.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
         left join lesson_slots s on s.id = e.slot_id
       where e.teacher_id = ${ME} and e.status <> 'cancelled' and e.term_id in (select id from terms where academic_year_id = ${YEAR_NOW})
-      group by e.term_id, l.sort_order, l.name, coalesce(sj.short_name, sj.name), 4, 7 order by l.sort_order, coalesce(sj.short_name, sj.name), 4`, [userId]);
+      group by e.term_id, l.sort_order, l.name, coalesce(sj.short_name, sj.name), g.pay_as_one, 4, 7 order by l.sort_order, coalesce(sj.short_name, sj.name), 4`, [userId]);
     // 1:1s and workshops, each paid with the term that ends next after it (as teacher_term_extras)
     const extras = await q<{ term_id: string; at: string; kind: "1:1" | "workshop"; what: string; minutes: number; status: string; pay: number }>(`
       with x as (

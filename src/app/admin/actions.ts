@@ -157,6 +157,8 @@ export async function updateGroupAction(f: FormData) {
     if (f.has("waitlist_threshold")) { const raw = str(f, "waitlist_threshold", 3), n = raw === "" ? def.threshold : Number(raw);
       if (Number.isInteger(n) && n >= 1 && n <= 99) { await q(`update course_groups set waitlist_threshold = $2, threshold_custom = $3 where id = $1`, [id, n, raw !== "" && n !== def.threshold]); await q(`select waitlist_recheck($1)`, [id]); } }
     if (f.has("trial_on_form") && f.get("trial") !== "1") await q(`select waitlist_recheck($1, true)`, [id]);   // unticking Trial opens it now: the waiting list gets its head start first
+    // 6 Dec: a class taught as a 1:1 (one student): its teacher is paid the 1:1 rate for the level (db/149)
+    if (f.has("one_on_form")) await q(`update course_groups set pay_as_one = $2 where id = $1`, [id, f.get("pay_as_one") === "1"]);
     if (f.has("trial_on_form")) await q(`update course_groups set trial = $2, trial_ended_at = case when trial and not $2 then now() when $2 then null else trial_ended_at end where id = $1`, [id, f.get("trial") === "1"]);
     // 26 Nov: the class's Google Classroom: a classroom.google.com link (its /c/<id> part is the course id in base64) or the number
     if (f.has("classroom")) {
