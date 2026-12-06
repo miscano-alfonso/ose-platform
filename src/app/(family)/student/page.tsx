@@ -75,8 +75,9 @@ export default async function StudentHome() {
         {ones.map((o) => <Link key={o.id} href={`/student/one/${o.id}`} className="fx-cls fx-cls-rd c4" style={{ ["--c" as string]: "#8494c2" }}>
           <span className="fx-cls-top"><span className="fx-cls-name"><small>1:1</small><b>{o.subject ?? "My 1:1"}</b></span><Roundel subject={o.subject ?? ""} className="fx-cls-roundel" size={96} /></span>
           <span className="fx-cls-when">{one && one.subject === o.subject ? `Next: ${dlong(one.at)} ${hm(one.at)}` : `With ${o.teacher}`}</span></Link>)}</div> },
-    { id: "chat", title: "Chat", node: <section className="dx-card c4"><header><h2>Chat</h2>{!chatOff && <Link className="dx-more" href="/student/chat">Open →</Link>}</header>
-        <div className="fx-ringv"><Ico d={IC.chat} /><span>{chatOff ? "Chat is off. Ask your parent to turn it on." : h.me.chat_access === "class" ? "Talk with your classes and teachers." : "Talk with your classes, teachers and friends."}</span></div></section> },
+    // 6 Dec (Alfonso): the Chat box only shows once a parent has switched chat on (kept when the office arranges the board)
+    ...(chatOff && !f.viewer ? [] : [{ id: "chat", title: "Chat", node: <section className="dx-card c4"><header><h2>Chat</h2>{!chatOff && <Link className="dx-more" href="/student/chat">Open →</Link>}</header>
+        <div className="fx-ringv"><Ico d={IC.chat} /><span>{chatOff ? "Chat is off. Ask your parent to turn it on." : h.me.chat_access === "class" ? "Talk with your classes and teachers." : "Talk with your classes, teachers and friends."}</span></div></section> }]),
   ];
   const b = await boardLayout("student-home", null, BOARD_MODULES["student-home"], BUILT_IN);
   return <div className="fx fx-board"><RefreshAt at={heroEnds} />
