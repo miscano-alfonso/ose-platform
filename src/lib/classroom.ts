@@ -51,6 +51,9 @@ const contentOf = (s: Sub, w: Work | undefined): string | null => {
 };
 
 const dueOf = (w: Work) => w.dueDate ? new Date(Date.UTC(w.dueDate.year, w.dueDate.month - 1, w.dueDate.day, w.dueTime ? w.dueTime.hours ?? 0 : 23, w.dueTime ? w.dueTime.minutes ?? 0 : 59)).toISOString() : null;
+/** 6 Dec (Alfonso: a hand-in Classroom shows as "Done late" wasn't marked late here): late if Classroom says so, or if it was
+ *  handed in after the work's due date (Classroom's own flag can be missing, e.g. when the hand-in came from a second account). */
+const isLate = (s: Sub, w: Work | undefined, turned: string | null) => { const due = w ? dueOf(w) : null; return !!s.late || (!!due && !!turned && Date.parse(turned) > Date.parse(due)); };
 const STATE: Record<string, string> = { TURNED_IN: "turned_in", RETURNED: "returned" };
 
 export async function classroomStatus(): Promise<{ granted: boolean | null; info: ClassroomInfo; linked: number }> {
@@ -175,7 +178,7 @@ export async function syncClassroom(by: string): Promise<ClassroomInfo> {
           on conflict (coursework_id, student_id) do update set state = excluded.state, late = excluded.late, turned_in_at = excluded.turned_in_at, points = excluded.points, link = excluded.link, content = excluded.content,
             photo_check = case when classroom_submissions.files is distinct from excluded.files then null else classroom_submissions.photo_check end, files = excluded.files,
             graded_at = case when excluded.points is null then null else coalesce(classroom_submissions.graded_at, excluded.graded_at) end`,
-          [cw, sid, st, !!s.late, turned, pts, pts == null ? null : s.updateTime ?? new Date().toISOString(), s.alternateLink ?? null, content, filesOf(s)]);
+          [cw, sid, st, isLate(s, workById.get(s.courseWorkId), turned), turned, pts, pts == null ? null : s.updateTime ?? new Date().toISOString(), s.alternateLink ?? null, content, filesOf(s)]);
         info.submissions!++;
       }
     });
@@ -218,7 +221,7 @@ async function syncOneCourses(token: string, info: ClassroomInfo) {
           on conflict (coursework_id, student_id) do update set state = excluded.state, late = excluded.late, turned_in_at = excluded.turned_in_at, points = excluded.points, link = excluded.link, content = excluded.content,
             photo_check = case when classroom_submissions.files is distinct from excluded.files then null else classroom_submissions.photo_check end, files = excluded.files,
             graded_at = case when excluded.points is null then null else coalesce(classroom_submissions.graded_at, excluded.graded_at) end`,
-          [cw, o.student_id, st, !!s.late, turned, pts, pts == null ? null : s.updateTime ?? new Date().toISOString(), s.alternateLink ?? null, content, filesOf(s)]);
+          [cw, o.student_id, st, isLate(s, work.items.find((w) => w.id === s.courseWorkId), turned), turned, pts, pts == null ? null : s.updateTime ?? new Date().toISOString(), s.alternateLink ?? null, content, filesOf(s)]);
         info.submissions!++;
       }
     });
