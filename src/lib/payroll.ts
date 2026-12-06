@@ -74,6 +74,9 @@ export async function setRunStatus(actorId: string, runId: string, to: "approved
 // ---------- the prototype's Payroll view: one term at a time ----------
 // 6 Dec: one rule, in the database (db/149 lesson_pay_pence): the teacher's own rate, else the level's rate; a class
 // marked "Taught as a 1:1" pays the 1:1 rate for its level instead. Every caller has the class as \`g\` (course_groups).
+// 6 Dec (Alfonso: "why are you including this course when it is not running"): a class on the waiting list (not a trial)
+// isn't running, so its lessons are never paid or counted, even ones still dated from before it went on the list.
+export const RUNNING = `not (g.status = 'waitlist' and not coalesce(g.trial, false))`;
 export const RATE = (_lvl: string, tch: string, d: string, grp = "g.id") => `coalesce(lesson_pay_pence(${grp}, ${tch}, ${d}), 0)`;
 export type PayTermOpt = { id: string; number: number; name: string; starts_on: string; ends_on: string; pay_date: string; run_id: string | null; status: string | null };
 export type PayRow = { teacher_id: string; teacher: string; lessons: number; taught: number; by_level: Record<string, number>; lesson_pay: number; extras: number; extras_pay: number; adj: number; adj_note: string | null; gross: number; line_id: string | null };
@@ -88,7 +91,7 @@ export async function termPayRows(q: Q, term: { id: string; run_id: string | nul
         count(*)::int as lessons, count(*) filter (where e.status = 'taught')::int as taught,
         sum(${RATE("g.level_id", "e.teacher_id", "e.lesson_date")})::int as pay
       from lesson_events e join course_groups g on g.id = e.group_id join levels l on l.id = g.level_id join teachers t on t.id = e.teacher_id join users u on u.id = t.user_id
-      where e.term_id = $1 and e.status <> 'cancelled'${only} group by e.teacher_id, u.name, l.name`, [term.id]);
+      where e.term_id = $1 and e.status <> 'cancelled' and ${RUNNING}${only} group by e.teacher_id, u.name, l.name`, [term.id]);
     const extras = await q<{ teacher_id: string; teacher: string; sessions: number; pay: number }>(`select x.teacher_id, u.name as teacher, sum(x.sessions)::int as sessions, sum(x.pay_pence)::int as pay
       from teacher_term_extras x join teachers t on t.id = x.teacher_id join users u on u.id = t.user_id where x.term_id = $1${onlyX} group by x.teacher_id, u.name`, [term.id]).catch(() => []);
     const lines = term.run_id ? await q<{ id: string; teacher_id: string; adj: number; note: string | null; gross: number }>(`select id, teacher_id, adjustments_pence as adj, adjustment_note as note, gross_pence as gross
@@ -114,9 +117,9 @@ export async function payrollTerm(termNumber: number | null) {
         l.name || ' ' || coalesce(sj.short_name, sj.name) as class, e.note, u.name as teacher
       from lesson_events e join lesson_slots s on s.id = e.slot_id join course_groups g on g.id = e.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
       left join teachers t on t.id = e.teacher_id left join users u on u.id = t.user_id
-      where e.term_id = $1 and (e.status = 'cancelled' or e.teacher_id is distinct from s.teacher_id) order by e.lesson_date`, [term.id]);
-    const [counts] = await q<{ all: number; taught: number; toCome: number }>(`select count(*) filter (where status <> 'cancelled')::int as all, count(*) filter (where status = 'taught')::int as taught,
-      count(*) filter (where status = 'scheduled')::int as "toCome" from lesson_events where term_id = $1`, [term.id]);
+      where e.term_id = $1 and ${RUNNING} and (e.status = 'cancelled' or e.teacher_id is distinct from s.teacher_id) order by e.lesson_date`, [term.id]);
+    const [counts] = await q<{ all: number; taught: number; toCome: number }>(`select count(*) filter (where e.status <> 'cancelled')::int as all, count(*) filter (where e.status = 'taught')::int as taught,
+      count(*) filter (where e.status = 'scheduled')::int as "toCome" from lesson_events e join course_groups g on g.id = e.group_id where e.term_id = $1 and ${RUNNING}`, [term.id]);
     return { terms, term, rows, levels, changes, counts };
   });
 }

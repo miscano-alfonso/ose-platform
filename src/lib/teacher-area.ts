@@ -1,7 +1,7 @@
 import "server-only";
 import { withSchool } from "./db";
 import { ensureLessonDates } from "./ops";
-import { termPayRows, RATE } from "./payroll";
+import { termPayRows, RATE, RUNNING } from "./payroll";
 
 // What a teacher sees in their own area (as in the prototype's teacher view: My day, 1:1s and workshops,
 // Messages, Class chats, Reward points, Reports to write, My timetable, My pay). Every query is limited to
@@ -171,7 +171,7 @@ export async function myPayItems(userId: string): Promise<Record<string, PayItem
         sum(${RATE("g.level_id", "e.teacher_id", "e.lesson_date")})::int as pay
       from lesson_events e join course_groups g on g.id = e.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
         left join lesson_slots s on s.id = e.slot_id
-      where e.teacher_id = ${ME} and e.status <> 'cancelled' and e.term_id in (select id from terms where academic_year_id = ${YEAR_NOW})
+      where e.teacher_id = ${ME} and e.status <> 'cancelled' and ${RUNNING} and e.term_id in (select id from terms where academic_year_id = ${YEAR_NOW})
       group by e.term_id, l.sort_order, l.name, coalesce(sj.short_name, sj.name), g.pay_as_one, 4, 7 order by l.sort_order, coalesce(sj.short_name, sj.name), 4`, [userId]);
     // 1:1s and workshops, each paid with the term that ends next after it (as teacher_term_extras)
     const extras = await q<{ term_id: string; at: string; kind: "1:1" | "workshop"; what: string; minutes: number; status: string; pay: number }>(`

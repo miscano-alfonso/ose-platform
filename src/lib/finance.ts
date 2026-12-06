@@ -1,6 +1,6 @@
 import "server-only";
 import { withSchool } from "./db";
-import { RATE } from "./payroll";
+import { RATE, RUNNING } from "./payroll";
 
 // 29 Nov (Alfonso): Finance → Accounts, for the accountant. Month by month across the company's financial year:
 //  - Income: money actually received. Card payments come from Stripe (the read-only copy in stripe_charges), less
@@ -126,7 +126,7 @@ export async function financeYear(endYear: number | null): Promise<FinanceYear> 
     const lessons = await q<{ m: string; tid: string; name: string; done: boolean; n: number; pay: number }>(`
       select to_char(e.lesson_date, 'YYYY-MM') as m, e.teacher_id as tid, u.name, e.lesson_date <= $3::date as done, count(*)::int as n, sum(${RATE("g.level_id", "e.teacher_id", "e.lesson_date")})::int as pay
       from lesson_events e join course_groups g on g.id = e.group_id join teachers t on t.id = e.teacher_id join users u on u.id = t.user_id
-      where e.status <> 'cancelled' and e.lesson_date between $1::date and $2::date group by 1, 2, 3, 4`, [year.from, year.to, today]);
+      where e.status <> 'cancelled' and ${RUNNING} and e.lesson_date between $1::date and $2::date group by 1, 2, 3, 4`, [year.from, year.to, today]);
     const extras = await q<{ m: string; tid: string; name: string; kind: string; done: boolean; pay: number }>(`
       select ${M("x.starts_at")} as m, x.teacher_id as tid, u.name, x.kind, x.done, sum(x.pay)::int as pay from (
         select teacher_id, starts_at, '1:1' as kind, status in ('completed', 'no_show') as done, coalesce(teacher_pay_pence, 0) as pay from tutoring_bookings where status in ('booked', 'completed', 'no_show')
