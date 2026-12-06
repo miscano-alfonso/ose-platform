@@ -76,7 +76,8 @@ export async function setRunStatus(actorId: string, runId: string, to: "approved
 // marked "Taught as a 1:1" pays the 1:1 rate for its level instead. Every caller has the class as \`g\` (course_groups).
 // 6 Dec (Alfonso: "why are you including this course when it is not running"): a class on the waiting list (not a trial)
 // isn't running, so its lessons are never paid or counted, even ones still dated from before it went on the list.
-export const RUNNING = `not (g.status = 'waitlist' and not coalesce(g.trial, false))`;
+// A lesson that was actually taught (someone joined its Meet) still counts, e.g. a first lesson before the class went on the list.
+export const RUNNING = `(e.status = 'taught' or not (g.status = 'waitlist' and not coalesce(g.trial, false)))`;
 export const RATE = (_lvl: string, tch: string, d: string, grp = "g.id") => `coalesce(lesson_pay_pence(${grp}, ${tch}, ${d}), 0)`;
 export type PayTermOpt = { id: string; number: number; name: string; starts_on: string; ends_on: string; pay_date: string; run_id: string | null; status: string | null };
 export type PayRow = { teacher_id: string; teacher: string; lessons: number; taught: number; by_level: Record<string, number>; lesson_pay: number; extras: number; extras_pay: number; adj: number; adj_note: string | null; gross: number; line_id: string | null };
