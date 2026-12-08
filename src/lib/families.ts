@@ -188,22 +188,26 @@ export async function waiveNotice(actorId: string, enrolmentId: string): Promise
   } catch { return "Couldn’t end the course."; }
 }
 
-export async function swapOptions(enrolmentId: string) {
-  return withSchool((q) => q<{ id: string; name: string; slots: string | null; places: number | null }>(`select g.id, l.name || ' ' || coalesce(sj.short_name, sj.name) || ' (' || g.code || ')' as name,
+export type SwapOpt = { id: string; name: string; slots: string | null; places: number | null; full?: boolean };
+/** Classes a course can be swapped to. Parents: same level, open, with a place. Admin (8 Dec): any class this year at any
+ *  level, including full or closed ones (not on the waiting list or hidden), same level first. */
+export async function swapOptions(enrolmentId: string, admin = false) {
+  const where = admin
+    ? `g.academic_year_id = cur.academic_year_id and g.id <> cur.id and g.status in ('open','priority','closed')`
+    : `g.academic_year_id = cur.academic_year_id and g.level_id = cur.level_id and g.id <> cur.id and g.status in ('open','priority') and not group_is_full(g.id)`;
+  return withSchool((q) => q<SwapOpt>(`select g.id, l.name || ' ' || coalesce(sj.short_name, sj.name) || ' (' || g.code || ')' as name,
       (select string_agg(case s.weekday when 1 then 'Mon' when 2 then 'Tue' when 3 then 'Wed' when 4 then 'Thu' when 5 then 'Fri' when 6 then 'Sat' else 'Sun' end || ' ' || to_char(s.starts_at,'HH24:MI'), ', ' order by s.weekday) from lesson_slots s where s.group_id = g.id and s.one_off_on is null) as slots,
-      (select a.places_left from course_group_availability a where a.group_id = g.id)::int as places
-    from enrolments e join course_groups cur on cur.id = e.group_id join course_groups g on g.academic_year_id = cur.academic_year_id and g.level_id = cur.level_id and g.id <> cur.id
+      (select a.places_left from course_group_availability a where a.group_id = g.id)::int as places, group_is_full(g.id) as full
+    from enrolments e join course_groups cur on cur.id = e.group_id join course_groups g on ${where}
     join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
-    where e.id = $1 and g.status in ('open','priority') and not group_is_full(g.id)
-      and not exists (select 1 from enrolments x where x.student_id = e.student_id and x.group_id = g.id and x.status in ('pending','active'))
-    order by sj.name, g.code`, [enrolmentId]).catch(() => q<{ id: string; name: string; slots: string | null; places: number | null }>(`select g.id, l.name || ' ' || coalesce(sj.short_name, sj.name) || ' (' || g.code || ')' as name, null as slots, null::int as places
-    from enrolments e join course_groups cur on cur.id = e.group_id join course_groups g on g.academic_year_id = cur.academic_year_id and g.level_id = cur.level_id and g.id <> cur.id
-    join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id where e.id = $1 and g.status in ('open','priority') order by sj.name, g.code`, [enrolmentId])));
+    where e.id = $1 and not exists (select 1 from enrolments x where x.student_id = e.student_id and x.group_id = g.id and x.status in ('pending','active'))
+    order by (g.level_id = cur.level_id) desc, l.sort_order, sj.name, g.code`, [enrolmentId]).catch(() => [] as SwapOpt[]));
 }
 export async function swapCourse(actorId: string, enrolmentId: string, toGroup: string, start: "current" | "next"): Promise<string | null> {
+  // the office: any class this year, full or closed too (db/153 p_admin)
   try {
     return await withSchool(async (q) => {
-      const r = await q<{ starts_term: string; pay_now_pence: number; refund_now_pence: number }>(`select * from swap_course($1, $2, $3)`, [enrolmentId, toGroup, start]);
+      const r = await q<{ starts_term: string; pay_now_pence: number; refund_now_pence: number }>(`select * from swap_course($1, $2, $3, current_date, true)`, [enrolmentId, toGroup, start]);
       await q(`insert into audit_log (school_id, actor_user_id, action, entity, entity_id, detail) values (current_school(), $1, 'swap', 'enrolment', $2, $3)`,
         [actorId, enrolmentId, JSON.stringify({ to: toGroup, start, ...r[0] })]);
       return null;

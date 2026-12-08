@@ -2389,3 +2389,10 @@ html:has(.adm[data-theme=dark]),html:has(.adm[data-theme=dark]) body{background:
 .adm .fx-cls-rd .fx-cls-when{margin-top:auto;color:var(--muted);font-size:14.5px;font-weight:500}
 .adm .fx-cls-rd em{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
 
+
+/* 8 Dec: Swap a course from a student's page */
+.adm .st-swap { margin-top: 6px; }
+.adm .st-swap > summary { display: inline-flex; cursor: pointer; list-style: none; }
+.adm .st-swap > summary::-webkit-details-marker { display: none; }
+.adm .st-swap-f { display: grid; gap: 8px; margin-top: 8px; padding: 10px; border-radius: 10px; background: var(--soft); min-width: 0; }
+.adm .st-swap-f select { width: 100%; max-width: 360px; min-width: 0; }

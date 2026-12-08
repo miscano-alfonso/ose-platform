@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { requireStaff } from "@/lib/auth";
 import { studentProfile } from "@/lib/student-overview";
 import { sendLabels } from "@/lib/send";
-import { studentGenderAction } from "../../../actions";
+import { studentGenderAction, swapCourseAction } from "../../../actions";
+import { swapOptions } from "@/lib/families";
 
 export const dynamic = "force-dynamic";
 const day = (d: string) => new Date(d.length > 10 ? d : d + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/London" });
@@ -14,8 +15,8 @@ const tone = (p: number | null) => p == null ? "mute" : p >= 90 ? "good" : p >= 
 const age = (dob: string) => { const b = new Date(dob + "T12:00:00Z"), n = new Date(); let a = n.getUTCFullYear() - b.getUTCFullYear(); if (n.getUTCMonth() < b.getUTCMonth() || (n.getUTCMonth() === b.getUTCMonth() && n.getUTCDate() < b.getUTCDate())) a--; return a; };
 
 // Admin → Students → one student (5 Nov): classes and attendance, Classroom work, reward points and SEND in one place.
-export default async function StudentPage({ params }: { params: Promise<{ id: string }> }) {
-  const [{ id }] = await Promise.all([params, requireStaff()]);
+export default async function StudentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
+  const [{ id }, sp] = await Promise.all([params, searchParams, requireStaff()]);
   const p = await studentProfile(id);
   if (!p) notFound();
   const { s } = p;
@@ -25,8 +26,12 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
   const handed = past.filter((w) => w.status !== "missing").length;
   const termPts = p.points.reduce((a, x) => a + x.points, 0);
   const send = s.has_send === "yes" ? sendLabels(s.needs, s.details) : [];
+  // 8 Dec (Alfonso): the office can swap a child's course from here (any class this year, full or closed too)
+  const canSwap = p.classes.filter((c) => c.status === "active" && !c.taster && !c.notice);
+  const SW = Object.fromEntries(await Promise.all(canSwap.map(async (c) => [c.enrolment_id, await swapOptions(c.enrolment_id, true)] as const)));
   return <>
     <p className="backlink"><Link className="abtn sm" href="/admin/students">← Students</Link></p>
+    {sp.ok && <p className="note msg">{sp.ok}</p>}{sp.err && <p className="note msg bad">{sp.err}</p>}
     <div className="top"><div><h1>{s.name}{s.known_as && s.known_as !== s.name.split(" ")[0] ? <span className="h1-code">“{s.known_as}”</span> : null}</h1>
       <div className="sub">{s.dob ? `${age(s.dob)} years old · ` : ""}{s.year_group ? `Year ${s.year_group} · ` : ""}Family: <Link href={`/admin/families/${s.parent_id}`}>{s.family}</Link></div>
         {/* 27 Nov (Alfonso): gender, so report drafts say he, she or they (parents can set it in My details too) */}
@@ -45,7 +50,12 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
       <div style={{ display: "grid", gap: 16, alignContent: "start" }}>
         <section className="card" style={{ margin: 0 }}><h2>Classes</h2>
           {p.classes.length === 0 ? <p className="empty">No classes this year.</p> : <div className="tw" style={{ border: 0, margin: 0 }}><table><thead><tr><th>Class</th><th>Teacher</th><th>Attendance</th><th>Classroom</th></tr></thead><tbody>
-            {p.classes.map((c) => <tr key={c.id}><td><b>{c.name}</b> <span className="muted" style={{ fontSize: 13 }}>{c.code}</span>{c.taster ? <> <span className="pill info">Taster</span></> : c.status !== "active" ? <> <span className="pill mute">{c.status}</span></> : null}</td>
+            {p.classes.map((c) => <tr key={c.id}><td><b>{c.name}</b> <span className="muted" style={{ fontSize: 13 }}>{c.code}</span>{c.taster ? <> <span className="pill info">Taster</span></> : c.status !== "active" ? <> <span className="pill mute">{c.status}</span></> : null}
+                {SW[c.enrolment_id] && <details className="edit st-swap"><summary className="abtn sm">Swap</summary>
+                  {SW[c.enrolment_id].length ? <form action={swapCourseAction} className="st-swap-f"><input type="hidden" name="id" value={c.enrolment_id} /><input type="hidden" name="family" value={s.parent_id} /><input type="hidden" name="back" value={`/admin/students/${s.id}`} />
+                    <select name="to" className="mini" required>{SW[c.enrolment_id].map((o) => <option key={o.id} value={o.id}>{o.name}{o.slots ? ` · ${o.slots}` : ""}{o.full ? " · full" : o.places != null ? ` · ${o.places} places` : ""}</option>)}</select>
+                    <select name="start" className="mini"><option value="current">Move now: charged from the start of this term, less what’s been paid</option><option value="next">From next term (nothing to pay now)</option></select>
+                    <div><button className="abtn sm pri" type="submit">Swap</button></div></form> : <span className="muted">No other class this year to swap to.</span>}</details>}</td>
               <td>{c.teacher ?? <span className="muted">—</span>}</td>
               <td>{c.held ? <><span className={`pill ${tone(Math.round((c.attended / c.held) * 100))}`}>{Math.round((c.attended / c.held) * 100)}%</span> <span className="muted" style={{ fontSize: 13 }}>{c.attended} of {c.held}</span></> : <span className="muted">—</span>}</td>
               <td>{c.in_classroom == null ? <span className="muted">—</span> : c.in_classroom ? <span className="pill good">In Classroom</span> : <span className="pill warn">Invited</span>}</td></tr>)}

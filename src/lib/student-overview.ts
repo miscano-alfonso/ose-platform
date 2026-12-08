@@ -93,7 +93,7 @@ export async function studentOverview(opts: { teacherUserId?: string; termOnly?:
 export type StudentProfile = {
   s: { id: string; name: string; known_as: string | null; gender: string | null; email: string | null; dob: string | null; year_group: number | null; parent_id: string; family: string; parent_email: string;
     has_send: string | null; needs: string[] | null; details: string | null; adjustments: string | null; share: boolean | null };
-  classes: { id: string; name: string; code: string; teacher: string | null; status: string; taster: boolean; attended: number; held: number; in_classroom: boolean | null }[];
+  classes: { id: string; enrolment_id: string; notice: boolean; name: string; code: string; teacher: string | null; status: string; taster: boolean; attended: number; held: number; in_classroom: boolean | null }[];
   marks: { date: string; class: string; mark: string; minutes: number | null; source: string; term: string | null; n: number }[];
   work: { id: string; title: string; class: string; gid: string; term: string | null; due_at: string | null; state: string | null; late: boolean; points: number | null; max: number | null; link: string | null; status: "missing" | "handed" | "marked" | "due" | "nodate" }[];
   points: { points: number; reason: string; on: string; teacher: string; class: string }[];
@@ -108,7 +108,7 @@ export async function studentProfile(id: string): Promise<StudentProfile | null>
     if (!s) return null;
     const term = (await q<{ id: string; name: string }>(`select id, name from terms where academic_year_id = ${YEAR}
       order by (current_date between starts_on and ends_on) desc, (starts_on > current_date), starts_on desc limit 1`))[0] ?? null;
-    const classes = await q<StudentProfile["classes"][number]>(`select g.id, l.name || ' ' || coalesce(sj.short_name, sj.name) as name, g.code, u.name as teacher, e.status::text, e.is_taster as taster,
+    const classes = await q<StudentProfile["classes"][number]>(`select g.id, e.id as enrolment_id, e.notice_given_on is not null as notice, l.name || ' ' || coalesce(sj.short_name, sj.name) as name, g.code, u.name as teacher, e.status::text, e.is_taster as taster,
         (select count(*)::int from attendance_marks m join lesson_events ev on ev.id = m.lesson_event_id where m.student_id = $1 and ev.group_id = g.id and ev.term_id = $2 and m.mark in ('present','late')) as attended,
         (select count(*)::int from attendance_marks m join lesson_events ev on ev.id = m.lesson_event_id where m.student_id = $1 and ev.group_id = g.id and ev.term_id = $2 and m.mark <> 'approved_absence') as held,
         (select cm.state = 'joined' from classroom_memberships cm where cm.group_id = g.id and cm.student_id = $1 limit 1) as in_classroom
