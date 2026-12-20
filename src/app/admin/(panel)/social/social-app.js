@@ -56,10 +56,10 @@ app.addEventListener('click',async e=>{const t=e.target.closest&&e.target.closes
 /* ---------- Social: post to the Facebook Page and Instagram ---------- */
 const SOC={cfg:null,posts:null,err:'',setup:false,c:null,confirm:null,busy:false};
 const SOC_BG=[['#F3F4FA','Mist'],['#FFFFFF','White'],['#0F1747','Navy'],['#E3CD4B','Mustard']];
-async function socLoad(stats){SOC.err='';try{const [a,b,c]=await Promise.all([api('metaconfig'),api('socialposts'+(stats?'&stats=1':'')),api('socialplan').catch(()=>({plan:[]}))]);SOC.cfg=a;SOC.posts=b.posts||[];KIT.plan=c.plan||[];KIT.moments=c.moments||KIT.moments||null;KIT.sources=c.sources||KIT.sources||[];if(KIT.pendingMoment){const s=((KIT.moments||{}).items||[]).find(x=>x.id===KIT.pendingMoment),bk=s&&bookById(s.bookId);KIT.pendingMoment=null;if(bk){KIT.book=bk.id;kbB(bk);kbUse(bk,s)}else{SOC.drawer=true;setTimeout(()=>toast('That moment is no longer on the list'),300)}}KIT.handles=c.handles||{};KIT.ai=!!c.ai;if(c.template&&JSON.stringify(kitMigrate(c.template))!==JSON.stringify(KIT.tpl)){KIT.tpl=kitMigrate(c.template);KIT.pics={}}}catch(e){SOC.err=e.message;SOC.posts=SOC.posts||[]}SOC.loading=false;socPaint()}
+async function socLoad(stats){SOC.err='';try{const [a,b,c]=await Promise.all([api('metaconfig'),api('socialposts'+(stats?'&stats=1':'')),api('socialplan').catch(()=>({plan:[]}))]);SOC.cfg=a;SOC.posts=b.posts||[];KIT.plan=c.plan||[];KIT.moments=c.moments||KIT.moments||null;KIT.sources=c.sources||KIT.sources||[];if(KIT.pendingMoment){const s=((KIT.moments||{}).items||[]).find(x=>x.id===KIT.pendingMoment),bk=s&&bookById(s.bookId);KIT.pendingMoment=null;if(bk){kitOpenMoment(bk,s)}else{SOC.drawer=true;setTimeout(()=>toast('That moment is no longer on the list'),300)}}KIT.handles=c.handles||{};KIT.ai=!!c.ai;if(c.template&&JSON.stringify(kitMigrate(c.template))!==JSON.stringify(KIT.tpl)){KIT.tpl=kitMigrate(c.template);KIT.pics={}}}catch(e){SOC.err=e.message;SOC.posts=SOC.posts||[]}SOC.loading=false;socPaint()}
 function socView(){if(SOC.posts===null&&!SOC.loading){SOC.loading=true;setTimeout(()=>socLoad(true))}return `<div id="soc">${socInner()}</div>`}
 function socPaint(){const el=document.getElementById('soc');if(el)el.innerHTML=socInner()}
-function socBoot(){const q=new URLSearchParams(location.search);if(!q.has('social'))return;const what=q.get('social'),mid=q.get('m');history.replaceState(null,'',location.pathname);SOC.posts=null;
+function socBoot(){const q=new URLSearchParams(location.search);if(q.has('kit')&&!q.has('social')){const id=q.get('kit');if(bookById(id))KIT.book=id}if(!q.has('social'))return;const what=q.get('social'),mid=q.get('m');history.replaceState(null,'',location.pathname);SOC.posts=null;
 
   if(what==='moments'){SOC.drawer=!mid&&BOOT.view!=='moments';KIT.pendingMoment=mid||null}
   if(what==='compose'){const img=q.get('img')||'',t=(q.get('text')||'').slice(0,3000),it=q.has('igtext')?(q.get('igtext')||'').slice(0,2200):t;SOC.c=socNew({image:/^\/social-img\/[0-9a-f-]{36}\.jpg$/.test(img)?img:'',text:t,igText:it,same:it===t,frame:'none'});setTimeout(()=>window.scrollTo(0,0),50)}
@@ -208,6 +208,7 @@ const STUDIO_PAL=[[/english/i,'english'],[/math/i,'maths'],[/geograph/i,'geograp
 function studioPalOf(t){return (STUDIO_PAL.find(([re])=>re.test(t||''))||[0,'house'])[1]}
 let studioJob=null;
 async function studioDraw(job){const say=t=>{if(job.where==='sb'&&SOC.build)sbMsg(t);else toast(t)};
+  kitWorkSave(); // the post is saved before the Studio opens
   const w=window.open('about:blank','ose-studio');   // opened during the click, so the browser allows it
   if(!w){say('The browser blocked the new tab. Allow pop-ups for this site, then try again.');return}
   say('Opening Sketch Studio…');
@@ -219,7 +220,7 @@ async function studioDraw(job){const say=t=>{if(job.where==='sb'&&SOC.build)sbMs
     words?'The post is about:\n'+words:'',src?'It links to a page about: '+src:'','Draw one object or a simple scene that sums this up. No words, letters or logos in the picture.'].filter(Boolean).join('\n\n');
   studioJob=Object.assign({},job,{brief,win:w,sent:false});
   try{w.location.href='/studio?from=social'}catch(_){}
-  say('Sketch Studio is drawing it in the other tab (a minute or two). It comes back here as the picture when it’s done.')}
+  say('Sketch Studio is drawing it in the other tab (a minute or two). It comes back here as the picture when it’s done. Your post is saved, so nothing is lost if this page reloads.')}
 const studioMsg=async e=>{const J=studioJob;if(!J||e.origin!==location.origin||e.source!==J.win||!e.data)return;
   if(e.data.studioReady){if(!J.sent){J.sent=true;J.win.postMessage({studioBrief:J.brief,pal:J.pal},location.origin)}return}
   if(!e.data.studioDrawing)return;studioJob=null;
@@ -801,6 +802,7 @@ function kitCal(){
 function kitBookView(){
   const b=bookById(KIT.book);if(!b){KIT.book=null;return ''}
   const cfg=SOC.cfg||{};const tags=kbTagsNow(b);
+  if(KIT.workFor!==b.id){KIT.workFor=b.id;kitWorkLoad(b)} // bring back this post's edits after a reload
   if(!KIT.drafts[b.id]){KIT.drafts[b.id]={};KIT_PL.forEach(p=>KIT.drafts[b.id][p.k]=kitBuild(b,p.k))}
   const ED=(KIT.edited||{})[b.id]||{};
   const D=KIT.drafts[b.id];
@@ -830,7 +832,7 @@ function kitBookView(){
     <p class="kit-tags"><span class="muted">Hashtags</span> <code>${esc(tags)}</code> <button class="linkbtn" type="button" data-kit-copyh>Copy</button></p>
     ${cfg.gated?'<p class="so-warn" style="max-width:900px">The website is still password-protected. Link previews and pictures work, but people who click through will be asked for the preview password until the site goes public.</p>':''}
     <div class="em-card kit-where"><b>Where to post</b><div class="cms-filters" style="margin:0">${kitOrdered().map(p=>`<button type="button" class="cms-chip" data-kit-where="${p.k}" aria-pressed="${kitWhere().includes(p.k)}">${p.n}</button>`).join('')}</div>${kitWhere().join()!==kitWhereDefault().join()&&kitWhere().length?'<label class="kit-wdef"><input type="checkbox" data-kit-wdef> Make this my default</label>':''}</div>
-    <h2 class="em-h">Build the post</h2>${kbCard(b)}
+    <h2 class="em-h">Build the post</h2><div class="so-row kit-saved"><span class="hint">${KIT.restored&&KIT.restored.id===b.id?`Your edits from ${esc(fmtStamp(KIT.restored.at))} were brought back.`:'Your edits are kept in this browser as you work, so they survive a reload or a trip to Sketch Studio.'}</span><button class="linkbtn" type="button" data-kit-revert>Back to the original suggestion</button></div>${kbCard(b)}
     <div class="em-card kit-pics" style="margin-top:16px"><h2 class="em-h" style="margin:0">Pictures</h2>${kitPicTools(b)}<div class="kit-picrow">${pics}</div></div>
     ${kitCarousel(b)}${kbSlides(b)}
     <h2 class="em-h">Posts</h2><p class="hint" style="margin:-4px 0 14px;max-width:900px">Drafts for each platform, built from the choices above. Edit them here (an edited draft stops following the choices until you rewrite it), copy them into each app, and save the ones you plan to the calendar. Every link carries tracking tags (utm_source = the platform), so visits from each platform show up separately in website analytics.</p>
@@ -865,7 +867,7 @@ app.addEventListener('click',async e=>{
   if(D.kitAll!==undefined){KIT.all=true;socPaint();return}
   if(D.kitf){KIT.f=D.kitf;KIT.all=false;socPaint();return}
   if(D.kitOpen!==undefined){KIT.book=D.kitOpen;socPaint();window.scrollTo(0,0);return}
-  if(D.kitClose!==undefined){KIT.book=null;socPaint();window.scrollTo(0,0);return}
+  if(D.kitClose!==undefined){kitWorkSave();KIT.book=null;KIT.restored=null;socPaint();window.scrollTo(0,0);return}
   if(D.kitM!==undefined){KIT.month=D.kitM==='0'?0:KIT.month+(+D.kitM);socPaint();return}
   const b=bookById(KIT.book);
   if(D.kitDl){t.disabled=true;try{await kitDownload(b,D.kitDl)}catch(err){toast('Couldn’t make the picture')}t.disabled=false;return}
@@ -943,7 +945,7 @@ function kbNew(b){return {type:b.status==='space'?'new':b.status==='next'?'forth
 const kbPool=(b,B)=>[...state.books].filter(x=>x.status===(B.type==='new'?'space':'next')&&x.id!==b.id); // in the order of the course list
 const pool9=(b,B)=>kbPool(b,B).slice(0,9).map(x=>x.id);
 const kbHandles=h=>String(h||'').trim().split(/[\s,]+/).filter(x=>x&&!(x.indexOf('@')>0)).map(x=>x[0]==='@'?x:'@'+x); // handles only: anything that looks like an email address is dropped
-const kbB=b=>{KIT.bld=KIT.bld||{};if(!KIT.bld[b.id])KIT.bld[b.id]=kbNew(b);return KIT.bld[b.id]};
+const kbB=b=>{KIT.bld=KIT.bld||{};if(!KIT.bld[b.id]){KIT.bld[b.id]=kbNew(b);KIT.orig=KIT.orig||{};if(!KIT.orig[b.id])KIT.orig[b.id]=JSON.parse(JSON.stringify(KIT.bld[b.id]))}return KIT.bld[b.id]};
 /* 20 Dec: a post can have its own title, the idea of the post (“Oliver Twist”, “World Book Day”). It is the big title on the pictures and the post’s first line; the course name moves under it. */
 const kbHeadFor=b=>String(((KIT.bld||{})[b.id]||{}).head||'').trim();
 function kbHeadPics(b){Object.keys(KIT.pics||{}).forEach(k=>{if(k.startsWith(b.id+'/'))delete KIT.pics[k]});clearTimeout(KIT.headT);KIT.headT=setTimeout(()=>kitPics(b),300)}
@@ -1028,12 +1030,35 @@ function kbUse(b,s){const B=kbB(b);const ex=s.kind==='exhibition'||s.kind==='eve
   B.type=ex?'exhibition':'fact';
   if(ex){Object.assign(B.ex,{kind:s.kind==='event'?'event':(s.starts&&s.starts>new Date().toISOString().slice(0,10)?'opening':'now'),name:s.title||'',venue:s.venue||'',city:s.city||'',starts:s.starts||s.date||'',ends:s.ends||'',url:s.url||''})}
   else{Object.assign(B.fact,{person:s.person||'',date:s.date||'',text:s.opener||''})}
-  B.opener=s.opener||'';B.openerAuto=!ex;kbRedraft(b)}
+  B.opener=s.opener||'';B.openerAuto=!ex;B.mid=s.id||'';(KIT.orig=KIT.orig||{})[b.id]=JSON.parse(JSON.stringify(B));kbRedraft(b)}
 function kbHeadField(b,B){const sug=[...new Set([B.type==='fact'?B.fact.person:'',B.type==='exhibition'?B.ex.name:''].map(x=>String(x||'').trim()).filter(x=>x&&x!==String(B.head||'').trim()))];
   return `<div class="field"><label for="kbHead">Post title <span class="hint">(optional): the idea of the post, such as *Oliver Twist* or World Book Day. It becomes the big title on the pictures and the first line of the post, and the course name moves under it. Use *asterisks* for italics.</span></label><input id="kbHead" type="text" data-kb-head value="${esc(B.head||'')}" placeholder="${esc(b.title)}" autocomplete="off">${sug.length?`<div class="so-row" style="margin-top:6px"><span class="hint">Use:</span>${sug.map(x=>`<button type="button" class="cms-chip" data-kb-headuse="${esc(x)}">${esc(x)}</button>`).join('')}${B.head?'<button type="button" class="linkbtn" data-kb-headuse="">Back to the course name</button>':''}</div>`:B.head?'<div class="so-row" style="margin-top:6px"><button type="button" class="linkbtn" data-kb-headuse="">Back to the course name</button></div>':''}</div>`}
 app.addEventListener('change',e=>{if(e.target.matches&&e.target.matches('[data-kb-head]'))socPaint()}); // the Words on the picture placeholders follow it
 app.addEventListener('input',e=>{if(!e.target.matches||!e.target.matches('[data-kb-head]'))return;const b=bookById(KIT.book);if(!b)return;kbB(b).head=e.target.value;kbRedraft(b);kbHeadPics(b)});
 app.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-kb-headuse]');if(!t)return;const b=bookById(KIT.book);if(!b)return;kbB(b).head=t.dataset.kbHeaduse||'';kbRedraft(b);kbHeadPics(b);socPaint()});
+/* 20 Dec: the post kit keeps a working copy of each post in this browser as you work, so nothing is lost if the page reloads
+   (coming back from Sketch Studio, a new version of the site, the browser putting the tab to sleep). The address keeps ?kit=<course>
+   so a reload opens the same post. "Back to the original suggestion" undoes every edit to the post's words and choices. */
+const KIT_WK='ose-social-kits',kitClone=x=>JSON.parse(JSON.stringify(x));
+function kitWorkAll(){try{return JSON.parse(localStorage.getItem(KIT_WK)||'{}')||{}}catch(_){return {}}}
+function kitWorkSave(){const id=KIT.book;if(!id||!KIT.bld||!KIT.bld[id])return;
+  const w={bld:KIT.bld[id],drafts:(KIT.drafts||{})[id]||{},edited:(KIT.edited||{})[id]||{},orig:(KIT.orig||{})[id]||null,dates:KIT.dates||{},dateAll:!!KIT.dateAll,dateOv:KIT.dateOv||{},sizes:KIT.sizes||{}};
+  const sig=id+JSON.stringify(w);if(KIT.workSig===sig)return;KIT.workSig=sig;w.at=new Date().toISOString();
+  const all=kitWorkAll();all[id]=w;Object.keys(all).sort((a,c)=>String(all[c].at).localeCompare(String(all[a].at))).slice(20).forEach(k=>delete all[k]);
+  try{localStorage.setItem(KIT_WK,JSON.stringify(all))}catch(_){}}
+function kitWorkLoad(b){const w=kitWorkAll()[b.id];if(!w||!w.bld||Date.now()-Date.parse(w.at||0)>30*864e5)return false;
+  KIT.bld=KIT.bld||{};KIT.bld[b.id]=w.bld;KIT.drafts[b.id]=w.drafts||{};(KIT.edited=KIT.edited||{})[b.id]=w.edited||{};if(w.orig)(KIT.orig=KIT.orig||{})[b.id]=w.orig;
+  KIT.dates=w.dates||{};KIT.dateAll=!!w.dateAll;KIT.dateOv=w.dateOv||{};KIT.sizes=w.sizes||{};
+  KIT_PL.forEach(q=>{if(typeof KIT.drafts[b.id][q.k]!=='string')KIT.drafts[b.id][q.k]=kitBuild(b,q.k)});
+  if(Object.values(KIT.edited[b.id]).some(Boolean)||JSON.stringify(w.bld)!==JSON.stringify(w.orig))KIT.restored={id:b.id,at:w.at};return true}
+function kitOpenMoment(b,s){KIT.book=b.id;KIT.workFor=b.id;const w=kitWorkAll()[b.id];if(w&&w.bld&&w.bld.mid===s.id&&kitWorkLoad(b))return; // the same moment again: carry on where you left off
+  KIT.bld=KIT.bld||{};delete KIT.bld[b.id];if(KIT.edited)delete KIT.edited[b.id];if(KIT.drafts)delete KIT.drafts[b.id];KIT.restored=null;kbB(b);kbUse(b,s)}
+function kitUrl(){if(/[?&]social=/.test(location.search))return;const want=KIT.book?'?kit='+encodeURIComponent(KIT.book):'';if(location.search!==want)history.replaceState(null,'',location.pathname+want)}
+if(window.__oseKitWork)clearInterval(window.__oseKitWork);window.__oseKitWork=setInterval(()=>{if(!document.body.contains(app)){clearInterval(window.__oseKitWork);return}kitWorkSave();kitUrl()},1500);
+if(window.__oseKitHide)window.removeEventListener('pagehide',window.__oseKitHide);window.__oseKitHide=()=>{if(document.body.contains(app))kitWorkSave()};window.addEventListener('pagehide',window.__oseKitHide);
+app.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-kit-revert]');if(!t)return;const b=bookById(KIT.book);if(!b)return;
+  if(t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent='Undo all your edits to this post? Click again';return}
+  const o=(KIT.orig||{})[b.id];KIT.bld[b.id]=o?kitClone(o):kbNew(b);(KIT.edited=KIT.edited||{})[b.id]={};kbRedraft(b,true);KIT.restored=null;kbHeadPics(b);socPaint();toast('Back to the original suggestion')});
 function kbCard(b){
   const B=kbB(b),O=B.opts,ai=!!KIT.ai;
   const chip=(k,l,cur,attr)=>`<button type="button" class="cms-chip" ${attr}="${k}" aria-pressed="${cur===k}">${l}</button>`;
@@ -1144,7 +1169,7 @@ app.addEventListener('click',async e=>{if(!e.target.closest('#soc'))return;if(e.
   if(D.kbWtest!==undefined){t.disabled=true;t.textContent='Sending…';try{const r=await api('socialmomenttest',{});toast('Test email sent to '+r.to)}catch(err){toast(err.message)}t.disabled=false;t.textContent='Send me a test email';return}
   if(D.kbScan!==undefined){if(KIT.scanning)return;KIT.scanning=true;kbRunStart('scan',100);socPaint();try{KIT.moments=await api('socialscan',{});toast(KIT.moments.added?`Added ${KIT.moments.added} new moment${KIT.moments.added===1?'':'s'}`:'No new moments this time')}catch(err){toast(err.message)}KIT.scanning=false;kbRunEnd('scan');socPaint();return}
   if(D.kbDismiss){try{await api('socialmomentdismiss',{id:D.kbDismiss});KIT.moments.items=KIT.moments.items.filter(x=>x.id!==D.kbDismiss);socPaint()}catch(err){toast(err.message)}return}
-  if(D.kbMom){const s=(KIT.moments.items||[]).find(x=>x.id===D.kbMom);const b=s&&bookById(s.bookId);if(!b)return;KIT.book=b.id;kbB(b);kbUse(b,s);SOC.drawer=false;socPaint();window.scrollTo(0,0);return}
+  if(D.kbMom){const s=(KIT.moments.items||[]).find(x=>x.id===D.kbMom);const b=s&&bookById(s.bookId);if(!b)return;kitOpenMoment(b,s);SOC.drawer=false;socPaint();window.scrollTo(0,0);return}
   const b=bookById(KIT.book);if(!b)return;const B=kbB(b);
   if(D.kbTagreset!==undefined){B.tagsEdited=false;B.tags='';kbRedraft(b);socPaint();return}
   if(D.kbType){B.type=D.kbType;kbRedraft(b);socPaint();return}

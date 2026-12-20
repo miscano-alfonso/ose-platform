@@ -460,3 +460,6 @@
 /* 20 Dec: why a moment fits its course */
 #soc .mc-why{margin:4px 0 0;font-size:13.5px;color:var(--ink)}
 #soc .kb-why{color:var(--ink)}
+
+/* 20 Dec: post kit autosave note */
+#soc .kit-saved{gap:6px 14px;margin:-6px 0 10px;align-items:baseline}
