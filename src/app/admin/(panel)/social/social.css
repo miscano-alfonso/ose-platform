@@ -447,3 +447,12 @@
 #soc .ksl-rng input{width:120px}
 #soc .ksl-rng output{min-width:42px;font-size:13.5px;color:var(--muted)}
 @media (max-width:640px){#soc .ksl-row{grid-template-columns:1fr}#soc .ksl-row figure{max-width:260px}}
+
+/* 20 Dec (Social upgrade §9): sources for Moments */
+#soc .msrc{list-style:none;margin:6px 0 10px;padding:0;display:grid;gap:10px}
+#soc .msrc li{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:start;padding:10px;border:1px solid var(--rule);border-radius:10px}
+#soc .msrc img,#soc .msrc-ph{width:56px;height:72px;object-fit:cover;border-radius:4px;background:var(--panel);display:grid;place-items:center;font:600 12px/1 "Jost",sans-serif;color:var(--muted);border:1px solid var(--rule)}
+#soc .msrc b{display:block;overflow-wrap:anywhere}
+#soc .msrc p{margin:4px 0 0;font-size:14px}
+#soc .msrc .hint{display:block;font-size:13px;overflow-wrap:anywhere}
+@media (max-width:560px){#soc .msrc li{grid-template-columns:44px minmax(0,1fr)}#soc .msrc li>button{grid-column:2;justify-self:start}}

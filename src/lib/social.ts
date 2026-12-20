@@ -544,7 +544,7 @@ Reply with ONLY the SVG, starting <svg and ending </svg>.`;
   return { svg, w: W, h: H };
 }
 export type Moment = { id: string; kind: string; date: string; title: string; opener: string; person: string; venue: string; city: string; starts: string; ends: string; url: string; bookId: string; addedAt?: string };
-type Moments = { items: Moment[]; auto: boolean; emails: string[]; scannedAt?: string; lastAuto?: string; by?: string; dismissed?: string[] };
+type Moments = { items: Moment[]; auto: boolean; emails: string[]; pages?: string[]; scannedAt?: string; lastAuto?: string; by?: string; dismissed?: string[] };
 const KINDS = ["fact", "birthday", "anniversary", "news", "exhibition", "event"];
 function cleanSuggestion(x: Record<string, unknown>, ids: string[]): Moment | null {
   const s = (k: string, n = 300) => String(x[k] ?? "").replace(/[\x00-\x1F]/g, " ").trim().slice(0, n);
@@ -567,6 +567,68 @@ export async function findForItem(itemId: string, kind: string) {
   for (const x of (j.suggestions as Record<string, unknown>[] | undefined) ?? []) { const c = x && typeof x === "object" ? cleanSuggestion({ ...x, bookId: item.id }, [item.id]) : null; if (c) out.push(c); }
   return out.slice(0, 6);
 }
+// ---------- 20 Dec (Social upgrade §9): more sources for Moments: PDFs (read in the browser, summarised here) and other pages to read ----------
+export type Source = { id: string; name: string; title: string; summary: string; about: string; dates: string[]; pages: number; words: number; cover: string; added: string; by: string };
+export async function sourcesList(): Promise<Source[]> { return (await kvGet<Source[]>("sources")) ?? []; }
+function sampleText(t: string, room = 120000) { // the start, then evenly spaced passages, so a long document is covered end to end
+  if (t.length <= room) return t;
+  let o = t.slice(0, Math.floor(room * 0.4)); const n = 12, len = Math.floor(room * 0.6 / n), N = t.length;
+  for (let i = 1; i <= n; i++) { const a = Math.floor(N * i / (n + 1)); o += "\n[…]\n" + t.slice(a, a + len); }
+  return o;
+}
+export async function sourceAdd(b: Record<string, unknown>, by: string) {
+  const name = String(b.name ?? "").replace(/[\\/<>]/g, "").trim().slice(0, 160) || "document.pdf";
+  const text = String(b.text ?? "").replace(/\r/g, "").replace(/[ \t]+/g, " ").trim().slice(0, 400000);
+  if (text.length < 200) fail("No text could be read from that PDF. If it’s a scan, it needs text recognition (OCR) first.");
+  const pages = Math.max(1, Math.min(5000, Math.round(Number(b.pages) || 1))), words = text.split(/\s+/).filter(Boolean).length;
+  const cover = /^\/social-img\/[0-9a-f-]{36}\.jpg$/.test(String(b.cover ?? "")) ? String(b.cover) : "";
+  const guess = String(b.title ?? "").replace(/\s+/g, " ").trim().slice(0, 200) || name.replace(/\.pdf$/i, "").replace(/[_-]+/g, " ");
+  let info: Record<string, unknown> = { title: guess };
+  const c = await aiCfg();
+  if (c.key) {
+    try {
+      const res = await callClaude({ model: c.model || "claude-sonnet-5-5", max_tokens: 2500, system: "You read documents for a school's social media team and reply with JSON only. Use only what the document says; never invent.",
+        messages: [{ role: "user", content: `Here is the text of a PDF called “${name}” (${pages} pages), given by OH-SO ED, a UK online school for home-educated secondary students, as a source for their social media posts.\n\n${sampleText(text)}\n\nReply with one JSON object: {"title": its title, "summary": 60 to 120 words on what it is and why it matters to OH-SO ED's families, "about": up to 12 people, works, events, subjects and exam boards in it, comma separated, "dates": up to 15 dated things in it worth a post (exam and results days, deadlines, term dates, open days, events, anniversaries), each "YYYY-MM-DD or YYYY: what happens"}` }] }, c.key);
+      let t = ""; for (const blk of res.content ?? []) if (blk.type === "text") t += blk.text;
+      const m = t.match(/\{[\s\S]*\}/); if (m) info = { ...info, ...JSON.parse(m[0]) };
+    } catch { /* keep the title we have */ }
+  }
+  const str = (v: unknown, n: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+  const list = await sourcesList(); const old = list.find((x) => x.name === name);
+  const src: Source = { id: old?.id ?? randomBytes(5).toString("hex"), name, title: str(info.title, 200) || guess, summary: str(info.summary, 900), about: str(info.about, 300),
+    dates: (Array.isArray(info.dates) ? info.dates : []).map((d) => str(d, 200)).filter(Boolean).slice(0, 15), pages, words, cover: cover || old?.cover || "", added: new Date().toISOString(), by };
+  await kvSet("source:" + src.id, sampleText(text, 60000));
+  const next = [src, ...list.filter((x) => x.name !== name)].slice(0, 30);
+  await kvSet("sources", next);
+  return { sources: next, source: src };
+}
+export async function sourceRemove(id: string) {
+  const list = await sourcesList(); const next = list.filter((x) => x.id !== id);
+  if (next.length !== list.length) { await kvSet("sources", next); await kvSet("source:" + id, null); }
+  return { sources: next };
+}
+function pageUrl(raw: string): string { // only ordinary public web pages
+  let u: URL; try { u = new URL(raw); } catch { return fail(`“${raw.slice(0, 80)}” isn’t a web address.`); }
+  const h = u.hostname.toLowerCase();
+  if (!/^https?:$/.test(u.protocol) || !h.includes(".") || /^(localhost|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|0\.|\[)/.test(h) || h.endsWith(".local") || h.endsWith(".internal")) fail(`“${raw.slice(0, 80)}” can’t be read: use a public web page.`);
+  return u.toString();
+}
+async function scanSources(m: Moments): Promise<string> {
+  const parts: string[] = [];
+  const src = await sourcesList();
+  if (src.length) parts.push("Documents the school has given you. Use the dated things in them too, and check each with web search:\n" + src.map((s) => `- “${s.title}” (${s.name}): ${s.summary}${s.about ? `\n  About: ${s.about}` : ""}${s.dates.length ? `\n  Dates: ${s.dates.join("; ")}` : ""}`).join("\n"));
+  const got = await Promise.all((m.pages ?? []).slice(0, 10).map(async (u) => {
+    try {
+      const r = await fetch(u, { signal: AbortSignal.timeout(10000), redirect: "follow", headers: { "user-agent": "Mozilla/5.0 (compatible; OH-SO ED Moments)" } });
+      if (!r.ok) return "";
+      const t = (await r.text()).slice(0, 600000).replace(/<(script|style|noscript)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#39;|&rsquo;/g, "’").replace(/\s+/g, " ").trim().slice(0, 8000);
+      return t ? `Page ${u}:\n${t}` : "";
+    } catch { return ""; }
+  }));
+  const pg = got.filter(Boolean);
+  if (pg.length) parts.push("Pages the school asked you to read (key dates may be in them; use the page as the source):\n\n" + pg.join("\n\n"));
+  return parts.length ? "\n\n" + parts.join("\n\n") : "";
+}
 const momentsLoad = async (): Promise<Moments> => ({ items: [], auto: true, emails: [], ...((await kvGet<Moments>("moments")) ?? {}) });
 const momentsSave = (m: Moments) => kvSet("moments", m);
 async function scanRun(by: string): Promise<[Moments, Moment[]]> {
@@ -574,7 +636,8 @@ async function scanRun(by: string): Promise<[Moments, Moment[]]> {
   const lines = items.map((x) => `${x.id} | ${x.title}${x.subtitle ? ": " + x.subtitle : ""}${x.topics.length ? " | topics: " + x.topics.join("; ") : ""}${x.kind === "workshop" ? " | workshop on " + x.pubDate : ""}`).join("\n");
   let m = await momentsLoad();
   const known = m.items.map((x) => `- ${x.date} ${x.title}`).join("\n");
-  const j = await socialAi(`Here is the OH-SO ED list of courses and workshops (id | title | topics).\n\n${lines}\n\nFind up to 10 timely hooks in the next 8 weeks: birthdays or anniversaries (birth, death, a famous work, discovery or event) of people and things these courses teach, awareness days or weeks, exam and results dates, private-candidate entry deadlines, and home-education events that relate to a course or workshop. Start with what you already know has dates in that window, then check each with web search.${known ? `\n\nAlready on the team's list (don't repeat these):\n${known}` : ""}\n\nReturn {"suggestions": [{"bookId": an id from the list, "kind": "birthday"|"anniversary"|"fact"|"news"|"exhibition"|"event", "date": YYYY-MM-DD, "title": short label, "person": "", "opener": the opening text for the post, "venue": "", "city": "", "starts": "", "ends": "", "url": source}]}, sorted by date.`, 12);
+  const extra = await scanSources(m);
+  const j = await socialAi(`Here is the OH-SO ED list of courses and workshops (id | title | topics).\n\n${lines}\n\nFind up to 12 timely hooks in the next 8 weeks. Look especially for things that matter to a school: exam and results days; exam board deadlines (entries, private-candidate entries, coursework); term and half-term dates; open days and taster lessons; birthdays and anniversaries (birth, death, a famous work, discovery or event) of people and things these courses teach; awareness days or weeks; and home-education events that relate to a course or workshop. Start with what you already know has dates in that window, then check each with web search.${known ? `\n\nAlready on the team's list (don't repeat these):\n${known}` : ""}${extra}\n\nReturn {"suggestions": [{"bookId": an id from the list, "kind": "birthday"|"anniversary"|"fact"|"news"|"exhibition"|"event", "date": YYYY-MM-DD, "title": short label, "person": "", "opener": the opening text for the post, "venue": "", "city": "", "starts": "", "ends": "", "url": source}]}, sorted by date.`, 12);
   const fresh: Moment[] = [];
   for (const x of (j.suggestions as Record<string, unknown>[] | undefined) ?? []) { const c = x && typeof x === "object" ? cleanSuggestion(x, ids) : null; if (c && c.bookId) fresh.push(c); }
   m = await momentsLoad(); // read again: someone may have dismissed one meanwhile
@@ -604,6 +667,7 @@ export async function scanNow(by: string) { const [m, added] = await scanRun(by)
 export async function momentSettings(b: Record<string, unknown>) {
   const m = await momentsLoad();
   if (b.auto !== undefined) m.auto = !!b.auto;
+  if (b.pages !== undefined) { const l = [...new Set(String(b.pages).split(/\s+/).filter(Boolean))]; if (l.length > 10) fail("Up to 10 pages, please."); m.pages = l.map(pageUrl); }
   if (b.emails !== undefined) {
     const l = String(b.emails).split(/[\s,;]+/).filter(Boolean);
     for (const x of l) if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)) fail(`“${x.slice(0, 60)}” isn’t an email address.`);

@@ -48,7 +48,7 @@ export async function GET(req: NextRequest) {
         return out({ posts: await S.listPosts() });
       case "socialplan":
         after(() => S.socialBackground());
-        return out({ plan: await S.listPlan(), template: await S.getTemplate(), moments: await S.momentsForClient(), handles: await S.getHandles(), ai: await S.aiReady() });
+        return out({ plan: await S.listPlan(), template: await S.getTemplate(), moments: await S.momentsForClient(), sources: await S.sourcesList(), handles: await S.getHandles(), ai: await S.aiReady() });
       // Sketch Studio drawings for a post's picture (23 Nov): the list, and each one's picture (small for the list)
       case "studiolist": return out({ items: await drawingPictures() });
       case "studiopic": {
@@ -101,6 +101,8 @@ export async function POST(req: NextRequest) {
       case "socialscan": return out(await S.scanNow(me.email));
       case "socialmomentsettings": return out(await S.momentSettings(b));
       case "socialmomenttest": await S.sendTestReport(me.email); return out({ ok: true, to: me.email });
+      case "socialsourceadd": return out(await S.sourceAdd(b, me.email));
+      case "socialsourcedel": return out(await S.sourceRemove(String(b.id ?? "")));
       case "socialmomentdismiss": await S.dismissMoment(String(b.id ?? "")); return out({ ok: true });
       case "socialhandle": await S.saveHandle(String(b.partner ?? ""), String(b.handles ?? "")); return out({ ok: true });
       case "socialplansave": return out({ item: await S.savePlan(b, me.email) });
