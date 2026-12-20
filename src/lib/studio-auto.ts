@@ -68,7 +68,7 @@ async function renderSpec(spec: Record<string, unknown>, palette: string, seed: 
 
 /** Draw one picture and keep it as a Sketch Studio drawing. Returns the drawing's id. */
 export async function studioDraft(title: string, what: string, subject: string): Promise<string> {
-  const W = 1200, H = 1200, palette = paletteFor(subject), seed = Math.floor(Math.random() * 1e6);
+  const W = 1200, H = 900, palette = paletteFor(subject), seed = Math.floor(Math.random() * 1e6);
   const spec = await claudeSpec(what, W, H);
   spec.title = title.slice(0, 120) || String(spec.title);
   const pic = await renderSpec(spec, palette, seed);
