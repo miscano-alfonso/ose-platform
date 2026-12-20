@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Social" };
 
 export default async function SocialPage({ searchParams }: { searchParams: Promise<{ view?: string; ok?: string; err?: string }> }) {
-  await requireStaff();
+  const me = await requireStaff();
   const sp = await searchParams;
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") || "https"}://${h.get("x-forwarded-host") || h.get("host")}`;
@@ -31,5 +31,5 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
   const [items, base, brand, allTerms] = await Promise.all([socialItems(), siteBase(origin), brandSrc(), getTerms().catch(() => [])]);
   const today = new Date().toISOString().slice(0, 10);
   const terms = allTerms.filter((t) => t.ends_on >= today).slice(0, 4).map((t) => ({ name: `${t.name} ${t.year_label}`, starts: t.starts_on, ends: t.ends_on, breakStart: t.break_start, breakEnd: t.break_end }));
-  return <SocialApp boot={{ items, base, logo: brand.logo, icon: brand.icon, logoDark: brand.logo_dark, terms }} />;
+  return <SocialApp boot={{ items, base, logo: brand.logo, icon: brand.icon, logoDark: brand.logo_dark, terms, me: (me.name || "").trim().split(/\s+/)[0] || "" }} />;
 }

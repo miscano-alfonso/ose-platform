@@ -362,3 +362,23 @@ export async function overviewNewsletter() {
   } catch { /* the figures are a nice-to-have here */ }
   return { subscribers, recent };
 }
+
+/** 20 Dec: the Social overview's Email marketing: subscribers, average open and click rates, emails sent this year, and the latest emails. */
+export async function newsletterDash() {
+  const [subs, emails] = await Promise.all([
+    withSchool((q) => q<{ n: number }>(`select count(*)::int as n from newsletter_subscribers where status = 'subscribed'`)),
+    withSchool((q) => q<{ id: string; subject: string; name: string; status: string | null }>(`select id, subject, name, brevo->>'status' as status from newsletter_emails order by updated_at desc limit 6`)),
+  ]);
+  let st: Awaited<ReturnType<typeof emailStats>> | null = null;
+  try { st = await Promise.race([emailStats(), new Promise<null>((ok) => setTimeout(() => ok(null), 5000))]); } catch { st = null; }
+  const camps = (st?.campaigns ?? []) as Record<string, unknown>[], byId = new Map(camps.map((c) => [String(c.id), c]));
+  const g = (c: Record<string, unknown> | undefined) => (c?.brevo ?? null) as Record<string, number> | null;
+  const rows = emails.map((e) => { const c = byId.get(e.id), b = g(c), sent = e.status === "sent" || c?.brevoStatus === "sent";
+    return { id: e.id, subject: e.subject || e.name || "Untitled email", status: sent ? "Sent" : e.status === "scheduled" || c?.brevoStatus === "queued" ? "Scheduled" : "Draft",
+      sent: b ? b.sent ?? null : null, opened: b ? b.opened ?? null : c ? Number(c.uopens) || 0 : null, clicked: b ? b.clicked ?? null : c ? Number(c.uclicks) || 0 : null, unsub: b ? b.unsubscribed ?? null : null }; });
+  const out = camps.map(g).filter((b): b is Record<string, number> => !!b && b.sent > 0);
+  const avg = (k: string) => out.length ? Math.round(1000 * out.reduce((a, b) => a + (b[k] || 0) / b.sent, 0) / out.length) / 10 : null;
+  const year = String(new Date().getFullYear());
+  return { subscribers: subs[0]?.n ?? 0, avgOpen: avg("opened"), avgClick: avg("clicked"),
+    sentYear: st ? camps.filter((c) => String(c.sentDate || c.last || "").startsWith(year) && (g(c) ? (g(c)!.sent || 0) > 0 : true)).length : null, rows };
+}

@@ -1,5 +1,5 @@
 import "server-only";
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { withSchool } from "./db";
 import { emailReady, sendHtml } from "./email";
 import { getCourses, type Course } from "./data";
@@ -897,3 +897,60 @@ export async function refloorWeek(): Promise<number> {
   if (n) { const fresh = await momentsLoad(); for (const x of fresh.items) { const y = m.items.find((z) => z.id === x.id); if (y?.picAt && x.pic === y.pic) x.picAt = y.picAt; } await momentsSave(fresh); }
   return n;
 }
+
+// ---------- 20 Dec: the Social overview (after Attimo's Dashboard) ----------
+/** Plan my week: Claude writes a draft post for each of this week's ideas (moments), for the platforms the team posts to.
+ *  The drafts wait on the Social overview to be approved (they go on the calendar), opened in the post editor, or dismissed. */
+export type WeekDraft = { id: string; momentId: string; bookId: string; date: string; time: string; platforms: string[]; title: string; why: string; pic: string; picAt: string;
+  text: { facebook: string; instagram: string; short: string }; status: "draft" | "approved" | "dismissed"; at: string };
+const WD_KEY = "week_drafts";
+export async function weekDrafts(): Promise<WeekDraft[]> {
+  const from = londonDay(-1), all = (await kvGet<WeekDraft[]>(WD_KEY)) ?? [], m = await momentsLoad(), byM = new Map(m.items.map((x) => [x.id, x]));
+  return all.filter((d) => d.date >= from).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
+    .map((d) => { const x = byM.get(d.momentId); return x?.pic ? { ...d, pic: x.pic, picAt: x.picAt ?? "" } : d; }); // a drawing that arrived later
+}
+export async function planWeek(platforms: unknown) {
+  const c = await aiCfg(); if (!c.key) fail("Add the Anthropic API key first (Social › Connect to Social › AI searches).");
+  const pl = (Array.isArray(platforms) ? platforms : []).map(String).filter((p) => PLATFORMS.includes(p));
+  if (!pl.length) fail("Choose where to post first: in a post's step 1, tick the platforms and “Make this my default”.");
+  const m = await momentsLoad(), ids = weekIds(m), have = new Set(((await kvGet<WeekDraft[]>(WD_KEY)) ?? []).map((d) => d.momentId));
+  const todo = m.items.filter((x) => ids.includes(x.id) && !have.has(x.id)).slice(0, 6);
+  if (!todo.length) return { drafts: await weekDrafts(), added: 0, failed: 0 };
+  const [items, base] = await Promise.all([socialItems(), siteBase()]); const by = new Map(items.map((i) => [i.id, i]));
+  const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" });
+  const s = (v: unknown, n: number) => String(v ?? "").replace(/\r/g, "").trim().slice(0, n);
+  const made = await Promise.all(todo.map(async (x): Promise<WeekDraft | null> => {
+    const it = by.get(x.bookId); if (!it) return null;
+    const task = `Today is ${today}. Write one social media post for OH-SO ED.
+It goes out on ${x.date || "a day this week"}, about: ${x.title}
+${x.opener}
+${x.why ? `Why it fits the course: ${x.why}` : ""}
+It links to the course "${it.title}"${it.subtitle ? ` (${it.subtitle})` : ""}${it.partner ? `, taught by ${it.partner}` : ""}.${it.summary ? ` About the course: ${s(it.summary, 600)}` : ""}
+The course page: ${base}/s/${it.id}
+
+Reply as {"facebook": "…", "instagram": "…", "short": "…"}:
+- "facebook": 2-4 short paragraphs. Open with the moment, link it to the course, and end with a clear next step and the course page link. At most 2 emoji. No hashtags.
+- "instagram": the same message, a little shorter. Links can't be clicked on Instagram, so say "link in bio" instead of a link. Then a blank line and 5-8 hashtags including #OHSOED #HomeEducation #HomeEd.
+- "short": for X, Threads and Bluesky: under 250 characters including the course page link, with at most 2 hashtags.
+British English.`;
+    try {
+      const res = await callClaude({ model: c.model || "claude-sonnet-5-5", max_tokens: 1800, system: DRAFT_SYS, messages: [{ role: "user", content: task }] }, c.key!);
+      let t = ""; for (const blk of res.content ?? []) if (blk.type === "text") t += blk.text;
+      const j = JSON.parse((t.match(/\{[\s\S]*\}/) ?? ["{}"])[0]) as Record<string, unknown>;
+      const text = { facebook: s(j.facebook, 3000), instagram: s(j.instagram, 2200), short: s(j.short, 300) };
+      if (!text.facebook && !text.instagram) return null;
+      return { id: randomUUID(), momentId: x.id, bookId: x.bookId, date: x.date || londonDay(1), time: "18:30", platforms: pl, title: x.title, why: x.why ?? "", pic: x.pic ?? "", picAt: x.picAt ?? "", text, status: "draft", at: new Date().toISOString() };
+    } catch (e) { console.error("social: plan my week", e); return null; }
+  }));
+  const fresh = made.filter((d): d is WeekDraft => !!d);
+  const cur = ((await kvGet<WeekDraft[]>(WD_KEY)) ?? []).filter((d) => d.date >= londonDay(-14)); // read again; old ones go
+  await kvSet(WD_KEY, [...cur, ...fresh.filter((d) => !cur.some((y) => y.momentId === d.momentId))]);
+  return { drafts: await weekDrafts(), added: fresh.length, failed: todo.length - fresh.length };
+}
+export async function setDraft(id: string, status: string) {
+  if (!["draft", "approved", "dismissed"].includes(status)) fail("That isn’t a draft status.");
+  const cur = (await kvGet<WeekDraft[]>(WD_KEY)) ?? [], d = cur.find((x) => x.id === id); if (!d) fail("That draft is no longer there.");
+  d!.status = status as WeekDraft["status"]; await kvSet(WD_KEY, cur); return weekDrafts();
+}
+/** What's left to set up for Social (the overview's "Finish setting up" bar; Facebook/Instagram and the AI key come from metaconfig). */
+export async function setupStatus() { return { template: !!(await kvGet<Record<string, unknown>>("template")) }; }

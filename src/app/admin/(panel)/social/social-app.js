@@ -407,7 +407,7 @@ function socInner(){
     <td style="white-space:nowrap;text-align:right">${sch?`<button class="linkbtn" type="button" data-so-cancel="${esc(p.id)}">Cancel</button> &nbsp; `:''}<button class="linkbtn" type="button" data-so-again="${esc(p.id)}">Post again</button> &nbsp; ${sch?'':SOC.confirm===p.id?`<button class="linkbtn" style="color:#A33A12" type="button" data-so-rm="${esc(p.id)}">Remove from list?</button>`:`<button class="linkbtn" type="button" data-so-ask="${esc(p.id)}" title="Takes it off this list only. It stays on Facebook and Instagram.">Remove</button>`}</td></tr>`}).join('')}</tbody></table></div>`
     :`<div class="empty"><b>No posts yet.</b>${cfg.connected?'Use “New post” to write one, or start from a course.':'Once Facebook is connected, posts you publish from here are listed with their likes and comments.'}</div>`;
   if(KIT.tplOpen)setTimeout(ktPreview);
-  return head+kitTplCard()+kitGrid()+kitCal()+`<h2 class="em-h">Posted from here</h2>`+list+`<p class="hint" style="max-width:760px;margin-top:14px">Facebook schedules its own posts. Instagram can’t, so the platform posts scheduled Instagram posts itself: it checks three times a day (around 7am, midday and 5pm) and whenever someone opens the admin, so a post goes out at whichever comes first after its time. Choose one of those times when you schedule, or move the hosting to Vercel Pro for checks every 5 minutes. Numbers refresh at most every 10 minutes.</p>`}
+  return head+kitTplCard()+socDash()+kitGrid()+'<div id="socCal">'+kitCal()+'</div>'+`<h2 class="em-h" id="socPosted">Posted from here</h2>`+list+`<p class="hint" style="max-width:760px;margin-top:14px">Facebook schedules its own posts. Instagram can’t, so the platform posts scheduled Instagram posts itself: it checks three times a day (around 7am, midday and 5pm) and whenever someone opens the admin, so a post goes out at whichever comes first after its time. Choose one of those times when you schedule, or move the hosting to Vercel Pro for checks every 5 minutes. Numbers refresh at most every 10 minutes.</p>`}
 function socSync(){const c=SOC.c;if(!c)return;const v=id=>{const e=document.getElementById(id);return e?e.value:null};
   const t=v('soText');if(t!==null)c.text=t;const it=v('soIgText');if(it!==null)c.igText=it;const l=v('soLink');if(l!==null)c.link=l.trim();const at=v('soAt');if(at!==null)c.at=at;
   const w=document.querySelector('#soForm input[name=soWhen]:checked');if(w)c.when=w.value}
@@ -876,7 +876,7 @@ function kitGrid(){
     .sort((a,b)=>(f==='next'||f==='workshop')?String(a.pubDate).localeCompare(String(b.pubDate)):0);
   const n=k=>state.books.filter(b=>k==='all'||b.status===k).length;
   const chips=[['space','Space available'],['next','Next year'],['workshop','Workshops'],['all','All']].map(([k,l])=>`<button type="button" class="cms-chip" data-kitf="${k}" aria-pressed="${f===k}">${l} <span>${n(k)}</span></button>`).join('');
-  return `${kitWeek()}<details class="kit-courses"${KIT.coursesOpen||KIT.q?' open':''}><summary data-kit-courses><span class="em-h">Posts for a course</span> <span class="hint">for welcome posts and course posts, with the teacher’s photo</span></summary><p class="hint" style="margin:8px 0 14px;max-width:760px">Choose a course or workshop: you get post text for each platform, its link with tracking tags, hashtags, and pictures in every size.</p>
+  return `<details class="kit-courses"${KIT.coursesOpen||KIT.q?' open':''}><summary data-kit-courses><span class="em-h">Posts for a course</span> <span class="hint">for welcome posts and course posts, with the teacher’s photo</span></summary><p class="hint" style="margin:8px 0 14px;max-width:760px">Choose a course or workshop: you get post text for each platform, its link with tracking tags, hashtags, and pictures in every size.</p>
     <div class="cms-filters">${chips}<input id="kitQ" type="search" placeholder="Search courses" value="${esc(KIT.q)}" aria-label="Search courses" class="kit-q"></div>
     ${L.length?`<div class="kit-grid">${L.slice(0,KIT.all?120:12).map(b=>`<button type="button" class="kit-tile" data-kit-open="${esc(b.id)}"><span class="kit-th" style="background:${esc(b.tileColor||'#E6EAE9')}">${b.cover?`<img src="${esc(b.cover)}" alt="" loading="lazy">`:`<i>${esc(b.subject||b.title)}</i>`}</span><b>${esc(b.title)}</b><span>${esc([kitStat(b),b.status==='next'&&b.pubDate?kitMonth(b.pubDate):b.status==='workshop'&&b.pubDate?fmtDate(b.pubDate,false):b.partner].filter(Boolean).join(' · '))}</span></button>`).join('')}</div>${L.length>(KIT.all?120:12)?`<p style="margin-top:12px">${KIT.all?`<span class="hint">Showing 120 of ${L.length}. Search to find others.</span>`:`<button class="btn small" type="button" data-kit-all>Show all ${L.length}</button>`}</p>`:''}`:'<div class="empty"><b>Nothing here.</b> Try another filter.</div>'}</details>`}
 function kitCal(){
@@ -1294,6 +1294,91 @@ app.addEventListener('click',async e=>{const t=e.target.closest&&e.target.closes
   toast('Drawing '+left0+' pictures, four at a time. Keep this page open; it takes about '+Math.max(2,Math.ceil(left0/4)*2)+' minutes.');let force=true;
   try{for(let i=0;i<60;i++){const r=await api('socialdrawall',{force});force=false;if(r.moments)KIT.moments=r.moments;KIT.allDrawing.done=Math.max(0,left0-(r.left||0));socPaint();if(!r.left)break;if(!r.drawn){if(!r.busy)break;await new Promise(ok=>setTimeout(ok,20000))}}}
   catch(err){toast(err.message)}const left=((KIT.moments||{}).items||[]).filter(x=>!x.pic&&(!x.date||x.date>=today)).length;KIT.allDrawing=null;socPaint();toast(left?left+' couldn’t be drawn this time. Press the button to try them again.':'All the pictures are drawn.')});
+
+/* 20 Dec: the Social overview, after Attimo's Dashboard (Attimo_dashboard_handover/BRIEF.md): a greeting, what's left to set up,
+   four numbers, today's posts and reminders, this week's drafts from Plan my week (or the week's ideas), what did best, and email marketing.
+   Nothing posts from here without a click: Approve puts a draft on the calendar; Schedule and Edit open it in the post editor. */
+const sdDay=(plus=0)=>new Date(Date.now()+plus*864e5).toLocaleDateString('en-CA',{timeZone:'Europe/London'});
+const sdShort=d=>new Date(d+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+function sdLoad(){if(SOC.dashBusy)return;SOC.dashBusy=true;api('socialdash').then(d=>{SOC.dash=d;SOC.dashBusy=false;socPaint()}).catch(()=>{SOC.dash=SOC.dash||{drafts:[],setup:null,nl:null};SOC.dashBusy=false})}
+function sdText(d,p,b){let t=p==='facebook'||p==='linkedin'?(d.text.facebook||d.text.instagram):p==='instagram'?(d.text.instagram||d.text.facebook):(d.text.short||d.text.facebook);t=String(t||'');
+  if(b)t=t.replace(new RegExp('https?://[^\\s]*/s/'+b.id.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\w.-])','g'),kitLink(b,p));return t}
+function sdOpenDraft(d,step){const b=bookById(d.bookId);if(!b){toast('That course is no longer listed.');return}const s=((KIT.moments||{}).items||[]).find(x=>x.id===d.momentId);
+  if(s)kitOpenMoment(b,s);else{KIT.book=b.id;KIT.workFor=b.id}
+  KIT.drafts[b.id]=KIT.drafts[b.id]||{};KIT_PL.forEach(q=>{if(typeof KIT.drafts[b.id][q.k]!=='string')KIT.drafts[b.id][q.k]=kitBuild(b,q.k)});
+  (KIT.edited=KIT.edited||{})[b.id]=KIT.edited[b.id]||{};d.platforms.forEach(p=>{KIT.drafts[b.id][p]=sdText(d,p,b);KIT.edited[b.id][p]=true});
+  KIT.where=d.platforms.slice();KIT.dates=Object.fromEntries(d.platforms.map(p=>[p,d.date]));KIT.dateAll=false;KIT.dateOv={};
+  KIT.step=step;KIT.stepFor=b.id;try{sessionStorage.setItem('ose-kit-step',b.id+'|'+step)}catch(_){}socPaint();window.scrollTo(0,0)}
+function sdBestTimes(past,score){const B={};past.forEach(p=>{const d=new Date(p.at||p.created),k=d.toLocaleDateString('en-GB',{weekday:'short',timeZone:'Europe/London'})+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',hour12:false,timeZone:'Europe/London'}).slice(0,2)+':00';(B[k]=B[k]||[]).push(score(p))});
+  return 'Best times so far: '+Object.entries(B).map(([k,v])=>[k,v.reduce((a,c)=>a+c,0)/v.length]).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]).join(', ')+'.'}
+function socDash(){
+  const cfg=SOC.cfg||{},D=SOC.dash,today=sdDay(),h=new Date().getHours();if(!D)setTimeout(sdLoad);
+  const greet=(h<12?'Good morning':h<18?'Good afternoon':'Good evening')+(BOOT.me?', '+esc(BOOT.me):'');
+  // what's left to set up (gone once it's all done)
+  const S=D&&D.setup;const steps=S?[['Connect Facebook and Instagram',!!(cfg.connected&&cfg.ig),'<button class="btn solid" type="button" data-so="modal">Carry on</button>'],['Add the AI key',!!(cfg.ai&&cfg.ai.hasKey),'<button class="btn solid" type="button" data-so="modal">Carry on</button>'],['Set the picture template',!!S.template,'<button class="btn solid" type="button" data-kt="open">Carry on</button>'],['Connect Brevo for emails',!!S.brevo,'<a class="btn solid" href="/admin/email-settings">Carry on</a>']]:[];
+  const done=steps.filter(x=>x[1]).length,todo=steps.filter(x=>!x[1]);
+  const setup=todo.length?`<div class="sd-setup"><div style="flex:1;min-width:240px"><b>Finish setting up Social</b><span>${done} of ${steps.length} done · still to do: ${todo.map(x=>esc(x[0])).join(', ')}</span><i class="sd-bar" aria-hidden="true"><i style="width:${Math.round(done/steps.length*100)}%"></i></i></div>${todo[0][2]}</div>`:'';
+  // the four numbers
+  const all=(D&&D.drafts)||[],drafts=all.filter(d=>d.status==='draft'),d7=sdDay(7);
+  const planned=(KIT.plan||[]).filter(x=>x.status==='planned'&&x.date>=today&&x.date<=d7).length;
+  const sched=(SOC.posts||[]).filter(p=>Object.entries(p.channels||{}).some(([k,c])=>(k==='facebook'||k==='instagram')&&(c.status==='scheduled'||c.status==='processing'))).length;
+  const M=KIT.moments,upc=M?(M.items||[]).filter(x=>!x.date||x.date>=today).length:'…';
+  const card=(n,l,go,attr,strong)=>`<button type="button" class="sd-card${strong?' strong':''}" ${attr}><span class="sd-n">${n}</span><span class="sd-l">${l}</span><span class="sd-go">${go}</span></button>`;
+  const cards=`<div class="sd-cards"><button type="button" class="sd-card sd-new" data-sd-new><span class="sd-n">New post</span><span class="sd-l">Start from a course, a moment or a blank page →</span></button>
+    ${D?(drafts.length?card(drafts.length,drafts.length===1?'draft to check':'drafts to check','Check them →','data-sd-go="sdWeek"',true):card(planned,'planned in the next 7 days','Calendar →','data-sd-go="socCal"')):card('…','drafts to check','','disabled')}
+    ${cfg.connected?card(SOC.posts?sched:'…','scheduled to Facebook / Instagram','Posted from here →','data-sd-go="socPosted"'):card('—','scheduled to Facebook / Instagram','Connect them first →','data-so="modal"')}
+    ${card(upc,'upcoming moments','Moments →','data-sd-href="/admin/moments"')}</div>`;
+  // today: scheduled posts, and reminders to post by hand
+  const ld=iso=>new Date(iso).toLocaleDateString('en-CA',{timeZone:'Europe/London'}),ST={scheduled:'Scheduled',processing:'Sending',posted:'Posted',failed:'Failed'};
+  const tp=(SOC.posts||[]).filter(p=>p.at&&ld(p.at)===today).sort((a,b)=>String(a.at).localeCompare(String(b.at)));
+  const thumb=b=>b?`<span class="sd-th" style="background:${esc(b.tileColor||'#0f1747')}"><img src="${roundelW(b)}" alt=""></span>`:'<span class="sd-th"></span>';
+  const tpl=tp.length?`<ul class="sd-list">${tp.map(p=>{const b=bookById(p.bookId),img=p.igImage||p.image,ch=Object.entries(p.channels||{}).filter(([,c])=>c.status!=='cancelled');return `<li>${img?`<img class="sd-img" src="${esc(socImgSrc(img))}" alt="">`:thumb(b)}<div><span class="mono">${esc(new Date(p.at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/London'}))} · ${ch.map(([k])=>k==='facebook'?'Facebook':'Instagram').join(', ')}</span><b>${esc(b?b.title:String(p.text||'').slice(0,60))}</b><span>${ch.map(([,c])=>`<span class="sd-st st-${esc(c.status)}">${ST[c.status]||esc(c.status)}</span>`).join(' ')}</span></div></li>`}).join('')}</ul>`
+    :'<div class="sd-empty"><b>Nothing scheduled for today.</b>Facebook and Instagram posts you schedule from here go out by themselves and show here.</div>';
+  const hand=(KIT.plan||[]).filter(x=>x.status==='planned'&&x.date===today);
+  const handl=hand.length?`<ul class="sd-list">${hand.map(x=>{const b=bookById(x.bookId);return `<li>${thumb(b)}<div><span class="mono">${esc(kitPl(x.platform).n)}</span><b>${esc(b?b.title:'A planned post')}</b></div>${b?`<button class="btn small" type="button" data-kit-open="${esc(b.id)}">Open</button>`:''}</li>`}).join('')}</ul>`:'<p class="hint" style="margin:0">Nothing to post by hand today.</p>';
+  // this week: Plan my week's drafts, else the week's ideas
+  const dcard=d=>{const b=bookById(d.bookId),op=String(d.text.facebook||d.text.instagram||'').split(/\n\s*\n/)[0];
+    const pic=d.pic?`<img src="/admin/social-api?action=studiopic&id=${encodeURIComponent(d.pic)}&v=${encodeURIComponent(d.picAt||'')}" alt="" loading="lazy">`:`<img class="mc-roundel" src="${roundelW(b)}" alt="">`;
+    return `<article class="sd-draft"><span class="mono">${esc(sdShort(d.date))} · ${esc(d.time)}</span><div class="mc-pic${d.pic?' mc-draw':''}" style="background:${esc((b&&b.tileColor)||'#0f1747')}">${pic}</div>
+      <div><b class="sd-dt">${esc(d.title)}</b><span class="hint">${esc(b?b.title:'')}</span></div><div class="sd-pls">${d.platforms.map(k=>`<span class="sd-pl">${esc(kitPl(k).n)}</span>`).join('')}</div>
+      <p class="sd-op">${esc(op)}</p>${d.platforms.includes('instagram')?'<p class="hint" style="margin:0">On Instagram the link becomes “Link in bio”, plus hashtags.</p>':''}
+      ${d.platforms.includes('facebook')&&d.text.facebook?`<details class="sd-fb"><summary>Separate Facebook version</summary><p>${esc(d.text.facebook)}</p></details>`:''}
+      ${d.why?`<p class="mc-why sd-why"><b>Why:</b> ${esc(d.why)}</p>`:''}
+      <div class="sd-acts"><button class="btn solid small" type="button" data-sd-approve="${esc(d.id)}">Approve</button><button class="btn small" type="button" data-sd-open="${esc(d.id)}" data-step="4">Schedule</button><button class="linkbtn" type="button" data-sd-open="${esc(d.id)}" data-step="2">Edit</button><button class="linkbtn sd-x" type="button" data-sd-dismiss="${esc(d.id)}" aria-label="Dismiss this draft" title="Dismiss">✕</button></div></article>`};
+  const planBtn=KIT.planning?'<button class="btn small" type="button" disabled><span class="spin"></span>Writing this week’s posts…</button>':KIT.ai&&D?`<button class="btn small${drafts.length?'':' solid'}" type="button" data-sd-plan>${all.length?'Plan the rest of the week':'Plan my week'}</button>`:'';
+  const week=drafts.length?`<div class="sd-drafts">${drafts.map(dcard).join('')}</div><p class="hint" style="margin:0">Approved drafts go on the Calendar for their day, and show here under “To post by hand” on the day. Schedule and Edit open the post with the draft filled in.</p>`
+    :`<p class="hint" style="margin:0 0 4px">${all.length?'All this week’s drafts are checked.':'Plan my week: Claude writes a post for each of the week’s ideas below, for the platforms you post to, ready for you to check.'}</p>${kitWeek()}`;
+  // what did best: likes and comments in the last four months
+  const since=Date.now()-120*864e5,score=p=>{const s=p.stats||{},f=s.facebook||{},i=s.instagram||{};return (f.reactions||0)+(f.comments||0)+(i.likes||0)+(i.comments||0)};
+  const past=(SOC.posts||[]).filter(p=>{const t=Date.parse(p.at||p.created);return t>since&&t<Date.now()}),sc=past.map(p=>({p,s:score(p)})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s);
+  const med=(()=>{const v=past.map(score).sort((a,b)=>a-b);return v.length?Math.max(1,v[Math.floor(v.length/2)]):1})();
+  const best=`<section class="em-card sd-best"><div class="sd-h"><h2 class="em-h" style="margin:0">What did best</h2>${cfg.connected?'<button class="linkbtn" type="button" data-so="reload">Refresh</button>':''}</div>
+    ${sc.length?`<ul class="sd-list">${sc.slice(0,3).map(({p,s})=>{const b=bookById(p.bookId),img=p.igImage||p.image;return `<li>${img?`<img class="sd-img" src="${esc(socImgSrc(img))}" alt="">`:thumb(b)}<div><b>${esc(b?b.title:String(p.text||'').slice(0,60))}</b><span>${s} likes and comments · ${(s/med).toFixed(1)}× the usual</span></div></li>`}).join('')}</ul>`:'<p class="hint" style="margin:0">No posts with likes or comments in the last four months yet.</p>'}
+    <p class="hint" style="margin:0">${past.length<10?'Best times appear once there are 10 or more past posts to learn from.':sdBestTimes(past,score)}</p></section>`;
+  // email marketing
+  const N=D&&D.nl,v=x=>x==null?'—':esc(String(x));
+  const email=`<div class="sd-h sd-email"><h2 class="em-h" style="margin:0">Email marketing</h2><a class="linkbtn" href="/admin/email-stats">Email stats</a><span style="flex:1"></span><a class="btn small" href="/admin/newsletter">New email</a></div>
+    <div class="sd-cards">${[[N?N.subscribers:D?'—':'…','subscribers','/admin/subscribers'],[N?(N.avgOpen==null?'—':N.avgOpen+'%'):D?'—':'…','average open rate','/admin/email-stats'],[N?(N.avgClick==null?'—':N.avgClick+'%'):D?'—':'…','average click rate','/admin/email-stats'],[N?v(N.sentYear):D?'—':'…','emails sent this year','/admin/newsletter']].map(([n,l,hr])=>`<a class="sd-card" href="${hr}"><span class="sd-n">${n}</span><span class="sd-l">${l}</span></a>`).join('')}</div>
+    ${N&&N.rows&&N.rows.length?`<div class="tbl-wrap"><table class="tbl sd-tbl"><thead><tr><th>Email</th><th>Status</th><th>Sent to</th><th>Opened</th><th>Clicked</th><th>Unsubscribed</th><th><span class="sr-only">Open</span></th></tr></thead><tbody>${N.rows.map(r=>`<tr><td><b>${esc(r.subject)}</b></td><td><span class="sd-st">${esc(r.status)}</span></td><td>${v(r.sent)}</td><td>${v(r.opened)}</td><td>${v(r.clicked)}</td><td>${v(r.unsub)}</td><td style="text-align:right"><a class="linkbtn" href="/admin/newsletter">Open</a></td></tr>`).join('')}</tbody></table></div>`:''}`;
+  return `<div class="sd"><h2 class="sd-hi">${greet}</h2>${setup}${cards}
+    <div class="sd-cols"><section class="sd-left"><div class="sd-h"><h2 class="em-h" style="margin:0">Today’s scheduled posts</h2><button class="linkbtn" type="button" data-sd-go="socCal">Calendar</button></div>${tpl}
+      <div class="sd-h" style="margin-top:14px"><h3 class="sd-h3">To post by hand</h3><span class="hint">reminders: these don’t go out by themselves</span></div>${handl}</section>
+    <section class="sd-right" id="sdWeek"><div class="sd-h"><h2 class="em-h" style="margin:0">This week</h2>${drafts.length?`<span class="sd-pill">${drafts.length} draft${drafts.length===1?'':'s'} to check</span>`:''}<span style="flex:1"></span>${planBtn}</div>${week}${best}</section></div>
+    ${email}</div>`}
+app.addEventListener('click',async e=>{const t=e.target.closest&&e.target.closest('[data-sd-new],[data-sd-go],[data-sd-href],[data-sd-plan],[data-sd-approve],[data-sd-open],[data-sd-dismiss]');if(!t||!t.closest('#soc'))return;const D=t.dataset;
+  if(D.sdNew!==undefined){KIT.coursesOpen=true;socPaint();const c=document.querySelector('#soc .kit-courses');if(c){c.open=true;c.scrollIntoView({block:'start',behavior:'smooth'})}return}
+  if(D.sdGo){const el=document.getElementById(D.sdGo);if(el)el.scrollIntoView({block:'start',behavior:'smooth'});return}
+  if(D.sdHref){location.href=D.sdHref;return}
+  if(D.sdPlan!==undefined){if(KIT.planning)return;KIT.planning=true;socPaint();toast('Writing this week’s posts: about a minute.');
+    try{const r=await api('socialplanweek',{platforms:kitWhereDefault()});SOC.dash=Object.assign({},SOC.dash||{},{drafts:r.drafts});toast(r.added?r.added+(r.added===1?' draft':' drafts')+' to check'+(r.failed?` (${r.failed} couldn’t be written: try again)`:''):r.failed?'The drafts couldn’t be written this time. Try again in a minute.':'Every idea this week already has a draft.')}catch(err){toast(err.message)}
+    KIT.planning=false;socPaint();return}
+  const d=((SOC.dash||{}).drafts||[]).find(x=>x.id===(D.sdApprove||D.sdOpen||D.sdDismiss));if(!d)return;
+  if(D.sdDismiss){try{const r=await api('socialdraftset',{id:d.id,status:'dismissed'});SOC.dash.drafts=r.drafts;socPaint()}catch(err){toast(err.message)}return}
+  if(D.sdApprove){const b=bookById(d.bookId);t.disabled=true;
+    try{for(const p of d.platforms)await api('socialplansave',{platform:p,date:d.date,bookId:d.bookId,text:sdText(d,p,b),link:b?kitLink(b,p):''});
+      const r=await api('socialdraftset',{id:d.id,status:'approved'});SOC.dash.drafts=r.drafts;try{const pr=await api('socialplan');if(pr.plan)KIT.plan=pr.plan}catch(_){}toast('On the calendar for '+sdShort(d.date))}
+    catch(err){toast(err.message);t.disabled=false}socPaint();return}
+  if(D.sdOpen)sdOpenDraft(d,+D.step||2)});
 /* 20 Dec (Social upgrade §9): more sources for Moments. PDFs are read here in the browser with pdf.js (only the words and a picture of
    page 1 go to the server, so big files are fine), then Claude summarises them; and other pages to read at each update. */
 function kbSources(){const L=KIT.sources||[],M=KIT.moments||{},pages=(M.pages||[]).join('\n'),busy=KIT.pdfNote;

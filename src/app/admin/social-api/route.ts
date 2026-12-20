@@ -1,6 +1,7 @@
 import { NextResponse, after, type NextRequest } from "next/server";
 import { currentStaff } from "@/lib/auth";
 import * as S from "@/lib/social";
+import { newsletterDash, brevoOn, brevoCfg } from "@/lib/newsletter";
 import { drawingPictures, drawingPicture, STUDIO_COOKIE, studioToken } from "@/lib/studio";
 import { linkInfo } from "@/lib/link-info";
 
@@ -49,6 +50,10 @@ export async function GET(req: NextRequest) {
       case "socialplan":
         after(() => S.socialBackground());
         return out({ plan: await S.listPlan(), template: await S.getTemplate(), moments: await S.momentsForClient(), sources: await S.sourcesList(), handles: await S.getHandles(), ai: await S.aiReady() });
+      case "socialdash": { // 20 Dec: the Social overview: this week's drafts, what's left to set up, and the email figures
+        const [drafts, setup, nl] = await Promise.all([S.weekDrafts(), S.setupStatus(), newsletterDash().catch(() => null)]);
+        return out({ drafts, setup: { ...setup, brevo: brevoOn(await brevoCfg().catch(() => ({}) as Awaited<ReturnType<typeof brevoCfg>>)) }, nl });
+      }
       // Sketch Studio drawings for a post's picture (23 Nov): the list, and each one's picture (small for the list)
       case "studiolist": return out({ items: await drawingPictures() });
       case "studiopic": {
@@ -112,6 +117,8 @@ export async function POST(req: NextRequest) {
       case "socialmomentrestore": return out({ moments: await S.restoreMoment(String(b.id ?? "")) });
       case "socialhandle": await S.saveHandle(String(b.partner ?? ""), String(b.handles ?? "")); return out({ ok: true });
       case "socialplansave": return out({ item: await S.savePlan(b, me.email) });
+      case "socialplanweek": return out(await S.planWeek(b.platforms)); // 20 Dec: Plan my week
+      case "socialdraftset": return out({ drafts: await S.setDraft(String(b.id ?? ""), String(b.status ?? "")) });
       case "socialplandelete": await S.deletePlan(String(b.id ?? "")); return out({ ok: true });
       default: return out({ error: "Unknown action." }, 404);
     }
