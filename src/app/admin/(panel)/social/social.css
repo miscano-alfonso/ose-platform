@@ -466,7 +466,7 @@
 
 /* 20 Dec: this week's post ideas */
 #soc .kit-weekhead{display:flex;justify-content:space-between;align-items:center;gap:10px 16px;flex-wrap:wrap;margin-top:6px}
-#soc .mc-pic.mc-draw img{width:100%;height:100%;border-radius:0;box-shadow:none;object-fit:cover}
+#soc .mc-pic.mc-draw img{width:100%;height:100%;border-radius:0;box-shadow:none;object-fit:contain} /* the whole drawing, on its own subject colour */
 #soc .mc-wait{font-size:14px;color:#fff;display:inline-flex;align-items:center;gap:8px}
 #soc .kit-courses{margin:26px 0 8px}
 #soc .kit-courses>summary{cursor:pointer;list-style:revert}
