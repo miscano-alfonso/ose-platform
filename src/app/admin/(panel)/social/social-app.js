@@ -948,7 +948,7 @@ function kitBookView(){
     ${kitCarousel(b)}${kbSlides(b)}`;
   const S4=()=>`<h2 class="em-h" style="margin:0">When</h2>${shown.length?`<div class="em-card kit-when"><p class="hint" style="margin:0">Pick a date for each platform, then save them to the calendar.</p>${shown.map(p=>`<div class="kit-wrow"><b>${p.n}</b><div class="kit-date">${dateCell(p)}</div><span style="flex:1"></span><button class="btn small" type="button" data-kit-save="${p.k}">Save to calendar</button></div>`).join('')}<div class="so-row" style="margin:6px 0 0"><span style="flex:1"></span><button class="btn solid small" type="button" data-kit-saveall>Save ${shown.length===1?'it':shown.length===2?'both':'all '+shown.length} to the calendar</button></div></div>`:'<div class="empty"><b>No platforms chosen.</b>Pick where to post in step 1.</div>'}`;
   return `<div class="kit-top"><button class="linkbtn kit-back" type="button" data-kit-close>${BOOT.view==='moments'?'← All moments':'← All courses and the calendar'}</button>${kbMomBtn()}</div>${SOC.drawer?kbMoments():''}
-    <p class="kit-title"><b>${esc(b.title)}</b>${b.subtitle?` · ${esc(b.subtitle)}`:''} <span class="muted">· ${esc([kitStat(b)+(b.status==='next'&&b.pubDate?' ('+kitMonth(b.pubDate)+')':b.status==='workshop'&&b.pubDate?' ('+fmtDate(b.pubDate,true)+')':''),b.partner?'taught by '+b.partner:''].filter(Boolean).join(' · '))}</span></p>
+    <div class="kit-title"><span class="kit-tname"><b>${esc(b.title)}</b>${b.subtitle?` · ${esc(b.subtitle)}`:''} <span class="muted">· ${esc([kitStat(b)+(b.status==='next'&&b.pubDate?' ('+kitMonth(b.pubDate)+')':b.status==='workshop'&&b.pubDate?' ('+fmtDate(b.pubDate,true)+')':''),b.partner?'taught by '+b.partner:''].filter(Boolean).join(' · '))}</span></span><span class="kit-ur" id="kitUR">${kitURHtml()}</span></div>
     <p class="kit-tags"><span class="muted">Hashtags</span> <code>${esc(tags)}</code> <button class="linkbtn" type="button" data-kit-copyh>Copy</button></p>
     <div class="kit-shell">${rail}<div class="kit-main">${[S1,S2,S3,S4][step-1]()}${nav}</div></div>`}
 function kitPvHtml(b){const D=KIT.drafts[b.id]||{},shown=kitShown().map(p=>p.k);
@@ -1166,11 +1166,73 @@ function kitWorkLoad(b){const w=kitWorkAll()[b.id];if(!w||!w.bld||Date.now()-Dat
 function kitOpenMoment(b,s){KIT.book=b.id;KIT.workFor=b.id;const w=kitWorkAll()[b.id];if(w&&w.bld&&w.bld.mid===s.id&&kitWorkLoad(b))return; // the same moment again: carry on where you left off
   KIT.bld=KIT.bld||{};delete KIT.bld[b.id];if(KIT.edited)delete KIT.edited[b.id];if(KIT.drafts)delete KIT.drafts[b.id];KIT.restored=null;kbB(b);kbUse(b,s);if(s.pic)kitUseWeekPic(b,s)}
 function kitUrl(){if(/[?&]social=/.test(location.search))return;const want=KIT.book?'?kit='+encodeURIComponent(KIT.book):'';if(location.search!==want)history.replaceState(null,'',location.pathname+want)}
-if(window.__oseKitWork)clearInterval(window.__oseKitWork);window.__oseKitWork=setInterval(()=>{if(!document.body.contains(app)){clearInterval(window.__oseKitWork);return}kitWorkSave();kitUrl()},1500);
+
+/* 20 Dec: Undo, Redo and History for a post. After each change (a click, a pause in typing, a drawing arriving) the post's state is
+   compared with the last snapshot; if it differs, a new step is recorded with a plain-words label. Undo/Redo move along the list,
+   History jumps to any step, and ⌘Z / ⇧⌘Z (Ctrl+Z / Ctrl+Y) work when you're not typing in a box. Kept for the open post while the page is open. */
+var KIT_HMAX=40;
+function kitSnap(id){return JSON.stringify({bld:(KIT.bld||{})[id]||null,drafts:(KIT.drafts||{})[id]||{},edited:(KIT.edited||{})[id]||{},dates:KIT.dates||{},dateAll:!!KIT.dateAll,dateOv:KIT.dateOv||{},sizes:KIT.sizes||{},where:kitWhere(),po:kitPos()[id]||null,cov:kitDrawns()[id]||null})}
+var KIT_SZN={square:'square',portrait:'portrait',story:'story',landscape:'link card'};
+function kitHLabel(a,c){try{a=JSON.parse(a);c=JSON.parse(c)}catch(_){return 'Change'}const J=JSON.stringify,pn=k=>(KIT_PL.find(p=>p.k===k)||{n:k}).n;
+  if(J(a.where)!==J(c.where)){const add=c.where.filter(k=>!a.where.includes(k)),rem=a.where.filter(k=>!c.where.includes(k));return add.length?'Platforms: added '+add.map(pn).join(', '):'Platforms: removed '+rem.map(pn).join(', ')}
+  if(J(a.cov)!==J(c.cov))return c.cov?'Picture: Sketch Studio drawing'+(c.cov.title?' “'+c.cov.title+'”':''):'Picture: back to the usual picture';
+  const A=a.po||{},P=c.po||{},ch=k=>J(A[k])!==J(P[k]),sz=k=>{const x=Object.keys(Object.assign({},A[k]||{},P[k]||{})).find(z=>J((A[k]||{})[z])!==J((P[k]||{})[z]));return x?' ('+(KIT_SZN[x]||x)+')':''};
+  if(ch('src'))return P.src?'Picture: '+(P.srcName?'“'+P.srcName+'”':'your own picture'):'Picture: back to the usual picture';
+  if(ch('mode'))return 'Style: '+((KIT_MODES.find(m=>m[0]===(P.mode||'cover'))||[,''])[1]);
+  if(ch('wTitle'))return P.wTitle?'Title on the picture: “'+P.wTitle+'”':'Title on the picture: the usual words';
+  if(ch('wSub'))return 'Second line'+(P.wSub?': “'+P.wSub+'”':' cleared');
+  if(ch('wLabel'))return 'Small label'+(P.wLabel?': “'+P.wLabel+'”':' cleared');
+  if(ch('dpan'))return 'Moved or zoomed the drawing'+sz('dpan');
+  if(ch('tsz'))return 'Text size'+sz('tsz');
+  if(ch('tpos'))return 'Where the words go'+sz('tpos');
+  if(ch('toff'))return 'Moved the words'+sz('toff');
+  if(ch('tcase'))return 'Title letters';
+  if(ch('tone'))return 'Text colour'+(P.tone?': '+({auto:'Automatic',dark:'Dark',light:'White'}[P.tone]||P.tone):'');
+  if(ch('corner')||ch('cpos')||ch('lcol'))return 'Logo or corner';
+  if(ch('slides'))return 'Carousel slides';
+  if(J(A)!==J(P))return 'Picture settings';
+  if(J(a.bld)!==J(c.bld)){const x=a.bld||{},y=c.bld||{};if(x.type!==y.type)return 'What the post is about';if(x.head!==y.head)return 'Post title'+(y.head?': “'+y.head+'”':' cleared');return 'Post details'}
+  const dk=KIT_PL.map(p=>p.k).find(k=>J((a.drafts||{})[k])!==J((c.drafts||{})[k]));if(dk)return 'Edited the '+pn(dk)+' text';
+  if(J(a.dates)!==J(c.dates)||a.dateAll!==c.dateAll||J(a.dateOv)!==J(c.dateOv))return 'Dates';
+  if(J(a.sizes)!==J(c.sizes))return 'Picture size for a platform';
+  return 'Change'}
+function kitHist(){const id=KIT.book;if(!id)return null;if(!KIT.hist||KIT.hist.id!==id)KIT.hist={id,list:[{s:kitSnap(id),label:'When you opened this post',t:Date.now()}],i:0};return KIT.hist}
+function kitHistTick(){if(!KIT.book||!document.getElementById('kitUR'))return;const H=kitHist(),cur=kitSnap(H.id);if(cur===H.list[H.i].s)return;
+  const label=KIT.histNext||kitHLabel(H.list[H.i].s,cur);KIT.histNext=null;const top=H.list[H.i];
+  if(H.i===H.list.length-1&&H.i>0&&top.label===label&&Date.now()-top.t<8000){top.s=cur;top.t=Date.now()} // keep typing in one step
+  else{H.list=H.list.slice(0,H.i+1);H.list.push({s:cur,label,t:Date.now()});if(H.list.length>KIT_HMAX)H.list.splice(1,H.list.length-KIT_HMAX);H.i=H.list.length-1}
+  kitURPaint()}
+function kitHistGo(k){const H=kitHist();if(!H||k<0||k>=H.list.length||k===H.i)return;kitHistTick();const id=H.id,b=bookById(id);let w;try{w=JSON.parse(H.list[k].s)}catch(_){return}
+  KIT.bld=KIT.bld||{};if(w.bld)KIT.bld[id]=kitClone(w.bld);else delete KIT.bld[id];KIT.drafts[id]=kitClone(w.drafts||{});(KIT.edited=KIT.edited||{})[id]=kitClone(w.edited||{});
+  KIT.dates=kitClone(w.dates||{});KIT.dateAll=!!w.dateAll;KIT.dateOv=kitClone(w.dateOv||{});KIT.sizes=kitClone(w.sizes||{});KIT.where=(w.where||[]).slice();
+  const po=kitPos();if(w.po)po[id]=kitClone(w.po);else delete po[id];try{localStorage.setItem('ose-social-picopts',JSON.stringify(po))}catch(_){}
+  const cv=kitDrawns();if(w.cov)cv[id]=kitClone(w.cov);else delete cv[id];try{localStorage.setItem('ose-social-covers',JSON.stringify(cv))}catch(_){}
+  Object.keys(KIT.pics||{}).forEach(x=>{if(x.startsWith(id+'/'))delete KIT.pics[x]});if(typeof socCoursePics!=='undefined')delete socCoursePics[id];
+  H.i=k;KIT.histOpen=false;socPaint();H.list[k].s=kitSnap(id);if(b)kbHeadPics(b);toast(k<H.list.length-1?'Undone: '+H.list[k+1].label:'Back to: '+H.list[k].label)}
+var kitAgo=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?'now':m<60?m+' min':new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})};
+var KIT_UI='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>';var KIT_RI='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg>';
+function kitURHtml(){const H=kitHist();if(!H)return '';const n=H.list.length,mac=/Mac|iP/.test(navigator.platform||'');
+  const list=KIT.histOpen?`<div class="kit-hist" role="menu" aria-label="History"><p class="kit-hhead">History · click a step to go back to it</p>${H.list.map((x,k)=>({x,k})).reverse().map(({x,k})=>`<button type="button" role="menuitem" class="kit-hrow${k===H.i?' on':''}${k>H.i?' gone':''}" data-kit-hist="${k}"${k===H.i?' aria-current="true"':''}><span>${esc(x.label)}${k>H.i?' <em>(undone)</em>':''}</span><span class="hint">${k===0?'':kitAgo(x.t)}</span></button>`).join('')}</div>`:'';
+  return `<button class="btn small kit-urb" type="button" data-kit-undo${H.i>0?'':' disabled'} title="Undo${H.i>0?': '+esc(H.list[H.i].label):''} (${mac?'⌘Z':'Ctrl+Z'})">${KIT_UI}Undo</button><button class="btn small kit-urb" type="button" data-kit-redo${H.i<n-1?'':' disabled'} title="Redo${H.i<n-1?': '+esc(H.list[H.i+1].label):''} (${mac?'⇧⌘Z':'Ctrl+Y'})">${KIT_RI}Redo</button><button class="btn small" type="button" data-kit-histbtn aria-expanded="${!!KIT.histOpen}" aria-haspopup="menu">History ▾</button>${list}`}
+function kitURPaint(){const el=document.getElementById('kitUR');if(el)el.innerHTML=kitURHtml()}
+app.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-kit-undo],[data-kit-redo],[data-kit-histbtn],[data-kit-hist]');
+  if(!t){if(KIT.histOpen&&!(e.target.closest&&e.target.closest('.kit-hist'))){KIT.histOpen=false;kitURPaint()}return}
+  const H=kitHist();if(!H)return;
+  if(t.dataset.kitUndo!==undefined){kitHistTick();kitHistGo(H.i-1);return}
+  if(t.dataset.kitRedo!==undefined){kitHistGo(H.i+1);return}
+  if(t.dataset.kitHistbtn!==undefined){kitHistTick();KIT.histOpen=!KIT.histOpen;kitURPaint();return}
+  kitHistGo(+t.dataset.kitHist)});
+['click','change','input'].forEach(ev=>app.addEventListener(ev,()=>{if(!KIT.book)return;clearTimeout(KIT.histT);KIT.histT=setTimeout(kitHistTick,ev==='input'?700:250)}));
+if(window.__oseKitKeys)document.removeEventListener('keydown',window.__oseKitKeys);
+window.__oseKitKeys=e=>{if(!document.body.contains(app)||!KIT.book||!document.getElementById('kitUR'))return;if(!(e.metaKey||e.ctrlKey)||e.altKey)return;const k=(e.key||'').toLowerCase();if(k!=='z'&&k!=='y')return;
+  const a=document.activeElement;if(a&&(a.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&!/^(range|checkbox|radio|button)$/.test(a.type||'')))return; // typing: the browser's own undo
+  const H=kitHist();if(!H)return;e.preventDefault();if(k==='y'||e.shiftKey)kitHistGo(H.i+1);else{kitHistTick();kitHistGo(H.i-1)}};
+document.addEventListener('keydown',window.__oseKitKeys);
+if(window.__oseKitWork)clearInterval(window.__oseKitWork);window.__oseKitWork=setInterval(()=>{if(!document.body.contains(app)){clearInterval(window.__oseKitWork);return}kitWorkSave();kitUrl();kitHistTick()},1500);
 if(window.__oseKitHide)window.removeEventListener('pagehide',window.__oseKitHide);window.__oseKitHide=()=>{if(document.body.contains(app))kitWorkSave()};window.addEventListener('pagehide',window.__oseKitHide);
 app.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-kit-revert]');if(!t)return;const b=bookById(KIT.book);if(!b)return;
   if(t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent='Undo all your edits to this post? Click again';return}
-  const o=(KIT.orig||{})[b.id];KIT.bld[b.id]=o?kitClone(o):kbNew(b);(KIT.edited=KIT.edited||{})[b.id]={};kbRedraft(b,true);KIT.restored=null;kbHeadPics(b);socPaint();toast('Back to the original suggestion')});
+  kitHistTick();KIT.histNext='Back to the original suggestion';const o=(KIT.orig||{})[b.id];KIT.bld[b.id]=o?kitClone(o):kbNew(b);(KIT.edited=KIT.edited||{})[b.id]={};kbRedraft(b,true);KIT.restored=null;kbHeadPics(b);socPaint();toast('Back to the original suggestion')});
 function kbCard(b){
   const B=kbB(b),O=B.opts,ai=!!KIT.ai;
   const chip=(k,l,cur,attr)=>`<button type="button" class="cms-chip" ${attr}="${k}" aria-pressed="${cur===k}">${l}</button>`;
