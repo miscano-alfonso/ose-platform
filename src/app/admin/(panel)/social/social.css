@@ -426,3 +426,24 @@
 #soc .mc h3{margin:0;font:600 17px/1.3 "Jost",sans-serif}
 #soc .mc-op{margin:0;font-size:14.5px;line-height:1.45}
 #soc .mc-acts{margin-top:auto;padding-top:6px;gap:12px;flex-wrap:wrap}
+
+/* 20 Dec (Social upgrade §5): carousel slides */
+#soc .kit-car{display:grid;gap:12px}
+#soc .kit-slopts{gap:8px 14px;align-items:center}
+#soc .ksl{display:grid;gap:18px}
+#soc .ksl-row{display:grid;grid-template-columns:minmax(140px,220px) minmax(0,1fr);gap:18px;align-items:start;padding-top:16px;border-top:1px solid var(--rule)}
+#soc .ksl-row figure{margin:0;display:grid;gap:6px}
+#soc .ksl-row figcaption{font-size:12.5px}
+#soc .ksl-pv img{cursor:grab;touch-action:none;user-select:none}
+#soc .ksl-pv img:active{cursor:grabbing}
+#soc .ksl-ed{display:grid;gap:10px;min-width:0}
+#soc .ksl-ed .field{margin:0}
+#soc .ksl-pick{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+#soc .ksl-pick button{width:54px;height:54px;padding:0;border:2px solid transparent;border-radius:8px;overflow:hidden;background:var(--panel);cursor:pointer}
+#soc .ksl-pick button[aria-pressed=true]{border-color:var(--ink)}
+#soc .ksl-pick img{width:100%;height:100%;object-fit:cover;display:block}
+#soc .ksl-ctl{gap:8px 16px;align-items:center}
+#soc .ksl-rng{display:inline-flex;align-items:center;gap:8px;font-size:14.5px}
+#soc .ksl-rng input{width:120px}
+#soc .ksl-rng output{min-width:42px;font-size:13.5px;color:var(--muted)}
+@media (max-width:640px){#soc .ksl-row{grid-template-columns:1fr}#soc .ksl-row figure{max-width:260px}}

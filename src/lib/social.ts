@@ -686,7 +686,7 @@ export async function sendTestReport(to: string) {
   if (!(await emailReady())) fail("Email isn’t connected yet (Brevo), so the report can’t be sent.");
   const m = await momentsLoad(); const base = await siteBase();
   const recent = m.items.filter((x) => x.addedAt && Date.parse(x.addedAt) > Date.now() - 7 * 86400000);
-  const r = await sendHtml("OH-SO ED social: upcoming moments (test)", momentsEmail(m, recent, await socialItems(), base, true), [to]);
+  const r = await sendHtml("Test: " + (recent.length ? `${recent.length} new moment${recent.length === 1 ? "" : "s"} worth posting` : "Moments: what’s coming up"), momentsEmail(m, recent, await socialItems(), base, true), [to]);
   if (!r.ok) fail("The email couldn’t be sent: " + r.error, 500);
 }
 /** Once a week (on the first admin visit after it's due): update the list and email the report. Starts only after the team's first look. */

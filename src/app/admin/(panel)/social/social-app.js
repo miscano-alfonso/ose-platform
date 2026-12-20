@@ -155,7 +155,7 @@ function kitSetDrawn(id,c){if(c&&kitPo(id).src)kitSetPo(id,{src:'',srcName:'',cr
 function kitSrcRow(b){const ov=kitDrawn(b.id),usual=b.status==='workshop'?'the workshop picture':'the teacher’s photo',S=KIT.studio&&KIT.studio.book===b.id?KIT.studio:null;
   return `<div class="so-row kit-src"><span class="hint">Picture: ${ov?`the Sketch Studio drawing “${esc(ov.title||'Drawing')}”`:esc(usual)}</span><button class="btn small${S?' solid':''}" type="button" data-studio-act="open" data-where="kit">${ov?'Choose another drawing':'Use a Sketch Studio drawing'}</button><button class="btn small" type="button" data-studio-act="draw" data-where="kit" title="Sketch Studio draws a picture from this post's details, its draft and the link for more details">Draw one in Sketch Studio</button>${ov?`<button class="linkbtn" type="button" data-studio-act="reset" data-where="kit">Back to ${esc(usual)}</button>`:''}</div>${S?studioPanel(S,'kit'):''}`}
 const KIT_MODES=[['cover','Picture + text'],['over','Title on the picture'],['image','Image only']];
-function kitPicTools(b){const P=kitPo(b.id),mode=P.mode||'cover',ov=kitDrawn(b.id),usual=b.status==='workshop'?'the workshop picture':'the teacher’s photo',S=KIT.studio&&KIT.studio.book===b.id?KIT.studio:null,G=KIT.sugg&&KIT.sugg.book===b.id?KIT.sugg:null;
+function kitPicTools(b){const P=kitPo(b.id),mode=P.mode||'cover',ov=kitDrawn(b.id),usual=b.status==='workshop'?'the workshop picture':'the teacher’s photo',S=KIT.studio&&KIT.studio.book===b.id?KIT.studio:null,G=KIT.sugg&&KIT.sugg.book===b.id&&KIT.sugg.slide==null?KIT.sugg:null;
   const now=P.src?(P.srcName?`“${esc(P.srcName)}”`:'a picture you added'):ov?`the Sketch Studio drawing “${esc(ov.title||'Drawing')}”`:esc(usual);
   const sel=(k,l,opts)=>`<label class="kit-po"><span>${l}</span><select data-kpo="${k}">${opts.map(([v,t])=>`<option value="${v}"${String(P[k]||'')===v?' selected':''}>${t}</option>`).join('')}</select></label>`;
   const wf=(k,l,ph)=>`<div class="field"><label for="kpo_${k}">${l}</label><input id="kpo_${k}" data-kpw="${k}" value="${esc(P[k]||'')}" placeholder="${esc(ph||'')}"></div>`;
@@ -177,7 +177,7 @@ async function kitCommons(q,cred){const u='https://commons.wikimedia.org/w/api.p
     out.push({thumb,url:big,title:String(p.title||'').replace(/^File:/,'').replace(/\.[a-z]+$/i,''),credit:free?'':`${artist?artist+', ':''}${lic}, via Wikimedia Commons`})}
   return out.slice(0,30)}
 async function kitSuggRun(){const G=KIT.sugg;if(!G)return;G.loading=true;G.err='';G.list=null;socPaint();try{G.list=await kitCommons(G.q||'',G.cred)}catch(err){G.err=err.message}G.loading=false;if(KIT.sugg===G)socPaint()}
-async function kitAddFile(b,f,name,credit){toast('Adding the picture…');try{const fd=new FormData();fd.append('file',await socFileJpeg(f),'picture.jpg');const p=(await api('upload',fd,true)).path;kitSetPo(b.id,{src:p,srcName:name||'',credit:credit||''});socPaint();toast('The pictures now use it.');return true}catch(err){toast(err.message||'Couldn’t add the picture.');return false}}
+async function kitAddFile(b,f,name,credit,slide){toast('Adding the picture…');try{const fd=new FormData();fd.append('file',await socFileJpeg(f),'picture.jpg');const p=(await api('upload',fd,true)).path;if(slide!=null&&slide>=0&&kitSlides(b)[slide]){const po=kitPo(b.id);kitSetPo(b.id,{pics:[...new Set([p,...(Array.isArray(po.pics)?po.pics:[])])].slice(0,12)});kitSlEdit(b,slide,{src:p,px:null,py:null,zoom:null,credit:credit||''});if(KIT.sugg&&KIT.sugg.slide!=null)KIT.sugg=null;socPaint();toast('The slide now uses it.');return true}kitSetPo(b.id,{src:p,srcName:name||'',credit:credit||''});socPaint();toast('The pictures now use it.');return true}catch(err){toast(err.message||'Couldn’t add the picture.');return false}}
 let kitPoT=0;
 app.addEventListener('click',async e=>{const t=e.target.closest&&e.target.closest('[data-kpo-mode],[data-kpo-act],[data-kpo-use],[data-kpo-words]');if(!t)return;const b=bookById(KIT.book);if(!b)return;const D=t.dataset;
   if(D.kpoWords!==undefined){const d=t.closest('details');KIT.wordsShut=!!(d&&d.open);return}
@@ -185,9 +185,9 @@ app.addEventListener('click',async e=>{const t=e.target.closest&&e.target.closes
   if(D.kpoAct==='clear'){kitSetPo(b.id,{mode:'',corner:'',cpos:'',lcol:'',wTitle:'',wSub:'',wLabel:'',opos:'',oal:'',ots:''});socPaint();return}
   if(D.kpoAct==='credit'){copyText(kitPo(b.id).credit||'','Credit copied');return}
   if(D.kpoAct==='paste'){try{const items=await navigator.clipboard.read();for(const ci of items){const ty=ci.types.find(x=>x.startsWith('image/'));if(ty){await kitAddFile(b,new File([await ci.getType(ty)],'pasted.'+ty.split('/')[1],{type:ty}),'a pasted picture');return}}toast('There’s no picture on the clipboard. Copy one first.')}catch(_){toast('Press ⌘V (Ctrl+V on Windows) to paste the picture here.')}return}
-  if(D.kpoAct==='sugg'){if(KIT.sugg&&KIT.sugg.book===b.id){KIT.sugg=null;socPaint();return}KIT.sugg={book:b.id,q:b.subject||b.title,cred:false};kitSuggRun();return}
+  if(D.kpoAct==='sugg'){if(KIT.sugg&&KIT.sugg.book===b.id&&KIT.sugg.slide==null){KIT.sugg=null;socPaint();return}KIT.sugg={book:b.id,q:b.subject||b.title,cred:false};kitSuggRun();return}
   if(D.kpoUse!=null){const G=KIT.sugg;if(!G||G.busy)return;const r=(G.list||[])[+D.kpoUse];if(!r)return;G.busy=+D.kpoUse+1;socPaint();
-    try{const res=await fetch(r.url);if(!res.ok)throw new Error();const bl=await res.blob();if(await kitAddFile(b,new File([bl],'picture.jpg',{type:bl.type||'image/jpeg'}),r.title,r.credit))KIT.sugg=null}catch(_){toast('That picture couldn’t be fetched. Try another one.')}if(KIT.sugg)KIT.sugg.busy=0;socPaint()}});
+    try{const res=await fetch(r.url);if(!res.ok)throw new Error();const bl=await res.blob();if(await kitAddFile(b,new File([bl],'picture.jpg',{type:bl.type||'image/jpeg'}),r.title,r.credit,G.slide))KIT.sugg=null}catch(_){toast('That picture couldn’t be fetched. Try another one.')}if(KIT.sugg)KIT.sugg.busy=0;socPaint()}});
 app.addEventListener('change',async e=>{const D=e.target.dataset||{};if(D.kpo===undefined&&D.kpoFile===undefined&&D.kpoCred===undefined)return;const b=bookById(KIT.book);if(!b)return;
   if(D.kpo!==undefined){kitSetPo(b.id,{[D.kpo]:e.target.value});socPaint();return}
   if(D.kpoFile!==undefined){const f=e.target.files&&e.target.files[0];e.target.value='';if(f)await kitAddFile(b,f,f.name);return}
@@ -196,7 +196,7 @@ app.addEventListener('input',e=>{const r=e.target.dataset&&e.target.dataset.kpoR
 app.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.kpw;if(!k)return;const b=bookById(KIT.book);if(!b)return;kitSetPo(b.id,{[k]:e.target.value});clearTimeout(kitPoT);kitPoT=setTimeout(()=>kitPics(b),300)});
 app.addEventListener('submit',e=>{if(!e.target.matches||!e.target.matches('[data-kpo-sform]'))return;e.preventDefault();if(!KIT.sugg)return;KIT.sugg.q=String(new FormData(e.target).get('q')||'');kitSuggRun()});
 const kitOnPaste=e=>{if(!document.body.contains(app)){document.removeEventListener('paste',kitOnPaste);return}const b=bookById(KIT.book);if(!b||!document.querySelector('#soc .kit-pics'))return;if(e.target.closest&&e.target.closest('input,textarea,[contenteditable]'))return;
-  const f=[...((e.clipboardData&&e.clipboardData.files)||[])].find(x=>/^image\//.test(x.type));if(!f)return;e.preventDefault();kitAddFile(b,f,'a pasted picture')};
+  const f=[...((e.clipboardData&&e.clipboardData.files)||[])].find(x=>/^image\//.test(x.type));if(!f)return;e.preventDefault();kitAddFile(b,f,'a pasted picture','',KIT.slFocus)};
 document.addEventListener('paste',kitOnPaste);
 function studioState(where){return where==='sb'?(SOC.build&&SOC.build.studio):KIT.studio}
 function studioPanel(S,where){const pic=it=>`/admin/social-api?action=studiopic&small=1&id=${encodeURIComponent(it.id)}&v=${encodeURIComponent(it.at||'')}`;
@@ -561,6 +561,86 @@ function kitFull(ctx,cv,b,size,T,po,img,tone){const W=cv.width,H=cv.height,u=W/1
   if(LH){const x1=right?W-M:M+mw,yb=top?M+mh:H-M;ctx.save();ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=Math.round(18*u);
     if(icon)ctx.drawImage(kitIconI,x1-mw,yb-mh,mw,mh);else kitLogo(ctx,x1,yb,LH,[0,0,0],lmode,'#FFFFFF');ctx.restore()}
   return cv}
+/* 20 Dec (Social upgrade §5): carousels with words. After the cover (and any other courses in the slideshow), your own slides,
+   each with its own picture, words (with *italics*), alignment, zoom and position, and text size. Kept with the post's picture options. */
+const kitSeg=(attr,cur,opts,lbl)=>`<div class="em-seg" role="group"${lbl?` aria-label="${lbl}"`:''}>${opts.map(([v,l])=>`<button type="button" ${attr}="${v}" aria-pressed="${cur===v}">${l}</button>`).join('')}</div>`;
+function kitSlides(b){const s=kitPo(b.id).slides;return Array.isArray(s)?s:[]}
+function kitSetSlides(b,L){kitSetPo(b.id,{slides:L.length?L:''})}
+function kitSlEdit(b,i,patch){const L=kitSlides(b).map(x=>Object.assign({},x));if(!L[i])return;Object.assign(L[i],patch);kitSetSlides(b,L)}
+function kitCoverSrc(b){const po=kitPo(b.id),ov=kitDrawn(b.id);return po.src||(ov&&ov.path)||b.cover||''}
+function kitSlPool(b){const po=kitPo(b.id),ov=kitDrawn(b.id);return [...new Set([po.src,ov&&ov.path,b.cover,...(Array.isArray(po.pics)?po.pics:[])].filter(Boolean))]}
+async function kitPrep(){try{await kitItal();await Promise.all(['500 30px Jost','italic 500 30px Jost'].map(f=>document.fonts.load(f)))}catch(_){}
+  if(!kitLogoI&&BOOT.logo){try{kitLogoI=await kitLoadImg(BOOT.logo)}catch(_){}}if(!kitIconI&&BOOT.icon){try{kitIconI=await kitLoadImg(BOOT.icon)}catch(_){}}if(!kitLogoDarkI&&BOOT.logoDark){try{kitLogoDarkI=await kitLoadImg(BOOT.logoDark)}catch(_){}}}
+function kitFillZ(ctx,img,W,H,z,px,py){const iw=img.naturalWidth,ih=img.naturalHeight,s=Math.max(W/iw,H/ih)*Math.max(1,(Number(z)||100)/100),sw=W/s,sh=H/s,mx=iw-sw,my=ih-sh;
+  ctx.drawImage(img,mx*(px??.5),my*(py??.35),sw,sh,0,0,W,H);return {sw,sh,mx,my}}
+async function kitSlide(b,size,i,tpl){const po=kitPo(b.id),s=kitSlides(b)[i];if(!s)return null;await kitPrep();
+  const T=Object.assign({},KIT_TPL_DEF,tpl||kitSaved()),O=Object.assign({},KIT_OVER_DEF,T.over||{}),Z=KIT_SIZES[size],W=Z.w,H=Z.h,cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  const ctx=cv.getContext('2d'),u=W/1080,M=Math.round(64*u);ctx.fillStyle=b.tileColor||'#0F1747';ctx.fillRect(0,0,W,H);
+  const src=s.src||kitCoverSrc(b);let img=null;if(src){try{img=await kitLoadImg(src)}catch(_){}}cv._m=img?kitFillZ(ctx,img,W,H,s.zoom,s.px,s.py):null;
+  const corner=po.corner||O.corner||'logo',cpos=po.cpos||O.cpos||'br',lmode=po.lcol||O.logo||'white',icon=corner==='icon'&&!!kitIconI;
+  const LH=!po.slLogo||corner==='none'||lmode==='none'?0:Math.round((size==='story'?150:120)*u*(O.logoSize||100)/100),LHH=LH*.55,mw=!LH?0:icon?LHH*1.25:kitLogoW(LH),mh=!LH?0:icon?LHH*1.25:LHH,right=cpos==='br'||cpos==='tr',top=cpos==='tr'||cpos==='tl';
+  const SZ=(T.sizes||{})[size]||{},ts=((SZ.slide??SZ.title??T.titleSize??100)/100)*((Number(s.ts)||100)/100),tw=W-2*M,txt=String(s.text||'').trim();
+  if(txt){const al=s.align||'left',edge=H-M-(LH&&!top?mh+24*u:0),maxL=H>W*1.4?12:H>W*1.1?10:8;let k=1,fs=0,f='',lines=[];
+    const lay=()=>{fs=Math.round(52*u*ts*k);f=`500 ${fs}px Jost, Arial, sans-serif`;lines=kitRich(ctx,txt,tw,f,kitIt(f),0)};lay();while((lines.length>maxL||lines.some(l=>l.w>tw))&&k>.4){k-=.05;lay()}
+    const th=lines.length*fs*1.2,y0=edge-th,a=O.shade==='strong'?.82:.62,g=ctx.createLinearGradient(0,Math.max(0,y0-M*2.6),0,H);
+    [[0,0],[.45,a*.6],[1,a]].forEach(([o,v])=>g.addColorStop(o,`rgba(0,0,0,${v})`));ctx.fillStyle=g;ctx.fillRect(0,Math.max(0,y0-M*2.6),W,H);
+    let y=y0;ctx.textAlign='left';ctx.fillStyle='#FFFFFF';lines.forEach(Ln=>{y+=fs*1.2;let lx=al==='center'?(W-Ln.w)/2:al==='right'?W-M-Ln.w:M;Ln.segs.forEach(q=>{ctx.font=q.i?kitIt(f):f;ctx.fillText(q.w,lx,y-fs*.26);lx+=q.ww})})}
+  if(LH){const x1=right?W-M:M+mw,yb=top?M+mh:H-M;ctx.save();ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=Math.round(18*u);
+    if(icon)ctx.drawImage(kitIconI,x1-mw,yb-mh,mw,mh);else kitLogo(ctx,x1,yb,LH,[0,0,0],lmode,'#FFFFFF');ctx.restore()}
+  return cv}
+function kitSave(bl,name){const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+const kitCvBlob=(cv,type)=>new Promise(ok=>cv.toBlob(ok,type||'image/png',.92));
+function kitCarousel(b){const Ls=kitSlides(b),n=Ls.length,po=kitPo(b.id),books=kbBooks(b,kbB(b)),off=books.length,used=off+n,size=KIT.slideSize||'portrait',pool=kitSlPool(b),Z=KIT_SIZES[size];
+  const G=KIT.sugg&&KIT.sugg.book===b.id&&KIT.sugg.slide!=null?KIT.sugg:null;if(n)setTimeout(()=>kitSlPics(b));
+  const row=(s,i)=>{const src=s.src||kitCoverSrc(b),N=off+i+1;
+    return `<div class="ksl-row" data-ksl-row="${i}"><figure><div class="kit-picbox ksl-pv" style="aspect-ratio:${Z.w}/${Z.h}"><img data-ksl-pv="${i}" alt="Slide ${N}" draggable="false"></div><figcaption class="hint">Slide ${N}${s.zoom>100?' · drag the picture to move it':' · zoom in to move the picture'}</figcaption></figure>
+    <div class="ksl-ed"><div class="field"><span class="em-lbl">Picture</span>${pool.length?`<div class="ksl-pick">${pool.map((p,j)=>`<button type="button" data-ksl-src="${esc(p)}" data-i="${i}" aria-pressed="${src===p}" aria-label="Use picture ${j+1}"><img src="${esc(p)}" alt="" loading="lazy"></button>`).join('')}</div>`:''}
+      <div class="so-row"><button class="btn small" type="button" data-ksl-act="paste" data-i="${i}">Paste</button><label class="btn small kit-up">Upload<input type="file" data-ksl-file="${i}" accept="image/jpeg,image/png,image/webp" hidden></label><button class="btn small" type="button" data-ksl-act="sugg" data-i="${i}" aria-expanded="${!!(G&&G.slide===i)}">Suggest pictures</button></div>
+      ${G&&G.slide===i?kitSuggPanel(G):''}${s.credit?`<p class="hint kit-credit">Credit to add to the post: ${esc(s.credit)}</p>`:''}</div>
+    <div class="field"><label for="kslT${i}">Words <span class="hint">: use *asterisks* for italics</span></label><textarea id="kslT${i}" rows="3" data-ksl-t="${i}" placeholder="e.g. Shakespeare wrote *Macbeth* around 1606.">${esc(s.text||'')}</textarea></div>
+    <div class="so-row ksl-ctl">${kitSeg(`data-i="${i}" data-ksl-al`,s.align||'left',[['left','Left'],['center','Centre'],['right','Right']],'Alignment for slide '+N)}
+      <label class="ksl-rng">Zoom <input type="range" min="100" max="300" value="${s.zoom||100}" data-ksl-z="${i}" aria-label="Zoom for slide ${N}"></label>
+      <label class="ksl-rng">Text size <input type="range" min="40" max="300" value="${s.ts||100}" data-ksl-ts="${i}" aria-label="Text size for slide ${N}"><output data-ksl-tsv="${i}">${s.ts||100}%</output></label>${n>1?`<button class="linkbtn" type="button" data-ksl-act="szall" data-i="${i}">Use for all slides</button>`:''}</div>
+    <div class="so-row">${i?`<button class="btn small" type="button" data-ksl-act="up" data-i="${i}" aria-label="Move slide ${N} earlier">↑</button>`:''}${i<n-1?`<button class="btn small" type="button" data-ksl-act="down" data-i="${i}" aria-label="Move slide ${N} later">↓</button>`:''}<button class="btn small" type="button" data-ksl-act="dl" data-i="${i}">Download</button><button class="btn small" type="button" data-ksl-act="del" data-i="${i}">Remove</button></div></div></div>`};
+  return `<div class="em-card kit-pics kit-car" style="margin-top:16px"><div class="kit-ph"><h2 class="em-h" style="margin:0">Carousel</h2>${n?`<button class="btn small" type="button" data-ksl-act="dlall">Download all ${Math.min(10,used)}</button>`:''}</div>
+    <p class="hint" style="margin:0">The picture above is the cover, the first slide${off>1?`, followed by the ${off-1} other course${off===2?'':'s'} in the slideshow`:''}. Add your own slides after it, each with its own picture and words set over the bottom of the picture. Put *asterisks* around words to set them in italics. The text size starts from “Slide text size” in the picture template. Instagram and Facebook take up to 10 slides; this carousel has ${used}.</p>
+    ${n?`<div class="so-row kit-slopts"><span class="em-lbl">Show slides as</span>${kitSeg('data-ksl-size',size,[['square','Square'],['portrait','Portrait']],'Slide size')}<span class="em-lbl">Logo on the slides</span>${kitSeg('data-ksl-logo',po.slLogo?'1':'0',[['0','No'],['1','Yes, as on the cover']],'Logo on the slides')}</div><div class="ksl">${Ls.map(row).join('')}</div>`:''}
+    <div class="so-row">${used<10?`<button class="btn small solid" type="button" data-ksl-act="add">Add a slide</button>${pool.length>1?`<button class="btn small" type="button" data-ksl-act="addall">Add a slide for each picture</button>`:''}`:'<span class="hint">That’s the 10-slide limit.</span>'}</div></div>`}
+async function kitSlPics(b,only){const Ls=kitSlides(b),size=KIT.slideSize||'portrait',po=kitPo(b.id);KIT.slc=KIT.slc||{};KIT.slm=KIT.slm||{};if(Object.keys(KIT.slc).length>60)KIT.slc={};
+  const sig=JSON.stringify([size,po.slLogo,po.corner,po.cpos,po.lcol,po.src,kitDrawn(b.id),KIT.tpl&&KIT.tpl.over,KIT.tpl&&KIT.tpl.sizes]);
+  for(let i=0;i<Ls.length;i++){if(only!=null&&i!==only)continue;if(!document.querySelector(`[data-ksl-pv="${i}"]`))continue;const key=b.id+'|'+JSON.stringify(Ls[i])+'|'+sig;
+    if(!KIT.slc[key]){try{const cv=await kitSlide(b,size,i);KIT.slc[key]={u:cv.toDataURL('image/jpeg',.85),m:cv._m}}catch(_){continue}}
+    const el=document.querySelector(`[data-ksl-pv="${i}"]`);if(el){el.src=KIT.slc[key].u;KIT.slm[i]=KIT.slc[key].m}}}
+let kitSlT=0,kitSlPan=null;function kitSlLater(b,i,ms){clearTimeout(kitSlT);kitSlT=setTimeout(()=>kitSlPics(b,i),ms??200)}
+app.addEventListener('click',async e=>{const t=e.target.closest&&e.target.closest('[data-ksl-act],[data-ksl-src],[data-ksl-size],[data-ksl-logo],[data-ksl-al]');if(!t)return;const b=bookById(KIT.book);if(!b)return;
+  const D=t.dataset,i=+D.i,Ls=kitSlides(b),size=KIT.slideSize||'portrait',A=D.kslAct;
+  if(D.kslSize){KIT.slideSize=D.kslSize;socPaint();return}
+  if(D.kslLogo){kitSetPo(b.id,{slLogo:D.kslLogo==='1'?true:''});socPaint();return}
+  if(D.kslSrc){kitSlEdit(b,i,{src:D.kslSrc,px:null,py:null,zoom:null,credit:''});socPaint();return}
+  if(D.kslAl){kitSlEdit(b,i,{align:D.kslAl});socPaint();return}
+  if(A==='add'||A==='addall'){const room=10-kbBooks(b,kbB(b)).length-Ls.length;if(room<1)return;const taken=new Set([kitCoverSrc(b),...Ls.map(s=>s.src||kitCoverSrc(b))]),fresh=kitSlPool(b).filter(p=>!taken.has(p));
+    const add=A==='addall'?fresh.slice(0,room):[fresh[0]||''];if(!add.length){toast('Every picture already has a slide.');return}kitSetSlides(b,[...Ls.map(x=>Object.assign({},x)),...add.map(src=>({src,text:'',align:'left'}))]);socPaint();return}
+  if(A==='del'){const M=Ls.slice();M.splice(i,1);kitSetSlides(b,M);if(KIT.sugg&&KIT.sugg.slide!=null)KIT.sugg=null;socPaint();return}
+  if(A==='up'||A==='down'){const j=i+(A==='up'?-1:1),M=Ls.slice();if(!M[j])return;[M[i],M[j]]=[M[j],M[i]];kitSetSlides(b,M);socPaint();return}
+  if(A==='szall'){const v=(Ls[i]||{}).ts||100;kitSetSlides(b,Ls.map(x=>Object.assign({},x,{ts:v})));socPaint();toast('Every slide’s text is now '+v+'%');return}
+  if(A==='paste'){try{const items=await navigator.clipboard.read();for(const ci of items){const ty=ci.types.find(x=>x.startsWith('image/'));if(ty){await kitAddFile(b,new File([await ci.getType(ty)],'pasted.'+ty.split('/')[1],{type:ty}),'a pasted picture','',i);return}}toast('There’s no picture on the clipboard. Copy one first.')}catch(_){KIT.slFocus=i;toast('Press ⌘V (Ctrl+V on Windows) to paste the picture into this slide.')}return}
+  if(A==='sugg'){if(KIT.sugg&&KIT.sugg.book===b.id&&KIT.sugg.slide===i){KIT.sugg=null;socPaint();return}KIT.sugg={book:b.id,q:b.subject||b.title,cred:false,slide:i};kitSuggRun();return}
+  if(A==='dl'||A==='dlall'){t.disabled=true;try{const books=kbBooks(b,kbB(b)),off=books.length;
+      if(A==='dlall'){for(let k=0;k<books.length;k++){kitSave(await kitBlob(books[k],size,'image/png'),`ohsoed-${b.id}-slide${k+1}-${size}.png`);await new Promise(r=>setTimeout(r,400))}}
+      const idx=A==='dl'?[i]:Ls.map((_,k)=>k).slice(0,Math.max(0,10-off));for(const k of idx){const cv=await kitSlide(b,size,k);if(cv){kitSave(await kitCvBlob(cv),`ohsoed-${b.id}-slide${off+k+1}-${size}.png`);if(A==='dlall')await new Promise(r=>setTimeout(r,400))}}}
+    catch(_){toast('Couldn’t make the picture')}t.disabled=false;return}});
+app.addEventListener('input',e=>{const D=e.target.dataset||{};if(D.kslT===undefined&&D.kslZ===undefined&&D.kslTs===undefined)return;const b=bookById(KIT.book);if(!b)return;
+  if(D.kslT!==undefined){kitSlEdit(b,+D.kslT,{text:e.target.value});kitSlLater(b,+D.kslT,300);return}
+  if(D.kslZ!==undefined){kitSlEdit(b,+D.kslZ,{zoom:+e.target.value});kitSlLater(b,+D.kslZ);const fc=e.target.closest('.ksl-row');const c=fc&&fc.querySelector('figcaption');if(c)c.textContent=c.textContent.split(' · ')[0]+(+e.target.value>100?' · drag the picture to move it':' · zoom in to move the picture');return}
+  if(D.kslTs!==undefined){kitSlEdit(b,+D.kslTs,{ts:+e.target.value});const o=document.querySelector(`[data-ksl-tsv="${D.kslTs}"]`);if(o)o.textContent=e.target.value+'%';kitSlLater(b,+D.kslTs)}});
+app.addEventListener('change',async e=>{const D=e.target.dataset||{};if(D.kslFile===undefined)return;const b=bookById(KIT.book);if(!b)return;const f=e.target.files&&e.target.files[0];e.target.value='';if(f)await kitAddFile(b,f,f.name,'',+D.kslFile)});
+app.addEventListener('pointerdown',e=>{const r=e.target.closest&&e.target.closest('[data-ksl-row]');KIT.slFocus=r?+r.dataset.kslRow:null;const im=e.target.closest&&e.target.closest('img[data-ksl-pv]');if(!im)return;
+  const b=bookById(KIT.book);if(!b)return;e.preventDefault();try{im.setPointerCapture(e.pointerId)}catch(_){}const i=+im.dataset.kslPv,s=kitSlides(b)[i]||{};kitSlPan={b,i,im,x:e.clientX,y:e.clientY,id:e.pointerId,px:s.px??.5,py:s.py??.35}});
+app.addEventListener('pointermove',e=>{const P=kitSlPan;if(!P||e.pointerId!==P.id)return;const m=(KIT.slm||{})[P.i];if(!m)return;const dx=e.clientX-P.x,dy=e.clientY-P.y;P.x=e.clientX;P.y=e.clientY;
+  if(m.mx>0)P.px=Math.min(1,Math.max(0,P.px-dx*m.sw/P.im.clientWidth/m.mx));if(m.my>0)P.py=Math.min(1,Math.max(0,P.py-dy*m.sh/P.im.clientHeight/m.my));
+  kitSlEdit(P.b,P.i,{px:Math.round(P.px*1000)/1000,py:Math.round(P.py*1000)/1000});if(!P.t)P.t=setTimeout(()=>{P.t=0;kitSlPics(P.b,P.i)},70)});
+const kitSlUp=e=>{const P=kitSlPan;if(!P||e.pointerId!==P.id)return;kitSlPan=null;clearTimeout(P.t);kitSlPics(P.b,P.i)};
+app.addEventListener('pointerup',kitSlUp);app.addEventListener('pointercancel',kitSlUp);
 function kitTint(img,col){const c=document.createElement('canvas');c.width=img.naturalWidth||773;c.height=img.naturalHeight||224;const x=c.getContext('2d');x.drawImage(img,0,0,c.width,c.height);if(col){x.globalCompositeOperation='source-in';x.fillStyle=col;x.fillRect(0,0,c.width,c.height)}return c}
 function kitLogo(ctx,right,bottom,h,bg,mode,ink){ // the site logo, right/bottom aligned
   if(mode==='none'||!kitLogoI)return 0;
@@ -751,7 +831,7 @@ function kitBookView(){
     <div class="em-card kit-where"><b>Where to post</b><div class="cms-filters" style="margin:0">${kitOrdered().map(p=>`<button type="button" class="cms-chip" data-kit-where="${p.k}" aria-pressed="${kitWhere().includes(p.k)}">${p.n}</button>`).join('')}</div>${kitWhere().join()!==kitWhereDefault().join()&&kitWhere().length?'<label class="kit-wdef"><input type="checkbox" data-kit-wdef> Make this my default</label>':''}</div>
     <h2 class="em-h">Build the post</h2>${kbCard(b)}
     <div class="em-card kit-pics" style="margin-top:16px"><h2 class="em-h" style="margin:0">Pictures</h2>${kitPicTools(b)}<div class="kit-picrow">${pics}</div></div>
-    ${kbSlides(b)}
+    ${kitCarousel(b)}${kbSlides(b)}
     <h2 class="em-h">Posts</h2><p class="hint" style="margin:-4px 0 14px;max-width:900px">Drafts for each platform, built from the choices above. Edit them here (an edited draft stops following the choices until you rewrite it), copy them into each app, and save the ones you plan to the calendar. Every link carries tracking tags (utm_source = the platform), so visits from each platform show up separately in website analytics.</p>
     ${shown.length?`<div class="kit-postbar"><button class="linkbtn" type="button" data-kit-expand="${allOpen?0:1}">${allOpen?'Collapse all':'Expand all'}</button><button class="btn solid small" type="button" data-kit-saveall style="margin-left:auto">Save ${shown.length===1?'it':shown.length===2?'both':'all '+shown.length} to the calendar</button></div>
     <div class="kit-posts">${shown.map(card).join('')}</div>`:'<div class="empty"><b>No platforms chosen.</b>Pick where to post at the top of the page.</div>'}
@@ -804,8 +884,9 @@ app.addEventListener('click',async e=>{
     try{for(const p of ready)await planOne(p.k);KIT.plan=null;kitPlanLoad();toast(`Saved ${ready.length} post${ready.length===1?'':'s'} to the calendar`)}catch(err){toast(err.message)}t.disabled=false;return}
   if(D.kitPost){const pl=D.kitPost,size=KIT.sizes[pl]||kitPl(pl).size;if(pl==='instagram'&&size==='story'){toast('Stories can’t be posted from here: choose another size');return}
     t.disabled=true;t.textContent='Preparing the picture…';
-    try{const books=kbBooks(b,kbB(b)),many=books.length>1,sz=many?(KIT.slideSize||'portrait'):size,paths=[];
+    try{const books=kbBooks(b,kbB(b)),SL=kitSlides(b),many=books.length>1||SL.length>0,sz=many?(KIT.slideSize||'portrait'):size,paths=[];
       for(const x of books){const bl=await kitBlob(x,sz,'image/jpeg');const fd=new FormData();fd.append('file',bl,`${x.id}-${sz}.jpg`);paths.push((await api('upload',fd,true)).path)}
+      for(let i=0;i<SL.length&&paths.length<10;i++){const cv=await kitSlide(b,sz,i);if(!cv)continue;const fd=new FormData();fd.append('file',await kitCvBlob(cv,'image/jpeg'),`${b.id}-slide${i+2}-${sz}.jpg`);paths.push((await api('upload',fd,true)).path)}
       const txt=KIT.drafts[b.id][pl],link=pl==='facebook'&&!many?kitLink(b,'facebook'):'';
       SOC.c=socNew({bookId:b.id,text:txt,igText:txt,same:true,link,image:paths[0],images:many?paths:null,frame:'none',bg:b.tileColor||'#F4F5F4',fb:pl==='facebook',ig:pl==='instagram'});KIT.book=null;socPaint();window.scrollTo(0,0)}
     catch(err){toast(err.message);t.disabled=false;t.textContent='Post to '+kitPl(pl).n+'…'}return}
