@@ -524,3 +524,8 @@
 /* 20 Dec: the post's title stays at the top while you scroll (under the admin tabs bar) */
 #soc .kit-title{position:sticky;top:50px;z-index:10;background:var(--bg,#0d0f1c);padding:8px 0;margin:0 0 6px;box-shadow:0 8px 12px -10px rgba(0,0,0,.5)}
 #soc .kit-rail{top:112px}
+
+/* 20 Dec: the Picture step's heading and settings stay under the post title while you scroll the sizes */
+#soc .kit-pstick{display:flex;flex-direction:column;gap:16px}
+#soc .kit-pstick.on{position:sticky;top:96px;z-index:9;background:var(--bg,#0d0f1c);padding:6px 0 12px;margin-top:-6px;box-shadow:0 10px 12px -12px rgba(0,0,0,.6)}
+@media (max-width:900px){#soc .kit-pstick.on{position:static;box-shadow:none}}
