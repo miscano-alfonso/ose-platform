@@ -707,7 +707,7 @@ async function kitRender(b,size,tpl,po){
     const logoTop=bot?m:H-m-LHH,ty=bot?m+LHH+34:m+6;
     const res=bot?kitText(ctx,b,{w:tw,h:H-m-ty},st,tone,T):kitFit(ctx,b,tw,logoTop-30-ty,logoL?0:tw-LW-30,H-m-ty,st,tone,T);
     if(res)kitDrawText(ctx,res,rightT?tx:tx,ty,false);
-    mark(logoL?tx+(icon?IW:LW):tx+tw,bot?m+LHH:H-m);
+    mark(rightT?W-m:m+(icon?IW:LW),bot?m+LHH:H-m); // 20 Dec: always in the corner on the words' side, never floating
     return cv}
   // square, portrait and story: the picture hangs from the top with the text below, or stands on the bottom with the text above
   const pw=W-2*M,ph=Math.round(H*(size==='story'?.5:size==='portrait'?.44:.4)*cs);
