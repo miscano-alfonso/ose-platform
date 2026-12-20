@@ -61,7 +61,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ key: st
   const fontList = [f4 && { name: "Jost", data: f4, weight: 400 as const, style: "normal" as const }, f6 && { name: "Jost", data: f6, weight: 600 as const, style: "normal" as const }, f6i && { name: "Jost", data: f6i, weight: 600 as const, style: "italic" as const }].filter(Boolean) as { name: string; data: ArrayBuffer; weight: 400 | 600; style: "normal" | "italic" }[];
   return new ImageResponse(
     <div style={{ width: 1080, height: 1080, display: "flex", flexDirection: "column", background: bg, padding: 60, fontFamily: "Jost" }}>
-      {cover ? <div style={{ width: 960, height: 500, display: "flex", alignItems: "center", justifyContent: "center" }}><img src={cover.src} width={400} height={400} /></div> : <div style={{ height: 120, display: "flex" }} />}
+      {cover ? <div style={{ width: 960, height: 500, display: "flex", alignItems: "center", justifyContent: "flex-end", paddingRight: 40 }}><img src={cover.src} width={400} height={400} /></div> : <div style={{ height: 120, display: "flex" }} />}
       <div style={{ display: "flex", flexDirection: "column", marginTop: 44, flexGrow: 1 }}>
         <div style={{ fontSize: 25, fontWeight: 600, letterSpacing: 3, color: muted }}>{label}</div>
         <div style={{ display: "flex", flexWrap: "wrap", fontSize: fs, fontWeight: 600, color: ink, marginTop: 14, lineHeight: 1.06 }}>
