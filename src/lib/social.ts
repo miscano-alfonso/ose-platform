@@ -544,7 +544,7 @@ Reply with ONLY the SVG, starting <svg and ending </svg>.`;
   return { svg, w: W, h: H };
 }
 export type Moment = { id: string; kind: string; date: string; title: string; opener: string; person: string; venue: string; city: string; starts: string; ends: string; url: string; bookId: string; addedAt?: string; why?: string };
-type Moments = { items: Moment[]; auto: boolean; emails: string[]; pages?: string[]; whyV?: number; scannedAt?: string; lastAuto?: string; by?: string; dismissed?: string[] };
+type Moments = { items: Moment[]; auto: boolean; emails: string[]; pages?: string[]; whyV?: number; dismissedItems?: Moment[]; scannedAt?: string; lastAuto?: string; by?: string; dismissed?: string[] };
 const KINDS = ["fact", "birthday", "anniversary", "news", "exhibition", "event"];
 function cleanSuggestion(x: Record<string, unknown>, ids: string[]): Moment | null {
   const s = (k: string, n = 300) => String(x[k] ?? "").replace(/[\x00-\x1F]/g, " ").trim().slice(0, n);
@@ -706,9 +706,23 @@ export async function momentSettings(b: Record<string, unknown>) {
 }
 export async function dismissMoment(id: string) {
   const m = await momentsLoad();
+  const gone = m.items.find((x) => x.id === id);
   m.items = m.items.filter((x) => x.id !== id);
   m.dismissed = [...new Set([...(m.dismissed ?? []), id])].slice(-300);
+  if (gone) m.dismissedItems = [gone, ...(m.dismissedItems ?? []).filter((x) => x.id !== id)].slice(0, 60); // kept, so it can be brought back (20 Dec)
   await momentsSave(m);
+  return momentsForClient();
+}
+/** 20 Dec: bring a dismissed moment back to the list. */
+export async function restoreMoment(id: string) {
+  const m = await momentsLoad();
+  const x = (m.dismissedItems ?? []).find((y) => y.id === id); if (!x) fail("That moment can’t be brought back.");
+  m.dismissedItems = (m.dismissedItems ?? []).filter((y) => y.id !== id);
+  m.dismissed = (m.dismissed ?? []).filter((y) => y !== id);
+  if (!m.items.some((y) => y.id === id)) m.items.push(x!);
+  m.items.sort((a, b) => (a.date || "9").localeCompare(b.date || "9"));
+  await momentsSave(m);
+  return momentsForClient();
 }
 /** 20 Dec (Social upgrade §7): the address of a moment's post picture (drawn by /moment-pic), changing whenever what it shows changes. */
 export function momentPicPath(x: Moment, it: SocialItem | undefined) {
