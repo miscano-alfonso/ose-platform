@@ -5,6 +5,10 @@ export function mountSocial(app, BOOT){
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const state={books:BOOT.items||[]};
+/* 20 Dec (Social upgrade §4, house rule): *asterisks* in words set on a picture are drawn in the font's real italic;
+   in post text for Facebook, Instagram, LinkedIn, X, Threads and Bluesky the asterisks are taken out (they can't show italics) */
+const unStar=t=>String(t==null?'':t).replace(/\*([^*\n]+)\*/g,'$1');
+let kitItalP=null;function kitItal(){if(!kitItalP)kitItalP=new Promise(ok=>{let l=document.getElementById('ose-jost-ital');if(l){ok();return}l=document.createElement('link');l.id='ose-jost-ital';l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Jost:ital,wght@1,400;1,500;1,600&display=swap';l.onload=()=>ok();l.onerror=()=>ok();document.head.appendChild(l);setTimeout(ok,4000)});return kitItalP}
 const bookById=id=>state.books.find(b=>b.id===id)||null;
 const emSiteBase=()=>BOOT.base+'/';
 const emAbs=p=>!p?'':/^(https?:|data:|blob:)/.test(p)?p:BOOT.base+p;
@@ -142,9 +146,57 @@ async function socUseCoursePic(c,b){const m=document.getElementById('soMsg');if(
 /* ---- Sketch Studio drawings as a post's picture (23 Nov). The Studio keeps a picture of every drawing it saves. ---- */
 function kitDrawns(){if(!KIT.covers){try{KIT.covers=JSON.parse(localStorage.getItem('ose-social-covers')||'{}')||{}}catch(_){KIT.covers={}}}return KIT.covers}
 function kitDrawn(id){const c=kitDrawns()[id];return c&&c.path?c:null}
-function kitSetDrawn(id,c){const all=kitDrawns();if(c)all[id]=c;else delete all[id];try{localStorage.setItem('ose-social-covers',JSON.stringify(all))}catch(_){}for(const k of Object.keys(KIT.pics))if(k.startsWith(id+'/'))delete KIT.pics[k];delete socCoursePics[id]}
+/* 20 Dec (Social upgrade §4): this post's own picture choices, kept per course on this computer: the layout (picture + text,
+   title on the picture, image only), a picture pasted, uploaded or suggested, what goes in the corner, and the words on the picture */
+function kitPos(){if(!KIT.po){try{KIT.po=JSON.parse(localStorage.getItem('ose-social-picopts')||'{}')||{}}catch(_){KIT.po={}}}return KIT.po}
+function kitPo(id){return kitPos()[id]||{}}
+function kitSetPo(id,patch){const all=kitPos(),cur=Object.assign({},all[id]||{},patch);Object.keys(cur).forEach(k=>{if(cur[k]===''||cur[k]==null)delete cur[k]});if(Object.keys(cur).length)all[id]=cur;else delete all[id];try{localStorage.setItem('ose-social-picopts',JSON.stringify(all))}catch(_){}for(const k of Object.keys(KIT.pics))if(k.startsWith(id+'/'))delete KIT.pics[k];delete socCoursePics[id]}
+function kitSetDrawn(id,c){if(c&&kitPo(id).src)kitSetPo(id,{src:'',srcName:'',credit:''});const all=kitDrawns();if(c)all[id]=c;else delete all[id];try{localStorage.setItem('ose-social-covers',JSON.stringify(all))}catch(_){}for(const k of Object.keys(KIT.pics))if(k.startsWith(id+'/'))delete KIT.pics[k];delete socCoursePics[id]}
 function kitSrcRow(b){const ov=kitDrawn(b.id),usual=b.status==='workshop'?'the workshop picture':'the teacher’s photo',S=KIT.studio&&KIT.studio.book===b.id?KIT.studio:null;
   return `<div class="so-row kit-src"><span class="hint">Picture: ${ov?`the Sketch Studio drawing “${esc(ov.title||'Drawing')}”`:esc(usual)}</span><button class="btn small${S?' solid':''}" type="button" data-studio-act="open" data-where="kit">${ov?'Choose another drawing':'Use a Sketch Studio drawing'}</button><button class="btn small" type="button" data-studio-act="draw" data-where="kit" title="Sketch Studio draws a picture from this post's details, its draft and the link for more details">Draw one in Sketch Studio</button>${ov?`<button class="linkbtn" type="button" data-studio-act="reset" data-where="kit">Back to ${esc(usual)}</button>`:''}</div>${S?studioPanel(S,'kit'):''}`}
+const KIT_MODES=[['cover','Picture + text'],['over','Title on the picture'],['image','Image only']];
+function kitPicTools(b){const P=kitPo(b.id),mode=P.mode||'cover',ov=kitDrawn(b.id),usual=b.status==='workshop'?'the workshop picture':'the teacher’s photo',S=KIT.studio&&KIT.studio.book===b.id?KIT.studio:null,G=KIT.sugg&&KIT.sugg.book===b.id?KIT.sugg:null;
+  const now=P.src?(P.srcName?`“${esc(P.srcName)}”`:'a picture you added'):ov?`the Sketch Studio drawing “${esc(ov.title||'Drawing')}”`:esc(usual);
+  const sel=(k,l,opts)=>`<label class="kit-po"><span>${l}</span><select data-kpo="${k}">${opts.map(([v,t])=>`<option value="${v}"${String(P[k]||'')===v?' selected':''}>${t}</option>`).join('')}</select></label>`;
+  const wf=(k,l,ph)=>`<div class="field"><label for="kpo_${k}">${l}</label><input id="kpo_${k}" data-kpw="${k}" value="${esc(P[k]||'')}" placeholder="${esc(ph||'')}"></div>`;
+  const hint=mode==='over'?'One picture fills the frame, with the title over its lower part on a soft shade so it stays readable.':mode==='image'?'One picture fills the frame, with only your logo or social media icon in a corner. No words on it: they go in the post.':'The picture shown whole, with the title set beside or below it (never over the picture), using the picture template on the Social page.';
+  return `<div class="em-seg kit-modes" role="group" aria-label="Picture layout">${KIT_MODES.map(([v,l])=>`<button type="button" data-kpo-mode="${v}" aria-pressed="${mode===v}">${l}</button>`).join('')}</div>
+  <p class="hint" style="margin:0">${hint} Pick a size below to download it as a PNG.</p>
+  <div class="so-row kit-src"><span class="hint">Picture: ${now}</span><button class="btn small" type="button" data-kpo-act="paste">Paste a picture</button><label class="btn small kit-up">Upload a picture<input type="file" data-kpo-file accept="image/jpeg,image/png,image/webp" hidden></label><button class="btn small${G?' solid':''}" type="button" data-kpo-act="sugg">${G?'Hide suggestions':'Suggest pictures'}</button><button class="btn small${S?' solid':''}" type="button" data-studio-act="open" data-where="kit">${ov?'Choose another drawing':'Use a Sketch Studio drawing'}</button><button class="btn small" type="button" data-studio-act="draw" data-where="kit" title="Sketch Studio draws a picture from this post's details, its draft and the link for more details">Draw one in Sketch Studio</button>${P.src||ov?`<button class="linkbtn" type="button" data-studio-act="reset" data-where="kit">Back to ${esc(usual)}</button>`:''}</div>
+  ${P.credit?`<p class="hint kit-credit">Credit to add to the post: ${esc(P.credit)} <button class="linkbtn" type="button" data-kpo-act="credit">Copy</button></p>`:''}
+  ${S?studioPanel(S,'kit'):''}${G?kitSuggPanel(G):''}
+  <div class="kit-poro">${sel('corner','In the corner',[['','Default'],['logo','Logo'],['icon','Social media icon'],['none','Nothing']])}${P.corner==='none'?'':sel('cpos','Position',mode==='cover'?[['','Default'],['br','Right'],['bl','Left']]:[['','Default'],['br','Bottom right'],['bl','Bottom left'],['tr','Top right'],['tl','Top left']])}${P.corner==='none'||P.corner==='icon'?'':sel('lcol','Logo colour',[['','Default'],['auto','Same as the text'],['white','White'],['black','Black'],['brand','OH-SO ED colours']])}${Object.keys(P).length?'<button class="linkbtn" type="button" data-kpo-act="clear" title="Back to the course’s own words and the template’s settings">Reset this post’s picture</button>':''}</div>
+  ${mode==='image'?'':`<details class="kit-words"${KIT.wordsShut?'':' open'}><summary data-kpo-words><b>Words on the picture</b> <span class="hint">change them for this post only, and use *asterisks* for italics</span></summary><div class="kb-row">${wf('wTitle','Title',b.title)}${wf('wSub','Second line',b.subtitle||'')}${wf('wLabel','Small label above',kitEyebrow(b))}</div><p class="hint" style="margin:0">An empty box uses the course’s own words.</p></details>`}`}
+function kitSuggPanel(G){return `<div class="sb-canva kit-sugg"><form class="so-row" data-kpo-sform><input type="search" name="q" value="${esc(G.q||'')}" placeholder="Search for pictures" aria-label="Search for pictures"><button class="btn small" type="submit">Search</button><label class="check"><input type="checkbox" data-kpo-cred${G.cred?' checked':''}> Include pictures that need a credit</label></form>
+  ${G.err?`<p class="hint">${esc(G.err)}</p>`:G.loading?'<p class="hint"><span class="spin"></span>Looking for pictures…</p>':G.list&&G.list.length?`<div class="sb-cgrid">${G.list.map((r,i)=>`<button type="button" data-kpo-use="${i}" title="${esc(r.title+(r.credit?' · '+r.credit:''))}"${G.busy?' disabled':''}><img src="${esc(r.thumb)}" alt="" loading="lazy"><span>${G.busy===i+1?'Adding…':r.credit?'Needs a credit':'Free to use'}</span></button>`).join('')}</div>`:G.list?'<p class="hint">Nothing found. Try other words.</p>':''}
+  <p class="hint" style="margin:6px 0 0">From Wikimedia Commons: public domain or CC0 pictures, plus ones that need a credit if you tick the box.</p></div>`}
+async function kitCommons(q,cred){const u='https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=40&gsrsearch='+encodeURIComponent(q+' filetype:bitmap')+'&prop=imageinfo&iiprop=url|size|extmetadata&iiurlwidth=400';
+  let j;try{j=await (await fetch(u)).json()}catch(_){throw new Error('Wikimedia Commons didn’t answer. Try again in a minute.')}if(j.error)throw new Error('Wikimedia Commons said: '+(j.error.info||'error'));
+  const out=[];for(const p of Object.values((j.query||{}).pages||{}).sort((a,c)=>(a.index||0)-(c.index||0))){const ii=(p.imageinfo||[])[0];if(!ii)continue;const md=ii.extmetadata||{},lic=String((md.LicenseShortName||{}).value||'').replace(/<[^>]+>/g,'').trim(),free=/public domain|^pd\b|cc0/i.test(lic),cc=/^cc[- ]by/i.test(lic);if(!free&&!(cred&&cc))continue;
+    const artist=String((md.Artist||{}).value||'').replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim().slice(0,80),thumb=ii.thumburl||ii.url,big=ii.width>1600&&ii.thumburl?ii.thumburl.replace(/\/\d+px-/,'/1600px-'):ii.url;
+    out.push({thumb,url:big,title:String(p.title||'').replace(/^File:/,'').replace(/\.[a-z]+$/i,''),credit:free?'':`${artist?artist+', ':''}${lic}, via Wikimedia Commons`})}
+  return out.slice(0,30)}
+async function kitSuggRun(){const G=KIT.sugg;if(!G)return;G.loading=true;G.err='';G.list=null;socPaint();try{G.list=await kitCommons(G.q||'',G.cred)}catch(err){G.err=err.message}G.loading=false;if(KIT.sugg===G)socPaint()}
+async function kitAddFile(b,f,name,credit){toast('Adding the picture…');try{const fd=new FormData();fd.append('file',await socFileJpeg(f),'picture.jpg');const p=(await api('upload',fd,true)).path;kitSetPo(b.id,{src:p,srcName:name||'',credit:credit||''});socPaint();toast('The pictures now use it.');return true}catch(err){toast(err.message||'Couldn’t add the picture.');return false}}
+let kitPoT=0;
+app.addEventListener('click',async e=>{const t=e.target.closest&&e.target.closest('[data-kpo-mode],[data-kpo-act],[data-kpo-use],[data-kpo-words]');if(!t)return;const b=bookById(KIT.book);if(!b)return;const D=t.dataset;
+  if(D.kpoWords!==undefined){const d=t.closest('details');KIT.wordsShut=!!(d&&d.open);return}
+  if(D.kpoMode){kitSetPo(b.id,{mode:D.kpoMode==='cover'?'':D.kpoMode});socPaint();return}
+  if(D.kpoAct==='clear'){kitSetPo(b.id,{mode:'',corner:'',cpos:'',lcol:'',wTitle:'',wSub:'',wLabel:''});socPaint();return}
+  if(D.kpoAct==='credit'){copyText(kitPo(b.id).credit||'','Credit copied');return}
+  if(D.kpoAct==='paste'){try{const items=await navigator.clipboard.read();for(const ci of items){const ty=ci.types.find(x=>x.startsWith('image/'));if(ty){await kitAddFile(b,new File([await ci.getType(ty)],'pasted.'+ty.split('/')[1],{type:ty}),'a pasted picture');return}}toast('There’s no picture on the clipboard. Copy one first.')}catch(_){toast('Press ⌘V (Ctrl+V on Windows) to paste the picture here.')}return}
+  if(D.kpoAct==='sugg'){if(KIT.sugg&&KIT.sugg.book===b.id){KIT.sugg=null;socPaint();return}KIT.sugg={book:b.id,q:b.subject||b.title,cred:false};kitSuggRun();return}
+  if(D.kpoUse!=null){const G=KIT.sugg;if(!G||G.busy)return;const r=(G.list||[])[+D.kpoUse];if(!r)return;G.busy=+D.kpoUse+1;socPaint();
+    try{const res=await fetch(r.url);if(!res.ok)throw new Error();const bl=await res.blob();if(await kitAddFile(b,new File([bl],'picture.jpg',{type:bl.type||'image/jpeg'}),r.title,r.credit))KIT.sugg=null}catch(_){toast('That picture couldn’t be fetched. Try another one.')}if(KIT.sugg)KIT.sugg.busy=0;socPaint()}});
+app.addEventListener('change',async e=>{const D=e.target.dataset||{};if(D.kpo===undefined&&D.kpoFile===undefined&&D.kpoCred===undefined)return;const b=bookById(KIT.book);if(!b)return;
+  if(D.kpo!==undefined){kitSetPo(b.id,{[D.kpo]:e.target.value});socPaint();return}
+  if(D.kpoFile!==undefined){const f=e.target.files&&e.target.files[0];e.target.value='';if(f)await kitAddFile(b,f,f.name);return}
+  if(D.kpoCred!==undefined&&KIT.sugg){KIT.sugg.cred=e.target.checked;kitSuggRun()}});
+app.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.kpw;if(!k)return;const b=bookById(KIT.book);if(!b)return;kitSetPo(b.id,{[k]:e.target.value});clearTimeout(kitPoT);kitPoT=setTimeout(()=>kitPics(b),300)});
+app.addEventListener('submit',e=>{if(!e.target.matches||!e.target.matches('[data-kpo-sform]'))return;e.preventDefault();if(!KIT.sugg)return;KIT.sugg.q=String(new FormData(e.target).get('q')||'');kitSuggRun()});
+const kitOnPaste=e=>{if(!document.body.contains(app)){document.removeEventListener('paste',kitOnPaste);return}const b=bookById(KIT.book);if(!b||!document.querySelector('#soc .kit-pics'))return;if(e.target.closest&&e.target.closest('input,textarea,[contenteditable]'))return;
+  const f=[...((e.clipboardData&&e.clipboardData.files)||[])].find(x=>/^image\//.test(x.type));if(!f)return;e.preventDefault();kitAddFile(b,f,'a pasted picture')};
+document.addEventListener('paste',kitOnPaste);
 function studioState(where){return where==='sb'?(SOC.build&&SOC.build.studio):KIT.studio}
 function studioPanel(S,where){const pic=it=>`/admin/social-api?action=studiopic&small=1&id=${encodeURIComponent(it.id)}&v=${encodeURIComponent(it.at||'')}`;
   return `<div class="sb-canva sb-studio">${S.err?`<p class="hint">${esc(S.err)}</p>`:!S.items?'<p class="hint"><span class="spin"></span>Loading your drawings…</p>':S.items.length?`<p class="hint" style="margin:0 0 6px">Pick a drawing.</p><div class="sb-cgrid">${S.items.map(it=>`<button type="button" data-studio-pick="${esc(it.id)}" data-where="${where}" data-t="${esc(it.title)}" title="${esc(it.title)}"${S.busy?' disabled':''}><img src="${pic(it)}" alt="" loading="lazy"><span>${S.busy===it.id?'Adding…':esc(it.title)}</span></button>`).join('')}</div>`:'<p class="hint">No drawings with a picture yet. Make one in Sketch Studio, or open it once so it adds pictures to drawings made before 23 November, then press Refresh.</p>'}
@@ -181,7 +233,7 @@ async function studioLoad(where){const S=studioState(where);if(!S)return;S.items
 app.addEventListener('click',async e=>{const t=e.target.closest&&e.target.closest('[data-studio-pick],[data-studio-act]');if(!t)return;const where=t.dataset.where,act=t.dataset.studioAct;
   if(where==='sb'&&!SOC.build)return;const b=where==='kit'?bookById(KIT.book):null;if(where==='kit'&&!b)return;
   if(act==='open'){if(KIT.studio&&KIT.studio.book===b.id){KIT.studio=null;socPaint();return}KIT.studio={book:b.id,items:null};studioLoad('kit');return}
-  if(act==='reset'){kitSetDrawn(b.id,null);KIT.studio=null;socPaint();return}
+  if(act==='reset'){kitSetDrawn(b.id,null);kitSetPo(b.id,{src:'',srcName:'',credit:''});KIT.studio=null;socPaint();return}
   if(act==='draw'){const B=kbB(b),D=KIT.drafts[b.id]||{},x=B.ex||{},f=B.fact||{};
     const words=[b.title+(b.subtitle?' ('+b.subtitle+')':''),
       B.type==='exhibition'&&x.name?['Event: '+x.name,x.venue,x.city,x.starts?'Date: '+fmtDate(x.starts,true):'',x.details].filter(Boolean).join(' · '):'',
@@ -451,15 +503,25 @@ const KIT_TPL_DEF={bg:'book',bgColor:'#F3F4FA',tone:'auto',coverAlign:'left',tex
 const kitMigrate=t=>!t||t.v>=2?t:Object.assign({},t,{url:false,logoSize:Math.max(150,Number(t.logoSize)||100),titleSize:Math.max(120,Number(t.titleSize)||100),v:2});
 const kitT=()=>Object.assign({},KIT_TPL_DEF,KIT.tpl||{},KIT.tplDraft||{});
 const kitSaved=()=>Object.assign({},KIT_TPL_DEF,KIT.tpl||{});
+function kitEyebrow(b){return (b.status==='next'?'Starts '+(b.pubDate?kitMonth(b.pubDate):'next year'):b.status==='space'?'Space available'+(b.places&&b.places<=3?' · '+b.places+(b.places===1?' place left':' places left'):''):b.status==='workshop'?'Workshop'+(b.pubDate?' · '+fmtDate(b.pubDate,false):''):(b.category||'OH-SO ED'))}
+/** Words into lines, keeping *italic* runs: each line is a list of pieces drawn one after another in the plain or italic face. */
+function kitRich(ctx,txt,maxW,f,fi,ls){let s=String(txt==null?'':txt);if((s.match(/\*/g)||[]).length%2)s=s.replace(/\*(?=[^*]*$)/,'');
+  const toks=[];s.split('*').forEach((part,k)=>part.split(/(\s+)/).forEach(w=>{if(w)toks.push({w,i:k%2===1})}));
+  const LS=ls&&'letterSpacing' in ctx?ls+'px':'';const meas=(w,it)=>{ctx.font=it?fi:f;if(LS)ctx.letterSpacing=LS;const m=ctx.measureText(w).width;if(LS)ctx.letterSpacing='0px';return m};
+  const lines=[];let cur=[],cw=0;const end=()=>{while(cur.length&&cur[cur.length-1].sp)cw-=cur.pop().ww;if(cur.length)lines.push({segs:cur,w:cw});cur=[];cw=0};
+  for(const t of toks){if(/^\s+$/.test(t.w)){if(/\n/.test(t.w)){end();continue}if(cur.length){const ww=meas(' ',t.i);cur.push({w:' ',i:t.i,ww,sp:true});cw+=ww}continue}
+    const ww=meas(t.w,t.i);if(cw+ww>maxW&&cur.length)end();cur.push({w:t.w,i:t.i,ww});cw+=ww}
+  end();return lines}
+const kitIt=f=>'italic '+f;
 function kitText(ctx,b,box,S,tone,T){
-  const eyebrow=(b.eyebrow!=null?b.eyebrow:b.status==='next'?'Starts '+(b.pubDate?kitMonth(b.pubDate):'next year'):b.status==='space'?'Space available'+(b.places&&b.places<=3?' · '+b.places+(b.places===1?' place left':' places left'):''):b.status==='workshop'?'Workshop'+(b.pubDate?' · '+fmtDate(b.pubDate,false):''):(b.category||'OH-SO ED')).toUpperCase();
+  const eyebrow=(b.eyebrow!=null?b.eyebrow:kitEyebrow(b)).toUpperCase();
   let last=null;
   for(let fs=S.title;fs>=S.title*.42;fs-=2){
-    const plan=[];let y=0;
-    if(T.eyebrow&&eyebrow){ctx.font=`600 ${S.eye}px Jost, Arial, sans-serif`;kitWrap(ctx,eyebrow,box.w).forEach(l=>{plan.push({t:l,f:ctx.font,y:y+S.eye,c:tone.muted,ls:.12});y+=S.eye*1.35});y+=S.eye*.9}
-    ctx.font=`600 ${fs}px Jost, Arial, sans-serif`;const tL=kitWrap(ctx,b.title,box.w);if(tL.some(l=>ctx.measureText(l).width>box.w))continue;tL.forEach(l=>{plan.push({t:l,f:ctx.font,y:y+fs*.9,c:tone.ink});y+=fs*1.04});
-    if(T.subtitle&&b.subtitle){y+=fs*.22;const sf=Math.max(S.sub*.75,Math.min(S.sub,fs*.5));ctx.font=`500 ${sf}px Jost, Arial, sans-serif`;kitWrap(ctx,b.subtitle,box.w).forEach(l=>{plan.push({t:l,f:ctx.font,y:y+sf,c:tone.ink});y+=sf*1.25})}
-    const byl=b.byline!=null?b.byline:b.partner?'Taught by '+b.partner:'';if(T.partner&&byl){y+=S.small*.9;ctx.font=`400 ${S.small}px Jost, Arial, sans-serif`;kitWrap(ctx,byl,box.w).slice(0,3).forEach(l=>{plan.push({t:l,f:ctx.font,y:y+S.small,c:tone.muted});y+=S.small*1.35})}
+    const plan=[];let y=0;const add=(lines,f,lh,c,ls,off)=>lines.forEach(r=>{plan.push({r,f,fi:kitIt(f),y:y+off,c,ls});y+=lh});
+    if(T.eyebrow&&eyebrow){const f=`600 ${S.eye}px Jost, Arial, sans-serif`;add(kitRich(ctx,eyebrow,box.w,f,kitIt(f),.12*S.eye),f,S.eye*1.35,tone.muted,.12,S.eye);y+=S.eye*.9}
+    const tf=`600 ${fs}px Jost, Arial, sans-serif`,tL=kitRich(ctx,b.title,box.w,tf,kitIt(tf));if(tL.some(l=>l.w>box.w))continue;add(tL,tf,fs*1.04,tone.ink,0,fs*.9);
+    if(T.subtitle&&b.subtitle){y+=fs*.22;const sf=Math.max(S.sub*.75,Math.min(S.sub,fs*.5)),f=`500 ${sf}px Jost, Arial, sans-serif`;add(kitRich(ctx,b.subtitle,box.w,f,kitIt(f)),f,sf*1.25,tone.ink,0,sf)}
+    const byl=b.byline!=null?b.byline:b.partner?'Taught by '+b.partner:'';if(T.partner&&byl){y+=S.small*.9;const f=`400 ${S.small}px Jost, Arial, sans-serif`;add(kitRich(ctx,byl,box.w,f,kitIt(f)).slice(0,3),f,S.small*1.35,tone.muted,0,S.small)}
     last={plan,h:y};if(y<=box.h)return last}
   return last} // never lose the title: the smallest try if nothing fits
 const kitTfs=res=>Math.max(0,...(res?res.plan:[]).filter(p=>/^600 /.test(p.f)&&!p.ls).map(p=>parseFloat(p.f.slice(4))));
@@ -469,10 +531,34 @@ function kitFit(ctx,b,w,hAbove,wBeside,hBottom,S,tone,T){const a=kitText(ctx,b,{
 function kitCrop(ctx,img,x,y,w,h,shadow){const s=Math.max(w/img.naturalWidth,h/img.naturalHeight),sw=w/s,sh=h/s,sx=(img.naturalWidth-sw)/2,sy=Math.max(0,(img.naturalHeight-sh)*.3);
   if(shadow){ctx.save();ctx.shadowColor='rgba(0,0,0,.28)';ctx.shadowBlur=Math.round(w*.08);ctx.shadowOffsetY=Math.round(w*.035);ctx.fillStyle='#fff';ctx.fillRect(x,y,w,h);ctx.restore()}
   ctx.drawImage(img,sx,sy,sw,sh,x,y,w,h);return {x,y,w,h}}
-function kitDrawText(ctx,res,x,y,center){ctx.textAlign=center==='right'?'right':center?'center':'left';res.plan.forEach(p=>{ctx.font=p.f;ctx.fillStyle=p.c;if(p.ls&&'letterSpacing' in ctx)ctx.letterSpacing=(p.ls*parseFloat(p.f.match(/(\d+(\.\d+)?)px/)[1]))+'px';ctx.fillText(p.t,x,y+p.y);if('letterSpacing' in ctx)ctx.letterSpacing='0px'});ctx.textAlign='left'}
+function kitDrawText(ctx,res,x,y,center){ctx.textAlign='left';res.plan.forEach(p=>{ctx.fillStyle=p.c;const LS=p.ls&&'letterSpacing' in ctx?(p.ls*parseFloat(p.f.match(/(\d+(\.\d+)?)px/)[1]))+'px':'';if(LS)ctx.letterSpacing=LS;
+  let lx=center==='right'?x-p.r.w:center?x-p.r.w/2:x;p.r.segs.forEach(g=>{ctx.font=g.i?p.fi:p.f;ctx.fillText(g.w,lx,y+p.y);lx+=g.ww});if(LS)ctx.letterSpacing='0px'})}
 function kitCover(ctx,img,x,y,w,h,shadow,align){const s=Math.min(w/img.naturalWidth,h/img.naturalHeight),cw=Math.round(img.naturalWidth*s),ch=Math.round(img.naturalHeight*s),cx=Math.round(align==='left'||align==='lefttop'?x:align==='right'?x+w-cw:x+(w-cw)/2),cy=Math.round(align==='lefttop'?y:y+(h-ch)/2);
   if(shadow){ctx.save();ctx.shadowColor='rgba(0,0,0,.28)';ctx.shadowBlur=Math.round(cw*.08);ctx.shadowOffsetY=Math.round(cw*.035);ctx.fillStyle='#fff';ctx.fillRect(cx,cy,cw,ch);ctx.restore()}ctx.drawImage(img,cx,cy,cw,ch);return {x:cx,y:cy,w:cw,h:ch}}
-let kitLogoI=null;
+let kitLogoI=null,kitIconI=null;
+/* the two full-picture layouts (20 Dec): one picture fills the frame, with the title over a soft shade ("Title on the picture")
+   or with only the logo or social media icon in a corner ("Image only") */
+const KIT_OVER_DEF={pos:'bottom',align:'auto',shade:'soft',eyebrow:true,subtitle:true,titleSize:100};
+function kitFill(ctx,img,W,H){if(!img)return;const s=Math.max(W/img.naturalWidth,H/img.naturalHeight),sw=W/s,sh=H/s;ctx.drawImage(img,(img.naturalWidth-sw)/2,Math.max(0,(img.naturalHeight-sh)*.35),sw,sh,0,0,W,H)}
+function kitFull(ctx,cv,b,size,T,po,img,tone){const W=cv.width,H=cv.height,u=W/1080,M=Math.round(64*u),O=Object.assign({},KIT_OVER_DEF,KIT.overTpl||{});
+  if(img)kitFill(ctx,img,W,H);
+  const corner=po.corner||'logo',cpos=po.cpos||'br',icon=corner==='icon'&&!!kitIconI,LH=corner==='none'||T.logo==='none'?0:Math.round((size==='story'?150:size==='landscape'?92:120)*u*T.logoSize/100),LHH=LH*.55;
+  const mw=!LH?0:icon?LHH*1.25:kitLogoW(LH),mh=!LH?0:icon?LHH*1.25:LHH,right=cpos==='br'||cpos==='tr',top=cpos==='tr'||cpos==='tl';
+  if(po.mode==='over'){const pos=O.pos,al=O.align==='auto'?(!LH?'left':right?'left':'right'):O.align,ts=O.titleSize/100*(size==='story'?1.25:size==='landscape'?.8:1);
+    const lift=LH&&((pos==='bottom')!==top)?mh+24*u:0,edge=pos==='top'?M+lift:H-M-lift,tw=W-2*M,maxL=H>W*1.4?9:H>W*1.1?7:5;
+    const eb=O.eyebrow?String(b.eyebrow!=null?b.eyebrow:kitEyebrow(b)).toUpperCase():'';
+    const B=[eb&&{k:'label',t:eb,base:26*u},{k:'title',t:b.title,base:92*u*ts},O.subtitle&&b.subtitle&&{k:'sub',t:b.subtitle,base:40*u*Math.min(1.4,ts)}].filter(x=>x&&String(x.t||'').trim());
+    let k=1;const lay=()=>B.forEach(x=>{x.fs=Math.round(x.base*k);x.f=`${x.k==='sub'?400:600} ${x.fs}px Jost, Arial, sans-serif`;x.ls=x.k==='label'?.12*x.fs:0;x.lines=kitRich(ctx,x.t,tw,x.f,kitIt(x.f),x.ls)});
+    const main=B.find(x=>x.k==='title')||B[0];lay();while(main&&(main.lines.length>maxL||main.lines.some(l=>l.w>tw))&&k>.4){k-=.05;lay()}
+    const gap=x=>x.k==='label'?x.fs*.75:x.k==='title'?main.fs*.3:0;let th=0;B.forEach((x,n)=>{th+=x.lines.length*x.fs*1.12+(n<B.length-1?gap(x):0)});
+    const y0=pos==='top'?edge:edge-th;
+    if(O.shade!=='none'){const a=O.shade==='strong'?.82:.62,g=pos==='top'?ctx.createLinearGradient(0,0,0,Math.min(H,y0+th+M*2.6)):ctx.createLinearGradient(0,Math.max(0,y0-M*2.6),0,H);
+      (pos==='top'?[[0,a],[.55,a*.6],[1,0]]:[[0,0],[.45,a*.6],[1,a]]).forEach(([o,v])=>g.addColorStop(o,`rgba(0,0,0,${v})`));ctx.fillStyle=g;if(pos==='top')ctx.fillRect(0,0,W,Math.min(H,y0+th+M*2.6));else ctx.fillRect(0,Math.max(0,y0-M*2.6),W,H)}
+    let y=y0;const ax=al==='center'?W/2:al==='right'?W-M:M;ctx.textAlign='left';
+    B.forEach((x,n)=>{x.lines.forEach(L=>{y+=x.fs*1.12;ctx.fillStyle=x.k==='label'?'rgba(255,255,255,.86)':'#FFFFFF';if(x.ls&&'letterSpacing' in ctx)ctx.letterSpacing=x.ls+'px';let lx=al==='center'?ax-L.w/2:al==='right'?ax-L.w:ax;L.segs.forEach(g=>{ctx.font=g.i?kitIt(x.f):x.f;ctx.fillText(g.w,lx,y-x.fs*.22);lx+=g.ww});if('letterSpacing' in ctx)ctx.letterSpacing='0px'});if(n<B.length-1)y+=gap(x)})}
+  if(LH){const x1=right?W-M:M+mw,yb=top?M+mh:H-M;ctx.save();ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=Math.round(18*u);
+    if(icon)ctx.drawImage(kitIconI,x1-mw,yb-mh,mw,mh);else kitLogo(ctx,x1,yb,LH,[0,0,0],T.logo,'#FFFFFF');ctx.restore()}
+  return cv}
 function kitTint(img,col){const c=document.createElement('canvas');c.width=img.naturalWidth||773;c.height=img.naturalHeight||224;const x=c.getContext('2d');x.drawImage(img,0,0,c.width,c.height);if(col){x.globalCompositeOperation='source-in';x.fillStyle=col;x.fillRect(0,0,c.width,c.height)}return c}
 function kitLogo(ctx,right,bottom,h,bg,mode,ink){ // the site logo, right/bottom aligned
   if(mode==='none'||!kitLogoI)return 0;
@@ -480,22 +566,27 @@ function kitLogo(ctx,right,bottom,h,bg,mode,ink){ // the site logo, right/bottom
   const col=mode==='white'?'#FFFFFF':mode==='black'?'#000000':mode==='brand'?(L<.32?'':'#0F1747'):auto; // brand: as the logo is on a dark background, navy on a light one
   const ar=(kitLogoI.naturalWidth||773)/(kitLogoI.naturalHeight||224),lh=h*.55,w=lh*ar;
   ctx.drawImage(kitTint(kitLogoI,col),right-w,bottom-lh,w,lh);return w}
-async function kitRender(b,size,tpl){
-  const ov=kitDrawn(b.id);if(ov)b=Object.assign({},b,{cover:ov.path});
+async function kitRender(b,size,tpl,po){
+  po=po||kitPo(b.id);const ov=kitDrawn(b.id);if(po.src)b=Object.assign({},b,{cover:po.src});else if(ov)b=Object.assign({},b,{cover:ov.path});
+  if(po.wTitle||po.wSub||po.wLabel)b=Object.assign({},b,po.wTitle?{title:po.wTitle}:{},po.wSub?{subtitle:po.wSub}:{},po.wLabel?{eyebrow:po.wLabel}:{});
   const T=Object.assign({},KIT_TPL_DEF,tpl||kitSaved());
+  if(po.corner==='none')T.logo='none';else if((po.corner==='logo'||po.corner==='icon')&&T.logo==='none')T.logo='auto';if(po.lcol)T.logo=po.lcol;
+  if(po.cpos==='bl'||po.cpos==='tl')T.logoSide='left';else if(po.cpos==='br'||po.cpos==='tr')T.logoSide='right';
   const Z=KIT_SIZES[size],W=Z.w,H=Z.h,cv=document.createElement('canvas');cv.width=W;cv.height=H;const ctx=cv.getContext('2d');
-  try{await Promise.all(['400 60px Jost','500 30px Jost','600 30px Jost'].map(f=>document.fonts.load(f)))}catch(_){}if(!kitLogoI&&BOOT.logo){try{kitLogoI=await kitLoadImg(BOOT.logo)}catch(_){}}
+  try{await kitItal();await Promise.all(['400 60px Jost','500 30px Jost','600 30px Jost','italic 400 60px Jost','italic 500 30px Jost','italic 600 30px Jost'].map(f=>document.fonts.load(f)))}catch(_){}if(!kitLogoI&&BOOT.logo){try{kitLogoI=await kitLoadImg(BOOT.logo)}catch(_){}}if(!kitIconI&&BOOT.icon){try{kitIconI=await kitLoadImg(BOOT.icon)}catch(_){}}
   const rgb=kitHex(T.bg==='custom'?T.bgColor:b.tileColor),dark=T.tone==='light'?true:T.tone==='dark'?false:kitLum(rgb)<.32;
   const tone=dark?{ink:'#FFFFFF',muted:'rgba(255,255,255,.78)'}:{ink:'#1E2828',muted:'rgba(30,40,40,.72)'};
   ctx.fillStyle=`rgb(${rgb.join(',')})`;ctx.fillRect(0,0,W,H);
   let img=null;const cov=b.cover||BOOT.icon;if(cov){try{img=await kitLoadImg(cov)}catch(_){}}
+  if(po.mode==='image'||po.mode==='over')return kitFull(ctx,cv,b,size,T,po,img,tone);
   const r=img?img.naturalWidth/img.naturalHeight:.75,u=W/1080,cs=T.coverSize/100,ts=T.titleSize/100;
   const S={title:86*u*ts,sub:34*u,small:27*u,eye:24*u};
   const urlTxt=(T.urlText||'').trim()||kitBase().replace(/^https?:\/\//,'').replace(/\/$/,'');
   const bz=size==='story'?1.4:1;const brand=(x,yb,small,center)=>{if(!T.url)return;ctx.font=`500 ${(small?17:21)*u*bz}px Jost, Arial, sans-serif`;ctx.fillStyle=tone.muted;ctx.textAlign=center?'center':'left';ctx.fillText(urlTxt,x,yb);ctx.textAlign='left'};
   const LH=T.logo==='none'?0:Math.round((size==='story'?150:size==='landscape'?92:120)*u*T.logoSize/100);
   const M=Math.round(84*u),LW=kitLogoW(LH),LHH=LH*.55,hang=String(T.hang)!=='false',bot=T.pos==='bottom',rightT=T.side==='right',logoL=T.logoSide==='left',center=T.coverAlign==='center';
-  const logo=yb=>{if(LH)kitLogo(ctx,logoL?M+LW:W-M,yb,LH,rgb,T.logo,tone.ink)};
+  const icon=po.corner==='icon'&&!!kitIconI,IW=LHH*1.25,mark=(right,bottom)=>{if(!LH)return;if(icon)ctx.drawImage(kitIconI,right-IW,bottom-IW,IW,IW);else kitLogo(ctx,right,bottom,LH,rgb,T.logo,tone.ink)};
+  const logo=yb=>mark(logoL?M+(icon?IW:LW):W-M,yb);
   const pic=(x,y,w,h)=>img?(hang&&b.cover?kitCrop(ctx,img,x,y,w,h,T.shadow):kitCover(ctx,img,x,y,w,h,T.shadow,center?'center':rightT?'right':'lefttop')):{x,y,w,h};
   if(size==='landscape'){ // picture on one side, hanging from the top (or standing on the bottom); text beside it
     const m=54,pw=Math.round(W*.44*cs),ph=H-2*m,px=rightT?m:W-m-pw,py=m; // the same margin on the three sides facing the edges
@@ -503,7 +594,7 @@ async function kitRender(b,size,tpl){
     const logoTop=bot?m:H-m-LHH,ty=bot?m+LHH+34:m+6;
     const res=bot?kitText(ctx,b,{w:tw,h:H-m-ty},st,tone,T):kitFit(ctx,b,tw,logoTop-30-ty,logoL?0:tw-LW-30,H-m-ty,st,tone,T);
     if(res)kitDrawText(ctx,res,rightT?tx:tx,ty,false);
-    if(LH)kitLogo(ctx,logoL?tx+LW:tx+tw,bot?m+LHH:H-m,LH,rgb,T.logo,tone.ink);
+    mark(logoL?tx+(icon?IW:LW):tx+tw,bot?m+LHH:H-m);
     return cv}
   // square, portrait and story: the picture hangs from the top with the text below, or stands on the bottom with the text above
   const pw=W-2*M,ph=Math.round(H*(size==='story'?.5:size==='portrait'?.44:.4)*cs);
@@ -627,7 +718,7 @@ function kitBookView(){
     ${cfg.gated?'<p class="so-warn" style="max-width:900px">The website is still password-protected. Link previews and pictures work, but people who click through will be asked for the preview password until the site goes public.</p>':''}
     <div class="em-card kit-where"><b>Where to post</b><div class="cms-filters" style="margin:0">${kitOrdered().map(p=>`<button type="button" class="cms-chip" data-kit-where="${p.k}" aria-pressed="${kitWhere().includes(p.k)}">${p.n}</button>`).join('')}</div>${kitWhere().join()!==kitWhereDefault().join()&&kitWhere().length?'<label class="kit-wdef"><input type="checkbox" data-kit-wdef> Make this my default</label>':''}</div>
     <h2 class="em-h">Build the post</h2>${kbCard(b)}
-    <div class="em-card kit-pics" style="margin-top:16px"><h2 class="em-h" style="margin:0">Pictures</h2><p class="hint" style="margin:0">Made from the teacher’s photo (or the workshop picture), or a Sketch Studio drawing you choose, shown whole, with the title set beside or below it (never over the picture), using the picture template on the Social page. Pick a size to download it as a PNG.</p>${kitSrcRow(b)}<div class="kit-picrow">${pics}</div></div>
+    <div class="em-card kit-pics" style="margin-top:16px"><h2 class="em-h" style="margin:0">Pictures</h2>${kitPicTools(b)}<div class="kit-picrow">${pics}</div></div>
     ${kbSlides(b)}
     <h2 class="em-h">Posts</h2><p class="hint" style="margin:-4px 0 14px;max-width:900px">Drafts for each platform, built from the choices above. Edit them here (an edited draft stops following the choices until you rewrite it), copy them into each app, and save the ones you plan to the calendar. Every link carries tracking tags (utm_source = the platform), so visits from each platform show up separately in website analytics.</p>
     ${shown.length?`<div class="kit-postbar"><button class="linkbtn" type="button" data-kit-expand="${allOpen?0:1}">${allOpen?'Collapse all':'Expand all'}</button><button class="btn solid small" type="button" data-kit-saveall style="margin-left:auto">Save ${shown.length===1?'it':shown.length===2?'both':'all '+shown.length} to the calendar</button></div>
@@ -753,7 +844,8 @@ function kbAutoOpener(b,B){
   return [s,(x.details||'').trim(),x.url?`More details: ${kbBare(x.url)}`:''].filter(Boolean).join('\n\n')}
 const kbOpener=(b,B)=>(B.openerAuto?kbAutoOpener(b,B):B.opener).trim();
 function kbSectionLink(B,pl){const page=B.type==='forthcoming'?'next-year':'space-available';return kitBase()+'courses?utm_source='+pl+'&utm_medium=social&utm_campaign='+page}
-function kitBuild(b,pl,B){
+function kitBuild(b,pl,B){return unStar(kitBuild0(b,pl,B))}
+function kitBuild0(b,pl,B){
   B=B||kbB(b);const O=B.opts,books=kbBooks(b,B),multi=books.length>1,op=kbOpener(b,B),hasOp=!!op&&(B.type==='fact'||B.type==='exhibition'||!!B.opener);
   const L=multi?kbSectionLink(B,pl):kitLink(b,pl),fc=books.every(x=>x.status==='next'),ws=!multi&&b.status==='workshop';
   const T=x=>x.title+(x.subtitle?' ('+x.subtitle+')':''),J=a=>a.filter(Boolean).join('\n\n');
@@ -826,14 +918,14 @@ function kbCard(b){
   const pool=B.type==='new'||B.type==='forthcoming'?kbPool(b,B):[];
   const busy=!!KIT.runs['find:'+b.id];const findBtn=k=>`<button class="btn small" type="button" data-kb-find="${k}"${ai&&!busy?'':' disabled'}>${busy?'Searching…':(k==='exhibition'?'Find events and key dates':'Find facts and anniversaries')+' with AI'}</button>${ai?'':'<span class="hint">To search the web, add the Anthropic API key under Connect to Social › AI searches.</span>'}`;
   let fields='';
-  if(B.type==='fact')fields=`<div class="kb-row">${inp('fact.person','Person or subject','text',b.subject||b.title)}${inp('fact.date','Date (optional)','date')}</div>
+  if(B.type==='fact')fields=`<div class="kb-row">${inp('fact.person','Person or subject <span class="hint">(for the post’s words; for italics on the picture, use “Words on the picture” below)</span>','text',b.subject||b.title)}${inp('fact.date','Date (optional)','date')}</div>
     <div class="field"><label>The fact or anniversary <span class="hint">(opens the post)</span></label><textarea rows="4" data-kb="fact.text" placeholder="e.g. On this day in 1616, William Shakespeare died. 410 years on, his plays are still on every GCSE English syllabus.">${esc(B.fact.text)}</textarea></div><div class="so-row">${findBtn('fact')}</div>${kbFindList(b)}`;
   if(B.type==='exhibition')fields=`<div class="field"><span class="em-lbl">What’s happening</span><div class="cms-filters" style="margin:0">${KB_EX.map(([k,l])=>chip(k,l,B.ex.kind,'data-kb-exk')).join('')}</div></div>
-    <div class="kb-row">${inp('ex.name','Event or date','text','e.g. World Book Day, GCSE results day')}${inp('ex.venue','Where (optional)','text','e.g. online')}${inp('ex.city','Town or city (optional)')}</div>
+    <div class="kb-row">${inp('ex.name','Event or date <span class="hint">(for the post’s words; for italics on the picture, use “Words on the picture” below)</span>','text','e.g. World Book Day, GCSE results day')}${inp('ex.venue','Where (optional)','text','e.g. online')}${inp('ex.city','Town or city (optional)')}</div>
     <div class="kb-row">${inp('ex.starts',B.ex.kind==='event'?'Date':'Starts','date')}${B.ex.kind==='event'?'':inp('ex.ends',B.ex.kind==='closing'?'Deadline':'Ends','date')}${inp('ex.url','Link for more details','url','https://')}</div>
     <div class="field"><label>More details (optional)</label><textarea rows="3" data-kb="ex.details">${esc(B.ex.details)}</textarea></div><div class="so-row">${findBtn('exhibition')}</div>${kbFindList(b)}
     <div class="field"><label class="check"><input type="checkbox" data-kb-auto${B.openerAuto?' checked':''}> Write the opener from these details</label>${B.openerAuto?`<p class="kb-auto">${esc(kbAutoOpener(b,B)).replace(/\n/g,'<br>')||'<span class="hint">Fill in the details above.</span>'}</p>`:`<textarea rows="4" data-kb="opener">${esc(B.opener)}</textarea>`}</div>`;
-  if(B.type==='book'||B.type==='new'||B.type==='forthcoming')fields=`<div class="field"><label>Opening line (optional) <span class="hint">: news, a quote, a season, anything that leads into the course</span></label><textarea rows="3" data-kb="opener">${esc(B.opener)}</textarea></div>`
+  if(B.type==='book'||B.type==='new'||B.type==='forthcoming')fields=`<div class="field"><label>Opening line (optional) <span class="hint">: news, a quote, a season, anything that leads into the course. For the post’s words; for italics on the picture, use “Words on the picture” below.</span></label><textarea rows="3" data-kb="opener">${esc(B.opener)}</textarea></div>`
     +(pool.length?`<div class="field"><span class="em-lbl kb-sshead">Slideshow <span class="hint">: add more ${B.type==='new'?'courses with space':'next year’s courses'} (up to 10 in all)</span><label class="check"><input type="checkbox" data-kb-all${pool.slice(0,9).every(x=>B.multi.includes(x.id))?' checked':''}> Select all${pool.length>9?' (the first 9)':''}</label></span><div class="kb-multi">${pool.slice(0,30).map(x=>`<label class="check"><input type="checkbox" data-kb-multi="${esc(x.id)}"${B.multi.includes(x.id)?' checked':''}${!B.multi.includes(x.id)&&B.multi.length>=9?' disabled':''}> ${esc(x.title)}${x.partner?` <span class="hint">${esc(x.partner)}</span>`:''}</label>`).join('')}</div></div>`:'');
   return `<div class="em-card kb"><p class="hint" style="margin:0">Choose what the post is about. The pictures and the drafts for each platform below follow these choices.</p>
     <div class="cms-filters" style="margin:0">${KB_TYPES.map(([k,l])=>chip(k,l,B.type,'data-kb-type')).join('')}</div>

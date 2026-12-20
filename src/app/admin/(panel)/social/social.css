@@ -389,3 +389,19 @@
 #soc .pv-ghost footer b{width:50px;height:10px;border-radius:5px;background:var(--gh)}
 #soc .pv-note{margin:10px 0 0;max-width:560px}
 #soc .kit-pvcard{max-width:820px}
+
+/* 20 Dec (Social upgrade §4): the post's picture layout, picture sources, the corner and the words on the picture */
+#soc .kit-pics .kit-modes{margin:8px 0 6px}
+#soc .kit-up{cursor:pointer}
+#soc .kit-up:focus-within{outline:2px solid var(--brand);outline-offset:2px}
+#soc .kit-poro{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin:12px 0 6px}
+#soc .kit-po{display:inline-flex;align-items:center;gap:8px;font-size:14.5px}
+#soc .kit-po span{color:var(--muted)}
+#soc .kit-po select{width:auto}
+#soc .kit-words{margin:8px 0 14px;border:1px solid var(--rule);border-radius:10px;padding:10px 14px;background:var(--panel)}
+#soc .kit-words summary{cursor:pointer;padding:2px 0}
+#soc .kit-words[open] summary{margin-bottom:8px}
+#soc .kit-words .kb-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 14px}
+#soc .kit-credit{margin:6px 0 0}
+#soc .kit-sugg form{margin:0 0 8px}
+#soc .kit-sugg input[type=search]{flex:1 1 220px;min-width:0}
