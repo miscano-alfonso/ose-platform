@@ -536,6 +536,13 @@ function kitCrop(ctx,img,x,y,w,h,shadow){const s=Math.max(w/img.naturalWidth,h/i
   ctx.drawImage(img,sx,sy,sw,sh,x,y,w,h);return {x,y,w,h}}
 function kitDrawText(ctx,res,x,y,center){ctx.textAlign='left';res.plan.forEach(p=>{ctx.fillStyle=p.c;const LS=p.ls&&'letterSpacing' in ctx?(p.ls*parseFloat(p.f.match(/(\d+(\.\d+)?)px/)[1]))+'px':'';if(LS)ctx.letterSpacing=LS;
   let lx=center==='right'?x-p.r.w:center?x-p.r.w/2:x;p.r.segs.forEach(g=>{ctx.font=g.i?p.fi:p.f;ctx.fillText(g.w,lx,y+p.y);lx+=g.ww});if(LS)ctx.letterSpacing='0px'})}
+/* 20 Dec: a Sketch Studio drawing has wide empty margins: find where the drawing actually is (pixels unlike its background), so it can fill its space */
+const kitTrimC=new Map();function kitTrim(img){const k=img.src;if(kitTrimC.has(k))return kitTrimC.get(k);const iw=img.naturalWidth,ih=img.naturalHeight,f=Math.min(1,240/Math.max(iw,ih)),w=Math.max(1,Math.round(iw*f)),h=Math.max(1,Math.round(ih*f));let r={sx:0,sy:0,sw:iw,sh:ih};
+  try{const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.drawImage(img,0,0,w,h);const d=g.getImageData(0,0,w,h).data,b0=[d[0],d[1],d[2]];let x0=w,y0=h,x1=-1,y1=-1;
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;if(Math.abs(d[i]-b0[0])+Math.abs(d[i+1]-b0[1])+Math.abs(d[i+2]-b0[2])>48){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
+    if(x1>x0&&y1>y0){const pad=Math.round(Math.max(x1-x0,y1-y0)*.06);x0=Math.max(0,x0-pad);y0=Math.max(0,y0-pad);x1=Math.min(w-1,x1+pad);y1=Math.min(h-1,y1+pad);r={sx:x0/f,sy:y0/f,sw:(x1-x0+1)/f,sh:(y1-y0+1)/f}}}catch(_){}
+  kitTrimC.set(k,r);return r}
+function kitFitDrawn(ctx,img,x,y,w,h){const t=kitTrim(img),s=Math.min(w/t.sw,h/t.sh),cw=Math.round(t.sw*s),ch=Math.round(t.sh*s),cx=Math.round(x+(w-cw)/2),cy=Math.round(y+(h-ch)/2);ctx.drawImage(img,t.sx,t.sy,t.sw,t.sh,cx,cy,cw,ch);return {x:cx,y:cy,w:cw,h:ch}}
 function kitCover(ctx,img,x,y,w,h,shadow,align){const s=Math.min(w/img.naturalWidth,h/img.naturalHeight),cw=Math.round(img.naturalWidth*s),ch=Math.round(img.naturalHeight*s),cx=Math.round(align==='left'||align==='lefttop'?x:align==='right'?x+w-cw:x+(w-cw)/2),cy=Math.round(align==='lefttop'?y:y+(h-ch)/2);
   if(shadow){ctx.save();ctx.shadowColor='rgba(0,0,0,.28)';ctx.shadowBlur=Math.round(cw*.08);ctx.shadowOffsetY=Math.round(cw*.035);ctx.fillStyle='#fff';ctx.fillRect(cx,cy,cw,ch);ctx.restore()}ctx.drawImage(img,cx,cy,cw,ch);return {x:cx,y:cy,w:cw,h:ch}}
 let kitLogoI=null,kitIconI=null,kitLogoDarkI=null;
@@ -675,7 +682,7 @@ async function kitRender(b,size,tpl,po){
   const M=Math.round(84*u),LW=kitLogoW(LH),LHH=LH*.55,hang=String(T.hang)!=='false',bot=T.pos==='bottom',rightT=T.side==='right',logoL=T.logoSide==='left',center=T.coverAlign==='center';
   const icon=po.corner==='icon'&&!!kitIconI,IW=LHH*1.25,mark=(right,bottom)=>{if(!LH)return;if(icon)ctx.drawImage(kitIconI,right-IW,bottom-IW,IW,IW);else kitLogo(ctx,right,bottom,LH,rgb,T.logo,tone.ink)};
   const logo=yb=>mark(logoL?M+(icon?IW:LW):W-M,yb);
-  const pic=(x,y,w,h)=>img?(drawn?kitCover(ctx,img,x,y,w,h,false,'center'):hang&&b.cover?kitCrop(ctx,img,x,y,w,h,T.shadow):kitCover(ctx,img,x,y,w,h,T.shadow,center?'center':rightT?'right':'lefttop')):{x,y,w,h};
+  const pic=(x,y,w,h)=>img?(drawn?kitFitDrawn(ctx,img,x,y,w,h):hang&&b.cover?kitCrop(ctx,img,x,y,w,h,T.shadow):kitCover(ctx,img,x,y,w,h,T.shadow,center?'center':rightT?'right':'lefttop')):{x,y,w,h};
   if(size==='landscape'){ // picture on one side, hanging from the top (or standing on the bottom); text beside it
     const m=54,pw=Math.round(W*.44*cs),ph=H-2*m,px=rightT?m:W-m-pw,py=m; // the same margin on the three sides facing the edges
     const c=pic(px,py,pw,ph),tx=rightT?c.x+c.w+50:m,tw=rightT?W-m-tx:c.x-50-m,st={title:58*ts,sub:26,small:21,eye:18*lz};
