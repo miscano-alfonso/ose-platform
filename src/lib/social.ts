@@ -781,3 +781,21 @@ export async function socialBackground() {
   try { await weeklyMaybe(); } catch { /* next visit */ }
 }
 export const getAiConfig = () => aiCfg();
+
+// ---------- 20 Dec (Social upgrade §10): for the Marketing overview: today's scheduled posts, posts to make by hand, the next moments ----------
+export async function overviewSocial() {
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
+  const day = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Europe/London" });
+  const [posts, plan, m, items] = await Promise.all([
+    withSchool((q) => q<SocialPost>(`select ${POST_COLS} from social_posts where post_at is not null and post_at > now() - interval '2 days' and post_at < now() + interval '2 days' order by post_at`)),
+    withSchool((q) => q<{ id: string; platform: string; date: string; bookId: string; text: string }>(`select ${PLAN_COLS} from social_plan where status = 'planned' and plan_date <= $1::date order by plan_date desc limit 8`, [today])),
+    kvGet<Moments>("moments"), socialItems(),
+  ]);
+  const titles = new Map(items.map((x) => [x.id, x.title]));
+  const scheduled = posts.filter((p) => p.at && day(p.at) === today && Object.values(p.channels ?? {}).some((c) => c.status !== "cancelled"))
+    .map((p) => ({ id: p.id, at: p.at!, text: String(p.text || p.igText || "").replace(/\s+/g, " ").slice(0, 140), course: titles.get(p.bookId) ?? "", channels: Object.entries(p.channels ?? {}).filter(([, c]) => c.status !== "cancelled").map(([k, c]) => ({ k, status: c.status })) }));
+  const byHand = plan.map((x) => ({ id: x.id, platform: x.platform, date: x.date, course: titles.get(x.bookId) ?? "", text: String(x.text || "").replace(/\s+/g, " ").slice(0, 120) }));
+  const next = (m?.items ?? []).filter((x) => (x.date || "9") >= today && titles.has(x.bookId)).sort((a, b) => (a.date || "9").localeCompare(b.date || "9")).slice(0, 4)
+    .map((x) => ({ id: x.id, date: x.date, title: x.title, kind: x.kind, course: titles.get(x.bookId) ?? "" }));
+  return { today, scheduled, byHand, next };
+}

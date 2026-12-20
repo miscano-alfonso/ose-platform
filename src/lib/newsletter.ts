@@ -348,3 +348,17 @@ export function clickTarget(u: string, base: string): string {
     return url.protocol === "https:" && ok.includes(h) ? url.toString() : base + "/";
   } catch { return base + "/"; }
 }
+
+/** 20 Dec (Social upgrade §10): for the Marketing overview: subscribers, and the last few emails with their opens and clicks. */
+export async function overviewNewsletter() {
+  const subscribers = (await withSchool((q) => q<{ n: number }>(`select count(*)::int as n from newsletter_subscribers where status = 'subscribed'`)))[0]?.n ?? 0;
+  let recent: { id: string; subject: string; last: string; sent: number | null; opens: number; clicks: number }[] = [];
+  try {
+    const st = await Promise.race([emailStats(), new Promise<null>((ok) => setTimeout(() => ok(null), 5000))]);
+    if (st) recent = (st.campaigns as Record<string, unknown>[]).filter((c) => c.last).slice(0, 3).map((c) => {
+      const g = (c.brevo ?? null) as Record<string, number> | null;
+      return { id: String(c.id), subject: String(c.subject || c.name || "Untitled email"), last: String(c.last), sent: g ? g.sent ?? null : null, opens: g ? g.opened ?? 0 : Number(c.uopens) || 0, clicks: g ? g.clicked ?? 0 : Number(c.uclicks) || 0 };
+    });
+  } catch { /* the figures are a nice-to-have here */ }
+  return { subscribers, recent };
+}
