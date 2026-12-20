@@ -688,6 +688,12 @@ async function momentsRecipients(m: Moments): Promise<string[]> {
 export async function momentsForClient() {
   const m = await kvGet<Moments>("moments"); if (!m) return null;
   const { dismissed, ...rest } = { ...({ items: [], auto: true, emails: [] } as Moments), ...m }; void dismissed;
+  // 20 Dec: a picture changed in Sketch Studio shows straight away: the cards' picture address follows the drawing's own last change
+  const ids = (rest.items ?? []).map((x) => x.pic).filter((v): v is string => !!v && /^[0-9a-f-]{36}$/.test(v));
+  if (ids.length) {
+    const at = new Map((await withSchool((q) => q<{ id: string; at: string }>(`select id::text, coalesce(pic_at, updated_at)::text as at from studio_drawings where id = any($1::uuid[])`, [ids])).catch(() => [])).map((r) => [r.id, r.at]));
+    rest.items = rest.items.map((x) => (x.pic && at.has(x.pic) ? { ...x, picAt: at.get(x.pic)! } : x));
+  }
   return { ...rest, week: weekIds(rest as Moments), recipients: await momentsRecipients(m) };
 }
 export async function scanNow(by: string) { const [m, added] = await scanRun(by); const { dismissed, ...rest } = m; void dismissed; return { ...rest, recipients: await momentsRecipients(m), added: added.length }; }
