@@ -655,6 +655,7 @@ async function kitRender(b,size,tpl,po){
   po=po||kitPo(b.id);const ov=kitDrawn(b.id);if(po.src)b=Object.assign({},b,{cover:po.src});else if(ov)b=Object.assign({},b,{cover:ov.path});
   {const H=kbHeadFor(b);if(H)b=Object.assign({},b,{title:H,subtitle:b.title})}
   if(po.wTitle||po.wSub||po.wLabel)b=Object.assign({},b,po.wTitle?{title:po.wTitle}:{},po.wSub?{subtitle:po.wSub}:{},po.wLabel?{eyebrow:po.wLabel}:{});
+  const drawn=!po.src&&!!ov; // 20 Dec: a Sketch Studio drawing (not a photo)
   const T=Object.assign({},KIT_TPL_DEF,tpl||kitSaved());
   if(po.corner==='none')T.logo='none';else if((po.corner==='logo'||po.corner==='icon')&&T.logo==='none')T.logo='auto';if(po.lcol)T.logo=po.lcol;
   if(po.cpos==='bl'||po.cpos==='tl')T.logoSide='left';else if(po.cpos==='br'||po.cpos==='tr')T.logoSide='right';
@@ -664,6 +665,7 @@ async function kitRender(b,size,tpl,po){
   const tone=dark?{ink:'#FFFFFF',muted:'rgba(255,255,255,.78)'}:{ink:'#1E2828',muted:'rgba(30,40,40,.72)'};
   ctx.fillStyle=`rgb(${rgb.join(',')})`;ctx.fillRect(0,0,W,H);
   let img=null;const cov=b.cover||BOOT.icon;if(cov){try{img=await kitLoadImg(cov)}catch(_){}}
+  if(img&&drawn&&T.bg!=='custom'){try{const c0=document.createElement('canvas');c0.width=c0.height=1;const g0=c0.getContext('2d');g0.drawImage(img,2,2,1,1,0,0,1,1);const d=g0.getImageData(0,0,1,1).data;rgb[0]=d[0];rgb[1]=d[1];rgb[2]=d[2];ctx.fillStyle=`rgb(${rgb.join(',')})`;ctx.fillRect(0,0,W,H)}catch(_){}} // the drawing's own background, so it blends in
   if(po.mode==='image'||po.mode==='over')return kitFull(ctx,cv,b,size,T,po,img,tone);
   const SZ=(T.sizes||{})[size]||{},r=img?img.naturalWidth/img.naturalHeight:.75,u=W/1080,cs=(SZ.pic??T.coverSize)/100,ts=(SZ.title??T.titleSize)/100,lz=(SZ.label??100)/100; // 20 Dec (§1): sizes for each format
   const S={title:86*u*ts,sub:34*u,small:27*u,eye:24*u*lz};
@@ -673,7 +675,7 @@ async function kitRender(b,size,tpl,po){
   const M=Math.round(84*u),LW=kitLogoW(LH),LHH=LH*.55,hang=String(T.hang)!=='false',bot=T.pos==='bottom',rightT=T.side==='right',logoL=T.logoSide==='left',center=T.coverAlign==='center';
   const icon=po.corner==='icon'&&!!kitIconI,IW=LHH*1.25,mark=(right,bottom)=>{if(!LH)return;if(icon)ctx.drawImage(kitIconI,right-IW,bottom-IW,IW,IW);else kitLogo(ctx,right,bottom,LH,rgb,T.logo,tone.ink)};
   const logo=yb=>mark(logoL?M+(icon?IW:LW):W-M,yb);
-  const pic=(x,y,w,h)=>img?(hang&&b.cover?kitCrop(ctx,img,x,y,w,h,T.shadow):kitCover(ctx,img,x,y,w,h,T.shadow,center?'center':rightT?'right':'lefttop')):{x,y,w,h};
+  const pic=(x,y,w,h)=>img?(drawn?kitCover(ctx,img,x,y,w,h,false,'center'):hang&&b.cover?kitCrop(ctx,img,x,y,w,h,T.shadow):kitCover(ctx,img,x,y,w,h,T.shadow,center?'center':rightT?'right':'lefttop')):{x,y,w,h};
   if(size==='landscape'){ // picture on one side, hanging from the top (or standing on the bottom); text beside it
     const m=54,pw=Math.round(W*.44*cs),ph=H-2*m,px=rightT?m:W-m-pw,py=m; // the same margin on the three sides facing the edges
     const c=pic(px,py,pw,ph),tx=rightT?c.x+c.w+50:m,tw=rightT?W-m-tx:c.x-50-m,st={title:58*ts,sub:26,small:21,eye:18*lz};
