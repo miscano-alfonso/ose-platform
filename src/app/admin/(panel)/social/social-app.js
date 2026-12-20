@@ -696,8 +696,8 @@ async function kitRender(b,size,tpl,po){
   const tpos=drawn&&img?String(((po.tpos)||{})[size]||''):'';
   if(/^(top|middle|bottom)-(left|right)$/.test(tpos)){const [vp,hp]=tpos.split('-'),mg=Math.round((size==='landscape'?60:84)*u);
     kitBleedDrawn(ctx,img,W,H,0,(H-mg)/1.2,dp);
-    const TT=Object.assign({},T,{eyebrow:eyeOn}),S2=size==='landscape'?{title:58*ts,sub:26,small:21,eye:24*lz}:Object.assign({},S,{eye:S.eye*1.35}),tw=W*(size==='landscape'?.5:.66);
-    const res=kitText(ctx,b,{w:tw,h:H*(size==='landscape'?.6:.42)},S2,tone,TT),rh=res?res.h:0,lift=vp==='bottom'&&LH&&(hp==='left')===logoL?LHH+Math.round(36*u):0;
+    const TT=Object.assign({},T,{eyebrow:eyeOn}),S2=size==='landscape'?{title:58*ts,sub:26,small:21,eye:27*lz}:Object.assign({},S,{eye:S.eye*1.6}),tw=W*(size==='landscape'?.5:.66);
+    const res=kitText(ctx,b,{w:tw,h:H*(size==='landscape'?.6:.42)},S2,tone,TT),rh=res?res.h:0,lift=vp==='bottom'&&LH?LHH+Math.round(40*u):0; // above the logo's line, whichever side the logo is on
     const ty=vp==='top'?mg:vp==='middle'?Math.round((H-rh)/2):H-mg-rh-lift;
     if(res)kitDrawText(ctx,res,hp==='right'?W-mg:mg,ty,hp==='right'?'right':false);
     mark(logoL?mg+(icon?IW:LW):W-mg,H-mg);return cv}
