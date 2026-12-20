@@ -880,3 +880,12 @@ export async function drawWeek(max = 2, force = false, only = ""): Promise<{ dra
   await momentsSave(m);
   return { drawn, busy, left: only ? 0 : m.items.filter((x) => ids.includes(x.id) && !x.pic).length };
 }
+
+/** 20 Dec: the week's pictures with their floor strokes laid again as the far edge of the surface (no call to Claude). */
+export async function refloorWeek(): Promise<number> {
+  const { refloorDrawing } = await import("./studio-auto");
+  const m = await momentsLoad(); let n = 0;
+  for (const x of m.items) if (x.pic) { try { if (await refloorDrawing(x.pic)) { x.picAt = new Date().toISOString(); n++; } } catch (e) { console.error("social: refloor", e); } }
+  if (n) { const fresh = await momentsLoad(); for (const x of fresh.items) { const y = m.items.find((z) => z.id === x.id); if (y?.picAt && x.pic === y.pic) x.picAt = y.picAt; } await momentsSave(fresh); }
+  return n;
+}

@@ -44,20 +44,43 @@ async function claudeSpec(what: string, w: number, h: number): Promise<Record<st
 
 /** 20 Dec: the surface the subject stands on, as rough pencil strokes along floorY: broken runs of uneven strokes, different on the
  *  left and right, the longest running off both edges. Added first, so the subject covers them where it stands. */
+// the lowest point the drawing's own shapes reach (a rough reading of each part type; groups moved and scaled as a whole)
+function partsBottom(parts: unknown[]): number {
+  let b = -Infinity; const num = (v: unknown) => (typeof v === "number" && isFinite(v) ? v : NaN);
+  for (const raw of parts ?? []) {
+    const p = raw as Record<string, any>; if (!p || typeof p !== "object") continue; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const t = String(p.type ?? ""); let y = NaN;
+    if (t === "group") { const inner = partsBottom(p.parts ?? []); if (isFinite(inner)) y = inner * (num(p.scale) || 1) + (Array.isArray(p.translate) ? num(p.translate[1]) || 0 : 0); }
+    else if (t === "rect" || t === "box") y = num(p.y) + num(p.h);
+    else if (t === "ellipse" || t === "sector" || t === "ring" || t === "arc") y = num(p.cy) + (num(p.ry) || num(p.r) || 0);
+    else if (t === "cylinder") y = p.axis === "horizontal" ? num(p.cy) + num(p.r) : num(p.bottom) + (num(p.ry) || num(p.r) * 0.26 || 0);
+    else if (t === "tube") y = Math.max(num(p.from?.[1]), num(p.to?.[1])) + (num(p.width) || 0) / 2;
+    else if (t === "glint") y = num(p.at?.[1]) + (num(p.ry) || 0);
+    else if (t === "scribble") y = num(p.y) + (num(p.size) || 0) / 2;
+    else if (Array.isArray(p.points)) y = Math.max(...(p.points as number[][]).map((q) => num(q?.[1])).filter((v) => isFinite(v)));
+    if (isFinite(y) && y > b) b = y;
+  }
+  return b;
+}
+const isOurFloor = (p: unknown, fy: number) => { const q = p as { type?: string; tone?: string; smooth?: boolean; floor?: boolean; points?: number[][] }; if (q?.floor) return true; return q?.type === "line" && q.tone === "ink" && q.smooth === false && Array.isArray(q.points) && q.points.length > 1 && q.points.every((z) => Math.abs(z[1] - fy) < 32); };
 function roughFloor(spec: Record<string, unknown>, seed: number) {
-  const W = Number(spec.width) || 1200, H = Number(spec.height) || 900, fy = typeof spec.floorY === "number" ? spec.floorY : Math.round(H * 0.88); spec.floorY = fy;
+  const W = Number(spec.width) || 1200, H = Number(spec.height) || 900, floorY = typeof spec.floorY === "number" ? spec.floorY : Math.round(H * 0.88); spec.floorY = floorY;
+  let r0 = (seed % 2147483646) + 1; const r0n = () => (r0 = (r0 * 16807) % 2147483647) / 2147483647;
+  // 20 Dec: the strokes are the far edge of the surface, a little higher than where the things stand, so they sit in front of it, never on the edge
+  const kept = (spec.parts as unknown[]).filter((p) => !isOurFloor(p, floorY)), base = Math.max(floorY, partsBottom(kept));
+  const fy = Math.round(base - H * (0.08 + r0n() * 0.04));
   let r = (seed % 2147483646) + 1; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, R = (a: number, b: number) => a + rnd() * (b - a);
   const stroke = (x0: number, x1: number, dy: number, w: number, j: number) => {
     const pts: number[][] = [], tilt = R(-0.012, 0.012); let drift = 0;
     for (let x = x0; ; x += R(18, 46)) { const xx = Math.min(x, x1); drift += R(-1.6, 1.6); pts.push([Math.round(xx), Math.round(fy + dy + drift + (xx - x0) * tilt + R(-j, j))]); if (xx >= x1) break; }
-    return { type: "line", points: pts, width: +w.toFixed(1), tone: "ink", smooth: false };
+    return { type: "line", points: pts, width: +w.toFixed(1), tone: "ink", smooth: false, floor: true };
   };
   const run = (a: number, b: number, dy: number, w: number, j: number) => { const out: unknown[] = []; let x = a; while (x < b) { const e = Math.min(b, x + R(W * 0.12, W * 0.3)); out.push(stroke(x, e, dy + R(-3, 3), w * R(0.8, 1.15), j)); x = e + R(-W * 0.02, W * 0.035); } return out; };
   const mid = W * R(0.45, 0.55);
   const left = [...run(-40, mid + W * 0.05, 0, 3, 4), ...run(-40, W * R(0.18, 0.3), R(6, 11), 1.8, 5), stroke(W * R(0.04, 0.12), W * R(0.16, 0.26), R(-9, -5), 1.4, 3)];
   const right = [...run(mid - W * 0.05, W + 40, R(-1, 2), 2.8, 5), ...run(W * R(0.68, 0.78), W + 40, R(7, 12), 2, 5), stroke(W * R(0.56, 0.62), W * R(0.7, 0.8), R(-8, -4), 1.4, 3), stroke(W * R(0.86, 0.92), W + 40, R(15, 19), 1.2, 3)];
   const isFloor = (p: unknown) => { const q = p as { type?: string; points?: number[][] }; if (q?.type !== "line" || !Array.isArray(q.points) || q.points.length < 2) return false; const xs = q.points.map((z) => z[0]); return Math.max(...xs) - Math.min(...xs) > W * 0.5 && q.points.every((z) => Math.abs(z[1] - fy) < 25); };
-  spec.parts = [...left, ...right, ...(spec.parts as unknown[]).filter((p) => !isFloor(p))];
+  spec.parts = [...left, ...right, ...kept.filter((p) => !isFloor(p))];
 }
 /** The Studio's renderer, run here: Chalk builds the SVG, sharp draws it, then Chalk's own pencil-and-grain pass runs on the pixels. */
 async function renderSpec(spec: Record<string, unknown>, palette: string, seed: number) {
@@ -96,4 +119,17 @@ export async function studioDraft(title: string, what: string, subject: string):
     await q(`update studio_drawings set pic = $2, pic_small = $3, pic_w = $4, pic_h = $5, pic_at = updated_at - interval '1 second' where id = $1`, [r[0].id, pic.jpg, pic.small, pic.w, pic.h]);
     return r[0].id;
   });
+}
+
+/** 20 Dec: lay a drawing's floor strokes again (the far edge of the surface) and draw its picture again. No call to Claude. */
+export async function refloorDrawing(id: string): Promise<boolean> {
+  const row = (await withSchool((q) => q<{ spec: Record<string, unknown>; palette: string; seed: number }>(`select spec, palette, seed from studio_drawings where id = $1`, [id])))[0];
+  if (!row || !Array.isArray(row.spec?.parts)) return false;
+  const spec = row.spec; roughFloor(spec, row.seed + 1);
+  const pic = await renderSpec(spec, row.palette, row.seed);
+  await withSchool(async (q) => {
+    await q(`update studio_drawings set spec = $2::jsonb, updated_at = now() where id = $1`, [id, JSON.stringify(spec)]);
+    await q(`update studio_drawings set pic = $2, pic_small = $3, pic_w = $4, pic_h = $5, pic_at = updated_at - interval '1 second' where id = $1`, [id, pic.jpg, pic.small, pic.w, pic.h]);
+  });
+  return true;
 }
