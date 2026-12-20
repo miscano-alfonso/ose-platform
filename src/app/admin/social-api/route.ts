@@ -101,6 +101,7 @@ export async function POST(req: NextRequest) {
       case "socialscan": return out(await S.scanNow(me.email));
       case "socialmomentsettings": return out(await S.momentSettings(b));
       case "socialmomenttest": await S.sendTestReport(me.email); return out({ ok: true, to: me.email });
+      case "socialmomentwhy": return out(await S.explainMoments());
       case "socialsourceadd": return out(await S.sourceAdd(b, me.email));
       case "socialsourcedel": return out(await S.sourceRemove(String(b.id ?? "")));
       case "socialmomentdismiss": await S.dismissMoment(String(b.id ?? "")); return out({ ok: true });

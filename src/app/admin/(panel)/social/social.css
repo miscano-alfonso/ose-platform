@@ -456,3 +456,7 @@
 #soc .msrc p{margin:4px 0 0;font-size:14px}
 #soc .msrc .hint{display:block;font-size:13px;overflow-wrap:anywhere}
 @media (max-width:560px){#soc .msrc li{grid-template-columns:44px minmax(0,1fr)}#soc .msrc li>button{grid-column:2;justify-self:start}}
+
+/* 20 Dec: why a moment fits its course */
+#soc .mc-why{margin:4px 0 0;font-size:13.5px;color:var(--ink)}
+#soc .kb-why{color:var(--ink)}

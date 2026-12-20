@@ -543,7 +543,7 @@ Reply with ONLY the SVG, starting <svg and ending </svg>.`;
   if (svg.length > 400000) fail("That drawing was too big. Try a simpler description.", 502);
   return { svg, w: W, h: H };
 }
-export type Moment = { id: string; kind: string; date: string; title: string; opener: string; person: string; venue: string; city: string; starts: string; ends: string; url: string; bookId: string; addedAt?: string };
+export type Moment = { id: string; kind: string; date: string; title: string; opener: string; person: string; venue: string; city: string; starts: string; ends: string; url: string; bookId: string; addedAt?: string; why?: string };
 type Moments = { items: Moment[]; auto: boolean; emails: string[]; pages?: string[]; scannedAt?: string; lastAuto?: string; by?: string; dismissed?: string[] };
 const KINDS = ["fact", "birthday", "anniversary", "news", "exhibition", "event"];
 function cleanSuggestion(x: Record<string, unknown>, ids: string[]): Moment | null {
@@ -553,6 +553,7 @@ function cleanSuggestion(x: Record<string, unknown>, ids: string[]): Moment | nu
   const out: Moment = { id: createHmac("md5", "m").update(JSON.stringify(x)).digest("hex").slice(0, 10), kind: KINDS.includes(String(x.kind)) ? String(x.kind) : "fact", date: d("date"),
     title: s("title", 140), opener: s("opener", 700), person: s("person", 120), venue: s("venue", 140), city: s("city", 80), starts: d("starts"), ends: d("ends"), url,
     bookId: ids.includes(String(x.bookId)) ? String(x.bookId) : "" };
+  const why = s("why", 220); if (why) out.why = why;
   return out.opener || out.title ? out : null;
 }
 export async function findForItem(itemId: string, kind: string) {
@@ -562,7 +563,7 @@ export async function findForItem(itemId: string, kind: string) {
     : kind === "fact" ? "facts: upcoming or recent birthdays and death anniversaries (roughly the past 2 weeks to the next 10 weeks) of authors, scientists, mathematicians or historical figures this course covers, anniversaries of key works, discoveries or events, and recent news or new research about the subject"
     : "facts (birthdays, anniversaries, news about the subject) and events or key dates linked to it";
   const info = `Course: ${item.title}${item.subtitle ? `\nExam board / level: ${item.subtitle}` : ""}${item.partner ? `\nTeacher: ${item.partner}` : ""}\nSubject: ${item.subject}\nAbout: ${item.summary}${item.topics.length ? `\nTopics: ${item.topics.join("; ")}` : ""}`;
-  const j = await socialAi(`Find timely hooks for an Instagram or Facebook post about this OH-SO ED ${item.kind}. Look for ${what}. Prefer things that are coming up soon or happened very recently.\n\nThe ${item.kind}:\n${info}\n\nReturn {"suggestions": [up to 5 items: {"kind": "birthday"|"anniversary"|"fact"|"news"|"exhibition"|"event", "date": the day it happens or starts (YYYY-MM-DD or ""), "title": short label, "person": person or subject, "opener": the opening text for the post, "venue": "", "city": "", "starts": "", "ends": "", "url": source}]}. Use "exhibition" or "event" for dated events. If you find nothing reliable, return {"suggestions": []}.`, 6);
+  const j = await socialAi(`Find timely hooks for an Instagram or Facebook post about this OH-SO ED ${item.kind}. Look for ${what}. Prefer things that are coming up soon or happened very recently.\n\nThe ${item.kind}:\n${info}\n\nReturn {"suggestions": [up to 5 items: {"kind": "birthday"|"anniversary"|"fact"|"news"|"exhibition"|"event", "date": the day it happens or starts (YYYY-MM-DD or ""), "title": short label, "person": person or subject, "opener": the opening text for the post, "venue": "", "city": "", "starts": "", "ends": "", "url": source, "why": one short sentence saying which topic or part of the course it links to}]}. Use "exhibition" or "event" for dated events. If you find nothing reliable, return {"suggestions": []}.`, 6);
   const out: Moment[] = [];
   for (const x of (j.suggestions as Record<string, unknown>[] | undefined) ?? []) { const c = x && typeof x === "object" ? cleanSuggestion({ ...x, bookId: item.id }, [item.id]) : null; if (c) out.push(c); }
   return out.slice(0, 6);
@@ -629,6 +630,30 @@ async function scanSources(m: Moments): Promise<string> {
   if (pg.length) parts.push("Pages the school asked you to read (key dates may be in them; use the page as the source):\n\n" + pg.join("\n\n"));
   return parts.length ? "\n\n" + parts.join("\n\n") : "";
 }
+// 20 Dec: a short reason why each moment fits its course ("Links to the War Poetry topic"), so the team can judge the link at a glance
+async function momentsWhy(m: Moments, items?: SocialItem[]): Promise<number> {
+  const todo = m.items.filter((x) => !x.why && x.bookId).slice(0, 40); if (!todo.length) return 0;
+  const c = await aiCfg(); if (!c.key) return 0;
+  const all = items ?? await socialItems(); const by = new Map(all.map((x) => [x.id, x]));
+  const lines = todo.map((x) => { const it = by.get(x.bookId); return it ? `${x.id} | ${x.date} ${x.title} | ${x.opener.slice(0, 240)} | course: ${it.title}${it.subtitle ? " (" + it.subtitle + ")" : ""}${it.topics.length ? " | topics: " + it.topics.join("; ") : ""}` : ""; }).filter(Boolean);
+  if (!lines.length) return 0;
+  const res = await callClaude({ model: c.model || "claude-sonnet-5-5", max_tokens: 3000, system: "You help a school's social media team. Reply with JSON only.",
+    messages: [{ role: "user", content: `Each line is a timely moment suggested for a post, and the course it was matched to (id | moment | opening text | course and its topics).\n\n${lines.join("\n")}\n\nFor each, write one short sentence (under 15 words) saying which topic or part of the course it links to, e.g. "Links to the War Poetry topic". If the link is weak or unclear, say so plainly, e.g. "Weak link: the course doesn't cover this period". Reply {"reasons": [{"id": the id, "why": the sentence}]}.` }] }, c.key);
+  let t = ""; for (const blk of res.content ?? []) if (blk.type === "text") t += blk.text;
+  const j = t.match(/\{[\s\S]*\}/); if (!j) return 0;
+  let n = 0;
+  for (const r of ((JSON.parse(j[0]).reasons ?? []) as { id?: string; why?: string }[])) {
+    const x = m.items.find((y) => y.id === r.id); const w = String(r.why ?? "").replace(/\s+/g, " ").trim().slice(0, 220);
+    if (x && w && !x.why) { x.why = w; n++; }
+  }
+  return n;
+}
+/** Reasons for the moments on the list that don't have one yet (once, when the Moments page or panel opens). */
+export async function explainMoments() {
+  const m = await momentsLoad(); const n = await momentsWhy(m);
+  if (n) { const fresh = await momentsLoad(); for (const x of fresh.items) { const y = m.items.find((z) => z.id === x.id); if (y?.why && !x.why) x.why = y.why; } await momentsSave(fresh); }
+  return { added: n, moments: await momentsForClient() };
+}
 const momentsLoad = async (): Promise<Moments> => ({ items: [], auto: true, emails: [], ...((await kvGet<Moments>("moments")) ?? {}) });
 const momentsSave = (m: Moments) => kvSet("moments", m);
 async function scanRun(by: string): Promise<[Moments, Moment[]]> {
@@ -637,7 +662,7 @@ async function scanRun(by: string): Promise<[Moments, Moment[]]> {
   let m = await momentsLoad();
   const known = m.items.map((x) => `- ${x.date} ${x.title}`).join("\n");
   const extra = await scanSources(m);
-  const j = await socialAi(`Here is the OH-SO ED list of courses and workshops (id | title | topics).\n\n${lines}\n\nFind up to 12 timely hooks in the next 8 weeks. Look especially for things that matter to a school: exam and results days; exam board deadlines (entries, private-candidate entries, coursework); term and half-term dates; open days and taster lessons; birthdays and anniversaries (birth, death, a famous work, discovery or event) of people and things these courses teach; awareness days or weeks; and home-education events that relate to a course or workshop. Start with what you already know has dates in that window, then check each with web search.${known ? `\n\nAlready on the team's list (don't repeat these):\n${known}` : ""}${extra}\n\nReturn {"suggestions": [{"bookId": an id from the list, "kind": "birthday"|"anniversary"|"fact"|"news"|"exhibition"|"event", "date": YYYY-MM-DD, "title": short label, "person": "", "opener": the opening text for the post, "venue": "", "city": "", "starts": "", "ends": "", "url": source}]}, sorted by date.`, 12);
+  const j = await socialAi(`Here is the OH-SO ED list of courses and workshops (id | title | topics).\n\n${lines}\n\nFind up to 12 timely hooks in the next 8 weeks. Look especially for things that matter to a school: exam and results days; exam board deadlines (entries, private-candidate entries, coursework); term and half-term dates; open days and taster lessons; birthdays and anniversaries (birth, death, a famous work, discovery or event) of people and things these courses teach; awareness days or weeks; and home-education events that relate to a course or workshop. Start with what you already know has dates in that window, then check each with web search.${known ? `\n\nAlready on the team's list (don't repeat these):\n${known}` : ""}${extra}\n\nReturn {"suggestions": [{"bookId": an id from the list, "kind": "birthday"|"anniversary"|"fact"|"news"|"exhibition"|"event", "date": YYYY-MM-DD, "title": short label, "person": "", "opener": the opening text for the post, "venue": "", "city": "", "starts": "", "ends": "", "url": source, "why": one short sentence saying which topic or part of that course it links to, e.g. "Links to the War Poetry topic"}]}, sorted by date. Only suggest a moment that links clearly to a topic or the subject of its course; leave out anything with a weak link.`, 12);
   const fresh: Moment[] = [];
   for (const x of (j.suggestions as Record<string, unknown>[] | undefined) ?? []) { const c = x && typeof x === "object" ? cleanSuggestion(x, ids) : null; if (c && c.bookId) fresh.push(c); }
   m = await momentsLoad(); // read again: someone may have dismissed one meanwhile
@@ -649,6 +674,7 @@ async function scanRun(by: string): Promise<[Moments, Moment[]]> {
   for (const c of fresh) { if (have.has(key(c)) || gone.has(c.id)) continue; c.addedAt = new Date().toISOString(); keep.push(c); added.push(c); have.add(key(c)); }
   keep.sort((a, b) => (a.date || "9").localeCompare(b.date || "9"));
   m.items = keep; m.scannedAt = new Date().toISOString(); m.by = by;
+  await momentsWhy(m, items).catch(() => 0);
   await momentsSave(m);
   return [m, added];
 }
@@ -720,7 +746,7 @@ function momentsEmail(m: Moments, added: Moment[], items: SocialItem[], base: st
       + `${x.date ? ` <span style="font:600 13px/1 ${F};color:#5c6378;padding-left:8px">${e(long(x.date))} &middot; ${e(when(x.date))}</span>` : ""}</div>`
       + `<div style="font:700 19px/1.3 ${F};color:#0f1747;margin:12px 0 8px">${e(plain(x.title))}</div>`
       + `<div style="margin:0 0 10px">${e(opener)}</div>`
-      + `<div style="font-size:13.5px;color:#5c6378;margin:0 0 14px">Course: ${e(plain(it.title))}</div>`
+      + `<div style="font-size:13.5px;color:#5c6378;margin:0 0 14px">Course: ${e(plain(it.title))}${x.why ? `<br><span style="color:#2b3146">Why: ${e(x.why)}</span>` : ""}</div>`
       + `<a href="${e(go)}" style="display:inline-block;background:#e3cd4b;color:#0f1747;text-decoration:none;font:700 14px/1 ${F};padding:12px 18px;border-radius:999px">Make this post</a>`
       + `${x.url ? ` &nbsp; <a href="${e(x.url)}" style="font:600 13.5px/1 ${F};color:#2c4fb8">Source</a>` : ""}</td></tr></table></td></tr>`;
   };
