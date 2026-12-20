@@ -2399,3 +2399,27 @@ html:has(.adm[data-theme=dark]),html:has(.adm[data-theme=dark]) body{background:
 /* 20 Dec: the logo for light backgrounds shows on white */
 .adm .brand-prev.brand-prev-light{background:#fff;border:1px solid var(--line)}
 .adm .brand-prev.brand-prev-light .muted{color:#5b6178}
+
+/* 20 Dec: the Marketing overview (Marketing and Social combined) */
+.adm .mw-new{background:var(--brand-accent);border-color:var(--brand-accent);color:#1e2828}
+.adm .mw-new .mw-nt{font:600 28px/1.1 "Jost",sans-serif;color:#1e2828}.adm .mw-new .h{color:#1e2828}
+.adm .tile.mw-strong{border:2px solid var(--accent)}
+.adm .tile .go{font-size:14px;font-weight:600;color:var(--accent);margin-top:4px}
+.adm .mw-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.adm .mw-pill{padding:3px 12px;border-radius:999px;background:var(--brand-accent);color:#1e2828;font-size:13px;font-weight:600}
+.adm .mw-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.adm .mw-card{display:flex;flex-direction:column;gap:8px;background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:12px;min-width:0}
+.adm .mw-pic{position:relative;aspect-ratio:4/3;border-radius:8px;overflow:hidden}
+.adm .mw-pic img.d{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.adm .mw-pic img.r{position:absolute;right:8%;top:50%;transform:translateY(-50%);height:66%;width:auto;aspect-ratio:1}
+.adm .mw-when{font:12.5px ui-monospace,monospace;color:var(--muted)}
+.adm .mw-card>b{font-size:15px;line-height:1.3}
+.adm .mw-sub{font-size:13px;color:var(--muted)}
+.adm .mw-op{margin:0;font-size:14px;line-height:1.45}
+.adm .mw-why{margin:0;font-size:13.5px;background:var(--panel);border-radius:8px;padding:8px 10px}
+.adm .mw-acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:auto}
+.adm .mw-x{margin-left:auto;background:none;border:0;color:var(--muted);font-size:16px;cursor:pointer;min-width:36px;min-height:36px;border-radius:8px}
+.adm .mw-x:hover{background:var(--hover)}
+.adm .mw-nums{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 12px}
+.adm .mw-nums b{display:block;font:600 26px/1.1 "Jost",sans-serif}.adm .mw-nums span{font-size:13px;color:var(--muted)}
+.adm .mw-setup{border:1px solid var(--accent);border-radius:12px;padding:10px 12px;margin-top:12px;display:grid;gap:6px;justify-items:start}

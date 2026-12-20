@@ -1,6 +1,7 @@
 import "server-only";
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { withSchool } from "./db";
+import { whiteRoundel } from "./roundels";
 import { emailReady, sendHtml } from "./email";
 import { getCourses, type Course } from "./data";
 
@@ -954,3 +955,31 @@ export async function setDraft(id: string, status: string) {
 }
 /** What's left to set up for Social (the overview's "Finish setting up" bar; Facebook/Instagram and the AI key come from metaconfig). */
 export async function setupStatus() { return { template: !!(await kvGet<Record<string, unknown>>("template")) }; }
+
+/** 20 Dec: the Marketing overview (Marketing + Social combined): this week's drafts with their course, the numbers, what did best. */
+export async function marketingSocial() {
+  const today = londonDay(), d7 = londonDay(7);
+  const [drafts, posts, plan7, m, items, meta, ai, setup, base] = await Promise.all([
+    weekDrafts(), listPosts(),
+    withSchool((q) => q<{ n: number }>(`select count(*)::int as n from social_plan where status = 'planned' and plan_date between $1::date and $2::date`, [today, d7])),
+    momentsLoad(), socialItems(), metaCfg(), aiReady(), setupStatus(), siteBase()]);
+  const pg = metaPage(meta), by = new Map(items.map((i) => [i.id, i]));
+  const open = drafts.filter((d) => d.status === "draft");
+  const scheduled = posts.filter((p) => Object.entries(p.channels ?? {}).some(([k, c]) => (k === "facebook" || k === "instagram") && (c.status === "scheduled" || c.status === "processing"))).length;
+  const upcoming = m.items.filter((x) => !x.date || x.date >= today).length;
+  const score = (p: SocialPost) => { const s = p.stats ?? {}, f = s.facebook ?? {}, i = s.instagram ?? {}; return (f.reactions ?? 0) + (f.comments ?? 0) + (i.likes ?? 0) + (i.comments ?? 0); };
+  const since = Date.now() - 120 * 86400000;
+  const past = posts.filter((p) => { const t = Date.parse(p.at || p.created); return t > since && t < Date.now(); });
+  const vals = past.map(score).sort((a, b) => a - b), med = vals.length ? Math.max(1, vals[Math.floor(vals.length / 2)]) : 1;
+  const best = past.map((p) => ({ p, s: score(p) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 3)
+    .map(({ p, s }) => ({ id: p.id, title: by.get(p.bookId)?.title || String(p.text || "").replace(/\s+/g, " ").slice(0, 60), score: s, times: Math.round((s / med) * 10) / 10 }));
+  let bestTimes = "";
+  if (past.length >= 10) {
+    const B = new Map<string, number[]>();
+    for (const p of past) { const d = new Date(p.at || p.created); const k = d.toLocaleDateString("en-GB", { weekday: "short", timeZone: "Europe/London" }) + " " + d.toLocaleTimeString("en-GB", { hour: "2-digit", hour12: false, timeZone: "Europe/London" }).slice(0, 2) + ":00"; B.set(k, [...(B.get(k) ?? []), score(p)]); }
+    bestTimes = [...B].map(([k, v]) => [k, v.reduce((a, c) => a + c, 0) / v.length] as const).sort((a, b) => b[1] - a[1]).slice(0, 3).map((x) => x[0]).join(", ");
+  }
+  const courses: Record<string, { t: string; c: string; r: string }> = {};
+  for (const i of items) courses[i.id] = { t: i.title, c: /^#[0-9a-f]{6}$/i.test(i.tileColor) ? i.tileColor : "#0F1747", r: whiteRoundel(i.subject || i.title) };
+  return { drafts: open, anyDrafts: drafts.length > 0, planned7: plan7[0]?.n ?? 0, scheduled, upcoming, connected: !!pg, ig: !!pg?.ig, ai, template: setup.template, best, bestTimes, pastCount: past.length, base, courses };
+}
