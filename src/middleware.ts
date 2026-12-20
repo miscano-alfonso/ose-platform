@@ -24,7 +24,7 @@ function moved(req: NextRequest): NextResponse | null {
 // 26 Nov: while FRONT_PASSWORD is set, every page needs that password first (/front-door; cookie ose_front, 30 days).
 // Left open: the password page, Stripe and cron (/api/), calendar feeds, lesson join links and the pictures/links
 // that Facebook, Instagram and emails fetch.
-const OPEN = /^\/(front-door|api)(\/|$)|^\/(social-img|s|newsletter|teacher-photo|people-photo|workshop-image|brand|join|cal)\/|^\/teachers\/[\w.-]+\.(webp|jpe?g|png)$|^\/ose-(logo|logo-blue|logo-white|logo-duo|icon)\.(png|svg)$|^\/robots\.txt$|^\/manifest\.webmanifest$|^\/whiteboard(\/|$)|^\/admin\/wb-api$/;   // 2 Dec: the app manifest (fetched without cookies); 3 Dec: whiteboards (guests and shared links)
+const OPEN = /^\/(front-door|api)(\/|$)|^\/(social-img|moment-pic|s|newsletter|teacher-photo|people-photo|workshop-image|brand|join|cal)\/|^\/teachers\/[\w.-]+\.(webp|jpe?g|png)$|^\/ose-(logo|logo-blue|logo-white|logo-duo|icon)\.(png|svg)$|^\/robots\.txt$|^\/manifest\.webmanifest$|^\/whiteboard(\/|$)|^\/admin\/wb-api$/;   // 2 Dec: the app manifest (fetched without cookies); 3 Dec: whiteboards (guests and shared links)
 async function frontDoor(req: NextRequest): Promise<NextResponse | null> {
   const pass = frontPassword(); if (!pass) return null;
   const path = req.nextUrl.pathname;
@@ -59,7 +59,7 @@ export async function middleware(req: NextRequest) {
   }
   if (!pass) return next();
   // pictures and link previews that Facebook and Instagram fetch for Social posts stay reachable
-  if (/^\/api\/cron\/|^\/api\/stripe\/webhook$|^\/(social-img|s|newsletter|teacher-photo|people-photo|workshop-image|brand|join|cal)\/|^\/teachers\/[\w.-]+\.(webp|jpe?g|png)$|^\/ose-(logo|logo-blue|logo-white|logo-duo|icon)\.(png|svg)$/.test(path)) return next();
+  if (/^\/api\/cron\/|^\/api\/stripe\/webhook$|^\/(social-img|moment-pic|s|newsletter|teacher-photo|people-photo|workshop-image|brand|join|cal)\/|^\/teachers\/[\w.-]+\.(webp|jpe?g|png)$|^\/ose-(logo|logo-blue|logo-white|logo-duo|icon)\.(png|svg)$/.test(path)) return next();
   // 31 Oct: the preview password is off everywhere. The website and the dashboards are open; the dashboards still need each
   // person's own sign-in (admin, parent, student), and nothing is indexed by search engines while SITE_PASSWORD is set.
   return robots(next());

@@ -619,33 +619,67 @@ export async function dismissMoment(id: string) {
   m.dismissed = [...new Set([...(m.dismissed ?? []), id])].slice(-300);
   await momentsSave(m);
 }
+/** 20 Dec (Social upgrade §7): the address of a moment's post picture (drawn by /moment-pic), changing whenever what it shows changes. */
+export function momentPicPath(x: Moment, it: SocialItem | undefined) {
+  const h = createHmac("md5", "pic").update(JSON.stringify([x.id, x.date, x.kind, it?.title, it?.subtitle, it?.partner, it?.cover, it?.tileColor, 3])).digest("hex").slice(0, 10);
+  return `/moment-pic/${x.id}-${h}.png`;
+}
+/** What /moment-pic draws: the moment, its course and the site's address. */
+export async function momentPicData(id: string) {
+  const m = await momentsLoad(); const x = m.items.find((y) => y.id === id); if (!x) return null;
+  const it = (await socialItems()).find((y) => y.id === x.bookId);
+  return { x, it: it ?? null, base: await siteBase() };
+}
 function momentsEmail(m: Moments, added: Moment[], items: SocialItem[], base: string, test = false) {
   const e = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
+  const plain = (s: unknown) => String(s ?? "").replace(/\*([^*\n]+)\*/g, "$1");
   const byId = new Map(items.map((x) => [x.id, x]));
-  const d = (x: string) => x ? new Date(x + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
+  const today = new Date().toISOString().slice(0, 10);
+  const days = (d: string) => Math.round((Date.parse(d + "T12:00:00Z") - Date.parse(today + "T12:00:00Z")) / 86400000);
+  const when = (d: string) => { const n = days(d); return n === 0 ? "Today" : n === 1 ? "Tomorrow" : n > 1 ? `In ${n} days` : n === -1 ? "Yesterday" : `${-n} days ago`; };
+  const long = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+  const shown = m.items.filter((x) => byId.has(x.bookId));
   const addedIds = new Set(added.map((x) => x.id));
-  const rest = m.items.filter((x) => !addedIds.has(x.id));
-  const card = (x: Moment, isNew: boolean) => {
-    const it = byId.get(x.bookId); const cover = it?.cover ? (it.cover.startsWith("http") ? it.cover : base + it.cover) : "";
-    const go = `${base}/admin/social?social=moments&m=${encodeURIComponent(x.id)}`;
-    return `<tr><td style="padding:0 0 14px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#fff;border:1px solid #dfe2ea;border-radius:10px"><tr>`
-      + (cover ? `<td width="92" valign="top" style="padding:16px 0 16px 16px"><img src="${e(cover)}" width="76" alt="" style="display:block;width:76px;height:auto;border:0;border-radius:8px"></td>` : "")
-      + `<td valign="top" style="padding:16px 18px;font:400 14px/1.5 Arial,Helvetica,sans-serif;color:#171b2b">`
-      + `<div style="font:600 12px/1.4 Arial,Helvetica,sans-serif;color:#5c6378;letter-spacing:.04em">${e(d(x.date))}${x.date ? " &middot; " : ""}${e(x.kind.toUpperCase())}${isNew ? ' &middot; <span style="color:#0f1747">NEW</span>' : ""}</div>`
-      + `<div style="font:600 16px/1.3 Arial,Helvetica,sans-serif;margin:4px 0 6px;color:#0f1747">${e(x.title)}</div><div style="margin:0 0 8px">${e(x.opener)}</div>`
-      + `<div style="font-size:13px;color:#5c6378;margin:0 0 12px">For: ${e(it?.title ?? "")}${x.url ? ` &middot; <a href="${e(x.url)}" style="color:#2c4fb8">Source</a>` : ""}</div>`
-      + `<a href="${e(go)}" style="display:inline-block;background:#e3cd4b;color:#0f1747;text-decoration:none;font:700 13px/1 Arial,Helvetica,sans-serif;padding:10px 16px;border-radius:999px">Make a post</a></td></tr></table></td></tr>`;
+  const isNew = shown.filter((x) => addedIds.has(x.id)), rest = shown.filter((x) => !addedIds.has(x.id) && (!x.date || x.date >= today)).slice(0, 10);
+  const next = shown.filter((x) => x.date && x.date >= today).sort((a, c) => a.date.localeCompare(c.date))[0];
+  const nextLine = next ? ` The next one is ${days(next.date) === 0 ? "today" : days(next.date) === 1 ? "tomorrow" : `on ${long(next.date)}, in ${days(next.date)} days`}.` : "";
+  const KIND: Record<string, string> = { fact: "Fact", birthday: "Birthday", anniversary: "Anniversary", news: "News", exhibition: "Exhibition", event: "Event" };
+  const F = "Arial,Helvetica,sans-serif";
+  const row = (x: Moment) => {
+    const it = byId.get(x.bookId)!; const pic = base + momentPicPath(x, it);
+    const go = `${base}/admin/moments?social=moments&m=${encodeURIComponent(x.id)}`;
+    const op = plain(x.opener); const opener = op.length > 260 ? op.slice(0, 257).replace(/\s+\S*$/, "") + "…" : op;
+    return `<tr><td style="padding:0 0 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;border:1px solid #dfe2ea;border-radius:12px"><tr>`
+      + `<td class="mcol mpic" width="34%" valign="top" style="width:34%;padding:16px 0 16px 16px"><a href="${e(go)}"><img src="${e(pic)}" width="320" alt="${e(plain(it.title))}" style="display:block;width:100%;max-width:340px;height:auto;border:0;border-radius:8px"></a></td>`
+      + `<td class="mcol" valign="top" style="padding:18px 20px;font:400 15px/1.55 ${F};color:#171b2b">`
+      + `<div><span style="display:inline-block;background:#111111;color:#ffffff;font:700 11px/1 ${F};letter-spacing:.08em;padding:6px 8px;border-radius:5px">${e((KIND[x.kind] || x.kind).toUpperCase())}</span>`
+      + `${x.date ? ` <span style="font:600 13px/1 ${F};color:#5c6378;padding-left:8px">${e(long(x.date))} &middot; ${e(when(x.date))}</span>` : ""}</div>`
+      + `<div style="font:700 19px/1.3 ${F};color:#0f1747;margin:12px 0 8px">${e(plain(x.title))}</div>`
+      + `<div style="margin:0 0 10px">${e(opener)}</div>`
+      + `<div style="font-size:13.5px;color:#5c6378;margin:0 0 14px">Course: ${e(plain(it.title))}</div>`
+      + `<a href="${e(go)}" style="display:inline-block;background:#e3cd4b;color:#0f1747;text-decoration:none;font:700 14px/1 ${F};padding:12px 18px;border-radius:999px">Make this post</a>`
+      + `${x.url ? ` &nbsp; <a href="${e(x.url)}" style="font:600 13.5px/1 ${F};color:#2c4fb8">Source</a>` : ""}</td></tr></table></td></tr>`;
   };
-  const wk = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
-  const intro = added.length ? `${added.length} new moment${added.length === 1 ? "" : "s"} this week, found on the web and checked by Claude. Pick one and the post is half written.` : "No new moments this week. Here’s what’s still coming up.";
-  return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Upcoming moments</title></head><body style="margin:0;padding:0;background:#f3f4f8">`
-    + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f4f8"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px">`
-    + `<tr><td style="background:#0f1747;border-radius:12px;padding:22px 26px"><div style="font:600 12px/1.4 Arial,Helvetica,sans-serif;color:#c9cde4;letter-spacing:.08em">OH&ndash;SO ED &middot; WEEKLY &middot; ${e(wk.toUpperCase())}</div><div style="font:700 30px/1.15 Arial,Helvetica,sans-serif;color:#e3cd4b;margin-top:10px">Upcoming moments</div><div style="font:400 15px/1.5 Arial,Helvetica,sans-serif;color:#fff;margin-top:8px">${e(intro)}</div></td></tr>`
-    + (test ? `<tr><td style="padding:14px 4px 0;font:400 13px/1.5 Arial,Helvetica,sans-serif;color:#5c6378">This is a test of the weekly report, sent from Social › Upcoming moments.</td></tr>` : "")
-    + `<tr><td style="padding:20px 0 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">`
-    + (added.length ? `<tr><td style="padding:0 2px 10px;font:700 13px/1 Arial,Helvetica,sans-serif;color:#5c6378;letter-spacing:.1em">NEW THIS WEEK</td></tr>` + added.map((x) => card(x, true)).join("") : "")
-    + (rest.length ? `<tr><td style="padding:10px 2px 10px;font:700 13px/1 Arial,Helvetica,sans-serif;color:#5c6378;letter-spacing:.1em">STILL TO COME</td></tr>` + rest.slice(0, 12).map((x) => card(x, false)).join("") : "")
-    + `</table></td></tr><tr><td style="padding:12px 4px 30px;font:400 12.5px/1.6 Arial,Helvetica,sans-serif;color:#5c6378">Sent every week by the OH-SO ED admin. The full list is in <a href="${e(base + "/admin/social?social=moments")}" style="color:#2c4fb8">Social › Upcoming moments</a>, where you can change who gets this email or switch it off. Always check the source before posting.</td></tr>`
+  const sec = (label: string) => `<tr><td style="padding:8px 2px 12px;font:700 13px/1 ${F};color:#5c6378;letter-spacing:.12em">${label}</td></tr>`;
+  const wk = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "Europe/London" }).toUpperCase();
+  const big = isNew.length ? `${isNew.length} new moment${isNew.length === 1 ? "" : "s"} worth posting` : "No new moments this week";
+  const sub = (isNew.length ? "Found on the web and checked by Claude." : "Here’s what’s still coming up.") + nextLine;
+  return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Moments</title>`
+    + `<style>@media (max-width:600px){.mcol{display:block!important;width:100%!important;box-sizing:border-box}.mpic{padding:16px 16px 0!important}.mpic img{max-width:100%!important}.mlogo{height:26px!important}.mbig{font-size:26px!important}}</style></head>`
+    + `<body style="margin:0;padding:0;background:#f3f4f8"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f4f8"><tr><td align="center" style="padding:24px 12px">`
+    + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:1080px">`
+    + `<tr><td style="background:#0f1747;border-radius:14px;padding:24px 28px 28px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>`
+    + `<td valign="top" style="font:700 12.5px/1.4 ${F};color:#c9cde4;letter-spacing:.1em">MOMENTS &middot; WEEK OF ${e(wk)}</td>`
+    + `<td valign="top" align="right"><img class="mlogo" src="${e(base + "/brand/logo")}" height="33" alt="OH-SO ED" style="display:block;height:33px;width:auto;border:0"></td></tr></table>`
+    + `<div class="mbig" style="font:700 32px/1.2 ${F};color:#ffffff;margin:18px 0 8px">${e(big)}</div>`
+    + `<div style="font:400 15.5px/1.5 ${F};color:#dfe2f2">${e(sub)}</div></td></tr>`
+    + (test ? `<tr><td style="padding:14px 0 0"><div style="background:#fff3b0;border:1px solid #e3cd4b;border-radius:8px;padding:10px 14px;font:600 13.5px/1.4 ${F};color:#3d3500">This is a test of the weekly email.</div></td></tr>` : "")
+    + `<tr><td style="padding:22px 0 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">`
+    + (isNew.length ? sec("NEW THIS WEEK") + isNew.map(row).join("") : "")
+    + (rest.length ? sec("STILL TO COME") + rest.map(row).join("") : "")
+    + `</table></td></tr>`
+    + `<tr><td style="padding:6px 4px 30px;font:400 13px/1.6 ${F};color:#5c6378">Check each moment’s source before you post: Claude checks them, but dates and facts can change. `
+    + `To change who gets this email, open <a href="${e(base + "/admin/moments")}" style="color:#2c4fb8">Marketing › Moments</a> and scroll to “The weekly email”.</td></tr>`
     + `</table></td></tr></table></body></html>`;
 }
 export async function sendTestReport(to: string) {
@@ -671,7 +705,7 @@ export async function weeklyMaybe() {
     mm.lastAuto = new Date().toISOString(); await momentsSave(mm);
     if (await emailReady()) {
       const base = await siteBase();
-      const subj = added.length ? `OH-SO ED social: ${added.length} new moment${added.length === 1 ? "" : "s"} this week` : "OH-SO ED social: upcoming moments";
+      const subj = added.length ? `${added.length} new moment${added.length === 1 ? "" : "s"} worth posting` : "Moments: what’s coming up";
       await sendHtml(subj, momentsEmail(mm, added, await socialItems(), base), await momentsRecipients(mm));
     }
   } catch { /* tried again next week */ } finally { await kvSet("moments_lock", null).catch(() => {}); }

@@ -412,3 +412,17 @@
 #soc .kit-tplprev .kit-pic.kt-on .kit-picbox{outline:3px solid var(--brand);outline-offset:3px;border-radius:6px}
 #soc .kit-porng input{width:140px}
 #soc .kit-porng output{min-width:58px;font-size:13.5px;color:var(--muted)}
+
+/* 20 Dec (Social upgrade §6): the Moments page */
+#soc .mgrid-h{margin:22px 0 10px}
+#soc .mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+#soc .mc{display:flex;flex-direction:column;border:1px solid var(--rule);border-radius:12px;overflow:hidden;background:var(--panel)}
+#soc .mc-pic{position:relative;aspect-ratio:16/10;display:grid;place-items:center;overflow:hidden}
+#soc .mc-pic img{width:62%;height:78%;object-fit:cover;border-radius:6px;box-shadow:0 8px 22px rgba(0,0,0,.25)}
+#soc .mc-kind{position:absolute;left:10px;top:10px;background:#111;color:#fff;font:600 12px/1 "Jost",sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:6px 9px;border-radius:6px}
+#soc .mc-new{position:absolute;right:10px;top:10px;background:#e3cd4b;color:#0f1747;font:700 12px/1 "Jost",sans-serif;padding:6px 9px;border-radius:6px}
+#soc .mc-body{display:flex;flex-direction:column;gap:6px;padding:12px 14px 14px;flex:1}
+#soc .mc-date{margin:0;font-size:13.5px;color:var(--muted)}
+#soc .mc h3{margin:0;font:600 17px/1.3 "Jost",sans-serif}
+#soc .mc-op{margin:0;font-size:14.5px;line-height:1.45}
+#soc .mc-acts{margin-top:auto;padding-top:6px;gap:12px;flex-wrap:wrap}

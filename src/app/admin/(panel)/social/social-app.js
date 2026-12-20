@@ -61,7 +61,7 @@ function socView(){if(SOC.posts===null&&!SOC.loading){SOC.loading=true;setTimeou
 function socPaint(){const el=document.getElementById('soc');if(el)el.innerHTML=socInner()}
 function socBoot(){const q=new URLSearchParams(location.search);if(!q.has('social'))return;const what=q.get('social'),mid=q.get('m');history.replaceState(null,'',location.pathname);SOC.posts=null;
 
-  if(what==='moments'){SOC.drawer=!mid;KIT.pendingMoment=mid||null}
+  if(what==='moments'){SOC.drawer=!mid&&BOOT.view!=='moments';KIT.pendingMoment=mid||null}
   if(what==='compose'){const img=q.get('img')||'',t=(q.get('text')||'').slice(0,3000),it=q.has('igtext')?(q.get('igtext')||'').slice(0,2200):t;SOC.c=socNew({image:/^\/social-img\/[0-9a-f-]{36}\.jpg$/.test(img)?img:'',text:t,igText:it,same:it===t,frame:'none'});setTimeout(()=>window.scrollTo(0,0),50)}
   if(what==='newcourse'){SOC.c=socNew({ig:true});SOC.pickCourse=true}
   if(what==='connected')setTimeout(()=>toast('Facebook connected'),400)}
@@ -396,6 +396,7 @@ function socInner(){
   if(SOC.pick)return head+socPicker();
   if(SOC.build)return head+sbView();
   if(KIT.book)return kitBookView();
+  if(BOOT.view==='moments')return momView();
   const P=[...(SOC.posts||[])].sort((a,b)=>String(b.at||b.created).localeCompare(String(a.at||a.created)));
   const list=P.length?`<div class="tbl-wrap"><table class="tbl so-tbl"><thead><tr><th>Post</th><th>Where</th><th>When</th><th></th></tr></thead><tbody>${P.map(p=>{const sch=Object.values(p.channels||{}).some(x=>x.status==='scheduled'||x.status==='processing');const img=p.igImage||p.image;
     return `<tr><td><div class="so-post">${img?`<img src="${esc(socImgSrc(img))}" alt="">`:'<i></i>'}<span>${esc((p.text||p.link||'').slice(0,160))}${(p.text||'').length>160?'…':''}</span></div></td><td>${socChan(p,'facebook')}${socChan(p,'instagram')}</td><td class="mono" style="white-space:nowrap">${esc(fmtStamp(p.at||p.created))}</td>
@@ -743,7 +744,7 @@ function kitBookView(){
       ${(p.k==='facebook'||p.k==='instagram')&&!api?`<p class="hint" style="margin:0">To post on ${p.n} from here, connect Facebook and Instagram with Connect to Social, top right of the Social page.</p>`:''}</div>`:''}</div>`};
   const shown=kitShown(),allOpen=shown.every(p=>KIT.open[p.k]);if(shown.length&&!shown.some(p=>KIT.open[p.k])&&!KIT.userClosed)KIT.open[shown[0].k]=true;
   setTimeout(()=>kitPics(b));
-  return `<div class="kit-top"><button class="linkbtn kit-back" type="button" data-kit-close>← All courses and the calendar</button>${kbMomBtn()}</div>${SOC.drawer?kbMoments():''}
+  return `<div class="kit-top"><button class="linkbtn kit-back" type="button" data-kit-close>${BOOT.view==='moments'?'← All moments':'← All courses and the calendar'}</button>${kbMomBtn()}</div>${SOC.drawer?kbMoments():''}
     <p class="kit-title"><b>${esc(b.title)}</b>${b.subtitle?` · ${esc(b.subtitle)}`:''} <span class="muted">· ${esc([kitStat(b)+(b.status==='next'&&b.pubDate?' ('+kitMonth(b.pubDate)+')':b.status==='workshop'&&b.pubDate?' ('+fmtDate(b.pubDate,true)+')':''),b.partner?'taught by '+b.partner:''].filter(Boolean).join(' · '))}</span></p>
     <p class="kit-tags"><span class="muted">Hashtags</span> <code>${esc(tags)}</code> <button class="linkbtn" type="button" data-kit-copyh>Copy</button></p>
     ${cfg.gated?'<p class="so-warn" style="max-width:900px">The website is still password-protected. Link previews and pictures work, but people who click through will be asked for the preview password until the site goes public.</p>':''}
@@ -975,6 +976,22 @@ function kbWeekly(){const M=KIT.moments||{},on=M.auto!==false,rc=M.recipients||[
     ${on?`<p class="hint" style="margin:0">${next?`Next update: around ${esc(fmtDate(next.toISOString().slice(0,10),true))}, with the next automatic check (around 7am, midday or 5pm), or an earlier visit to the admin.`:'The first weekly update runs a week after the first look.'}</p>
     <div class="field"><label for="kbEmails">Send the report to</label><input id="kbEmails" type="text" value="${esc((M.emails||[]).join(', '))}" placeholder="${esc(rc.join(', ')||'every admin')}"><span class="hint">Leave empty to send it to every admin${rc.length&&!(M.emails||[]).length?` (${esc(rc.join(', '))})`:''}.</span></div>
     <div class="so-row"><button class="btn small" type="button" data-kb-wsave>Save</button><button class="linkbtn" type="button" data-kb-wtest>Send me a test email</button></div>`:''}</div>`}
+/* 20 Dec (Social upgrade §6): Moments as a page of its own (Marketing › Moments): a picture grid by month, with filters by kind */
+const MOM_KIND={fact:'Fact',birthday:'Birthday',anniversary:'Anniversary',news:'News',exhibition:'Exhibition',event:'Event'};
+const kbDays=d=>{const n=Math.round((Date.parse(d+'T12:00:00')-Date.parse(new Date().toISOString().slice(0,10)+'T12:00:00'))/864e5);return n===0?'today':n===1?'tomorrow':n>1?`in ${n} days`:n===-1?'yesterday':`${-n} days ago`};
+function momView(){const M=KIT.moments,ai=!!KIT.ai,its=kbMomItems().slice().sort((a,c)=>String(a.date||'9').localeCompare(String(c.date||'9'))),first=!(M&&M.scannedAt);
+  const kinds={};its.forEach(x=>{kinds[x.kind]=(kinds[x.kind]||0)+1});const f=KIT.momKind&&kinds[KIT.momKind]?KIT.momKind:'',shown=f?its.filter(x=>x.kind===f):its;
+  const groups=[];shown.forEach(x=>{const k=x.date?x.date.slice(0,7):'';let g=groups.find(y=>y.k===k);if(!g)groups.push(g={k,items:[]});g.items.push(x)});
+  const head=`<div class="cms-bar"><h1>Moments</h1><button class="btn ${first?'solid ':''}small" type="button" data-kb-scan${ai&&!KIT.scanning?'':' disabled'}>${KIT.scanning?'Searching…':first?'Look for moments':'Update the list'}</button><a class="btn small" href="/admin/social">Social</a></div>`;
+  const intro=`<p class="hint" style="max-width:860px;margin:-4px 0 14px">Dates worth posting about in the next eight weeks, each linked to one of our courses or workshops: birthdays, anniversaries, awareness days, exam and results days. Claude finds them on the web and checks each one. Pick one and the post is half written.${M&&M.scannedAt?' Last updated '+esc(fmtStamp(M.scannedAt))+'.':''}${ai?'':' To switch this on, add the Anthropic API key in Social › Connect to Social › AI searches.'}</p>`;
+  const filters=its.length?`<div class="cms-filters">${[['','All',its.length],...Object.entries(kinds).sort((a,c)=>c[1]-a[1]).map(([k,n])=>[k,MOM_KIND[k]||k,n])].map(([k,l,n])=>`<button type="button" class="cms-chip" data-mom-kind="${esc(k)}" aria-pressed="${f===k}">${esc(l)} <span>${n}</span></button>`).join('')}</div>`:'';
+  const card=x=>{const b=bookById(x.bookId),isNew=x.addedAt&&Date.now()-Date.parse(x.addedAt)<7*864e5;return `<article class="mc"><div class="mc-pic" style="background:${esc(b.tileColor||'#0f1747')}">${b.cover?`<img src="${esc(socImgSrc(b.cover))}" alt="" loading="lazy">`:''}<span class="mc-kind">${esc(MOM_KIND[x.kind]||x.kind)}</span>${isNew?'<span class="mc-new">New</span>':''}</div>
+    <div class="mc-body"><p class="mc-date">${x.date?esc(fmtDate(x.date,true))+' · '+kbDays(x.date):'No fixed date'}</p><h3>${esc(x.title)}</h3><p class="mc-op">${esc(x.opener)}</p><p class="hint" style="margin:0">For: ${esc(b.title)}</p>
+    <div class="so-row mc-acts"><button class="btn solid small" type="button" data-kb-mom="${esc(x.id)}">Make a post</button>${x.url?`<a class="linkbtn" href="${esc(x.url)}" target="_blank" rel="noopener">Source</a>`:''}<button class="linkbtn" type="button" data-kb-dismiss="${esc(x.id)}">Dismiss</button></div></div></article>`};
+  const grid=shown.length?groups.map(g=>`<h2 class="em-h mgrid-h">${g.k?MONTHS[+g.k.slice(5,7)-1]+' '+g.k.slice(0,4):'No fixed date'}</h2><div class="mgrid">${g.items.map(card).join('')}</div>`).join('')
+    :(KIT.scanning?'':M?'<div class="empty"><b>Nothing to show yet.</b>Update the list, or check back in a few days.</div>':'');
+  return head+intro+(KIT.scanning?kbProg('scan','scan'):'')+filters+grid+`<h2 class="em-h" style="margin-top:26px">The weekly email</h2><div class="em-card" style="max-width:860px">${kbWeekly()}</div>`}
+app.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-mom-kind]');if(!t)return;KIT.momKind=t.dataset.momKind||'';socPaint()});
 function kbMomItems(){const M=KIT.moments;return (M&&M.items||[]).filter(x=>bookById(x.bookId))}
 function kbMomBtn(){const n=kbMomItems().length;return `<button class="btn small kb-mombtn" type="button" data-kb-drawer aria-expanded="${!!SOC.drawer}">Upcoming moments${KIT.scanning?' <span class="spin"></span>':n?` <span class="kb-n">${n}</span>`:''}</button>`}
 function kbMoments(){ // a drawer on the right: timely hooks found on the web
