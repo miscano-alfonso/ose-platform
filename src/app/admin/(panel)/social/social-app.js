@@ -800,7 +800,7 @@ async function kitPlanLoad(){try{KIT.plan=(await api('socialplan')).plan||[]}cat
 const kitStat=x=>x.status==='next'?'Next year':x.status==='space'?'Space available':x.status==='workshop'?'Workshop':'Full or waiting list';
 /* 20 Dec: this week's post ideas at the top of Social, each with a picture drawn ahead as a Sketch Studio drawing (first drafts:
    check, change or redraw them in the Studio). The course grid (teacher photos) is folded away underneath. */
-const kitWeekPic=x=>`/admin/social-api?action=studiopic&small=1&id=${encodeURIComponent(x.pic)}&v=${encodeURIComponent(x.picAt||'')}`;
+const kitWeekPic=x=>`/admin/social-api?action=studiopic&id=${encodeURIComponent(x.pic)}&v=${encodeURIComponent(x.picAt||'')}`; // the full picture, so the fine pencil strokes show on sharp screens
 function kitWeekItems(){const M=KIT.moments;if(!M)return [];const ids=M.week||[];return ids.map(id=>(M.items||[]).find(x=>x.id===id)).filter(x=>x&&bookById(x.bookId))}
 function kitWeek(){const M=KIT.moments;if(!M)return '';const its=kitWeekItems(),missing=its.filter(x=>!x.pic),failed=missing.filter(x=>x.picErr).length;
   const btn=missing.length&&KIT.ai?`<button class="btn small${KIT.weekDrawing?'':' solid'}" type="button" data-week-draw${KIT.weekDrawing?' disabled':''}>${KIT.weekDrawing?'<span class="spin"></span>Drawing the pictures…':`Draw ${missing.length===1?'the missing picture':'the '+missing.length+' missing pictures'}`}</button>`:'';
