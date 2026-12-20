@@ -669,6 +669,8 @@ async function kitRender(b,size,tpl,po){
   if(po.wTitle||po.wSub||po.wLabel)b=Object.assign({},b,po.wTitle?{title:po.wTitle}:{},po.wSub?{subtitle:po.wSub}:{},po.wLabel?{eyebrow:po.wLabel}:{});
   const drawn=!po.src&&!!ov; // 20 Dec: a Sketch Studio drawing (not a photo)
   const T=Object.assign({},KIT_TPL_DEF,tpl||kitSaved());
+  // 20 Dec: with a drawing, no "Taught by", and the small label goes to the top left (on the link card it stays with the title)
+  const topLabel=drawn&&T.eyebrow&&size!=='landscape'?String(b.eyebrow!=null?b.eyebrow:kitEyebrow(b)).toUpperCase().trim():'';if(drawn){T.partner=false;if(size!=='landscape')T.eyebrow=false}
   if(po.corner==='none')T.logo='none';else if((po.corner==='logo'||po.corner==='icon')&&T.logo==='none')T.logo='auto';if(po.lcol)T.logo=po.lcol;
   if(po.cpos==='bl'||po.cpos==='tl')T.logoSide='left';else if(po.cpos==='br'||po.cpos==='tr')T.logoSide='right';
   const Z=KIT_SIZES[size],W=Z.w,H=Z.h,cv=document.createElement('canvas');cv.width=W;cv.height=H;const ctx=cv.getContext('2d');
@@ -687,7 +689,9 @@ async function kitRender(b,size,tpl,po){
   const M=Math.round(84*u),LW=kitLogoW(LH),LHH=LH*.55,hang=String(T.hang)!=='false',bot=T.pos==='bottom',rightT=T.side==='right',logoL=T.logoSide==='left',center=T.coverAlign==='center';
   const icon=po.corner==='icon'&&!!kitIconI,IW=LHH*1.25,mark=(right,bottom)=>{if(!LH)return;if(icon)ctx.drawImage(kitIconI,right-IW,bottom-IW,IW,IW);else kitLogo(ctx,right,bottom,LH,rgb,T.logo,tone.ink)};
   const logo=yb=>mark(logoL?M+(icon?IW:LW):W-M,yb);
-  const dp=((po.dpan)||{})[size];const pic=(x,y,w,h)=>img?(drawn?(size==='landscape'?kitFitDrawn(ctx,img,x,y,w,h,dp,W,H):kitBleedDrawn(ctx,img,W,H,y,h,dp)):hang&&b.cover?kitCrop(ctx,img,x,y,w,h,T.shadow):kitCover(ctx,img,x,y,w,h,T.shadow,center?'center':rightT?'right':'lefttop')):{x,y,w,h};
+  const dp=((po.dpan)||{})[size];
+  const topL=r=>{if(topLabel){const fs=Math.round(26*u*(((T.sizes||{})[size]||{}).label??100)/100*(size==='story'?1.25:1)),f=`600 ${fs}px Jost, Arial, sans-serif`;ctx.save();ctx.font=f;ctx.fillStyle=tone.muted;ctx.textAlign='left';if('letterSpacing' in ctx)ctx.letterSpacing=(fs*.12)+'px';ctx.fillText(topLabel,Math.round(64*u),Math.round(64*u+fs));ctx.restore()}return r};
+  const pic=(x,y,w,h)=>img?(drawn?(size==='landscape'?kitFitDrawn(ctx,img,x,y,w,h,dp,W,H):topL(kitBleedDrawn(ctx,img,W,H,y,h,dp))):hang&&b.cover?kitCrop(ctx,img,x,y,w,h,T.shadow):kitCover(ctx,img,x,y,w,h,T.shadow,center?'center':rightT?'right':'lefttop')):{x,y,w,h};
   if(size==='landscape'){ // picture on one side, hanging from the top (or standing on the bottom); text beside it
     const m=54,pw=Math.round(W*.44*cs),ph=H-2*m,px=rightT?m:W-m-pw,py=m; // the same margin on the three sides facing the edges
     const c=pic(px,py,pw,ph),tx=rightT?c.x+c.w+50:m,tw=rightT?W-m-tx:c.x-50-m,st={title:58*ts,sub:26,small:21,eye:18*lz};
