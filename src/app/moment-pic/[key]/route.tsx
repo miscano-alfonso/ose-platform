@@ -18,8 +18,10 @@ function jost(weight: number, italic: boolean) { // the TTF from Google Fonts, o
   })());
   return fonts.get(k)!;
 }
-type Sharp = typeof import("sharp");
-async function sharpLib(): Promise<Sharp | null> { try { return (await import("sharp")).default as unknown as Sharp; } catch { return null; } }
+// sharp comes with Next.js (image optimisation); typed loosely so its ESM/CJS shapes both work
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Sharp = (input?: any, opts?: any) => any;
+async function sharpLib(): Promise<Sharp | null> { try { const m = (await import("sharp")) as unknown as { default?: Sharp }; return m.default ?? (m as unknown as Sharp); } catch { return null; } }
 /** A picture as a PNG data address (cropped to w × h if given), or tinted one colour (for the logo on a light background). */
 async function png(url: string, o: { w?: number; h?: number; tint?: string } = {}): Promise<{ src: string; w: number; h: number } | null> {
   try {
