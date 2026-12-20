@@ -514,3 +514,6 @@
 #soc .kit-wrow>b{width:110px}
 #soc .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:900px){#soc .kit-rail{flex-basis:100%;position:static}#soc .kit-picgrid{grid-template-columns:repeat(2,minmax(0,1fr))!important}#soc .kit-stage{aspect-ratio:auto!important}}
+/* 20 Dec: field headings in the post steps in the accent colour (yellow on dark, navy on light), their notes stay muted */
+#soc .kit-main .field>label,#soc .kit-main .em-lbl,#soc .kit-where>b,#soc .kit-main .kit-po>span,#soc .kit-pfield>.hint{color:var(--brand);font-weight:600}
+#soc .kit-main .field>label .hint,#soc .kit-main .field>label .muted,#soc .kit-main .em-lbl .hint{color:var(--muted);font-weight:400}
