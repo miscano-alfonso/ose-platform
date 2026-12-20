@@ -1110,7 +1110,7 @@ app.addEventListener('click',async e=>{const t=e.target.closest&&e.target.closes
   if(t.dataset.msrcDel){if(t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent='Remove?';return}try{KIT.sources=(await api('socialsourcedel',{id:t.dataset.msrcDel})).sources;toast('Removed')}catch(err){toast(err.message)}socPaint();return}
   t.disabled=true;try{KIT.moments=Object.assign(KIT.moments||{},await api('socialmomentsettings',{pages:document.getElementById('msrcPages').value}));toast('Saved. Claude reads them at the next update.')}catch(err){toast(err.message)}t.disabled=false;socPaint()});
 app.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-mom-kind]');if(!t)return;KIT.momKind=t.dataset.momKind||'';socPaint()});
-function kbWhyMaybe(){const M=KIT.moments;if(KIT.whyTried||!KIT.ai||!M||!(M.items||[]).some(x=>!x.why&&bookById(x.bookId)))return;KIT.whyTried=true;
+function kbWhyMaybe(){const M=KIT.moments;if(KIT.whyTried||!KIT.ai||!M||!(M.items||[]).length||(M.whyV===2&&!(M.items||[]).some(x=>!x.why&&bookById(x.bookId))))return;KIT.whyTried=true;
   api('socialmomentwhy',{}).then(r=>{if(r&&r.added&&r.moments){KIT.moments=r.moments;socPaint()}}).catch(()=>{})}
 function kbMomItems(){kbWhyMaybe();const M=KIT.moments;return (M&&M.items||[]).filter(x=>bookById(x.bookId))}
 function kbMomBtn(){const n=kbMomItems().length;return `<button class="btn small kb-mombtn" type="button" data-kb-drawer aria-expanded="${!!SOC.drawer}">Upcoming moments${KIT.scanning?' <span class="spin"></span>':n?` <span class="kb-n">${n}</span>`:''}</button>`}

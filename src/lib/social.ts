@@ -45,10 +45,10 @@ export async function socialItems(): Promise<SocialItem[]> {
     const status: SocialItem["status"] = space.length ? "space" : next.length ? "next" : "full";
     const lead = (status === "space" ? space : status === "next" ? next : gs).find((g) => g.teacher) ?? gs[0];
     const p = page.get(slug);
-    const topics = (p?.topics ?? []).map((t) => plain(t.title)).filter(Boolean).slice(0, 4);
+    const topics = (p?.topics ?? []).map((t) => plain(t.title)).filter(Boolean).slice(0, 14); // all of them, so Moments can judge the link (20 Dec)
     const intro = plain(p?.intro ?? "");
     const summary = (intro ? intro.split(/(?<=[.!?])\s+/).slice(0, 3).join(" ") : `Live online ${lead.level} ${lead.subject} lessons for home-educated students, in small classes with a qualified subject specialist.`)
-      + (topics.length ? ` Topics include ${list(topics)}.` : "");
+      + (topics.length ? ` Topics include ${list(topics.slice(0, 4))}.` : "");
     const lessons = lead.lessons_per_week === 1 ? "1 lesson a week" : `${lead.lessons_per_week} lessons a week`;
     const DAYS = ["", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays"];
     const tg = status === "space" ? space : status === "next" ? next : gs;
@@ -544,7 +544,7 @@ Reply with ONLY the SVG, starting <svg and ending </svg>.`;
   return { svg, w: W, h: H };
 }
 export type Moment = { id: string; kind: string; date: string; title: string; opener: string; person: string; venue: string; city: string; starts: string; ends: string; url: string; bookId: string; addedAt?: string; why?: string };
-type Moments = { items: Moment[]; auto: boolean; emails: string[]; pages?: string[]; scannedAt?: string; lastAuto?: string; by?: string; dismissed?: string[] };
+type Moments = { items: Moment[]; auto: boolean; emails: string[]; pages?: string[]; whyV?: number; scannedAt?: string; lastAuto?: string; by?: string; dismissed?: string[] };
 const KINDS = ["fact", "birthday", "anniversary", "news", "exhibition", "event"];
 function cleanSuggestion(x: Record<string, unknown>, ids: string[]): Moment | null {
   const s = (k: string, n = 300) => String(x[k] ?? "").replace(/[\x00-\x1F]/g, " ").trim().slice(0, n);
@@ -632,6 +632,7 @@ async function scanSources(m: Moments): Promise<string> {
 }
 // 20 Dec: a short reason why each moment fits its course ("Links to the War Poetry topic"), so the team can judge the link at a glance
 async function momentsWhy(m: Moments, items?: SocialItem[]): Promise<number> {
+  if (m.whyV !== 2) { m.items.forEach((x) => { delete x.why; }); m.whyV = 2; } // reasons written before every topic was passed are written again, once
   const todo = m.items.filter((x) => !x.why && x.bookId).slice(0, 40); if (!todo.length) return 0;
   const c = await aiCfg(); if (!c.key) return 0;
   const all = items ?? await socialItems(); const by = new Map(all.map((x) => [x.id, x]));
@@ -651,7 +652,7 @@ async function momentsWhy(m: Moments, items?: SocialItem[]): Promise<number> {
 /** Reasons for the moments on the list that don't have one yet (once, when the Moments page or panel opens). */
 export async function explainMoments() {
   const m = await momentsLoad(); const n = await momentsWhy(m);
-  if (n) { const fresh = await momentsLoad(); for (const x of fresh.items) { const y = m.items.find((z) => z.id === x.id); if (y?.why && !x.why) x.why = y.why; } await momentsSave(fresh); }
+  if (n) { const fresh = await momentsLoad(); if (fresh.whyV !== 2) { fresh.items.forEach((x) => { delete x.why; }); fresh.whyV = 2; } for (const x of fresh.items) { const y = m.items.find((z) => z.id === x.id); if (y?.why && !x.why) x.why = y.why; } await momentsSave(fresh); }
   return { added: n, moments: await momentsForClient() };
 }
 const momentsLoad = async (): Promise<Moments> => ({ items: [], auto: true, emails: [], ...((await kvGet<Moments>("moments")) ?? {}) });
