@@ -543,7 +543,7 @@ Reply with ONLY the SVG, starting <svg and ending </svg>.`;
   if (svg.length > 400000) fail("That drawing was too big. Try a simpler description.", 502);
   return { svg, w: W, h: H };
 }
-export type Moment = { id: string; kind: string; date: string; title: string; opener: string; person: string; venue: string; city: string; starts: string; ends: string; url: string; bookId: string; addedAt?: string; why?: string };
+export type Moment = { id: string; kind: string; date: string; title: string; opener: string; person: string; venue: string; city: string; starts: string; ends: string; url: string; bookId: string; addedAt?: string; why?: string; pic?: string; picAt?: string; picTry?: string; picErr?: string };
 type Moments = { items: Moment[]; auto: boolean; emails: string[]; pages?: string[]; whyV?: number; dismissedItems?: Moment[]; scannedAt?: string; lastAuto?: string; by?: string; dismissed?: string[] };
 const KINDS = ["fact", "birthday", "anniversary", "news", "exhibition", "event"];
 function cleanSuggestion(x: Record<string, unknown>, ids: string[]): Moment | null {
@@ -688,7 +688,7 @@ async function momentsRecipients(m: Moments): Promise<string[]> {
 export async function momentsForClient() {
   const m = await kvGet<Moments>("moments"); if (!m) return null;
   const { dismissed, ...rest } = { ...({ items: [], auto: true, emails: [] } as Moments), ...m }; void dismissed;
-  return { ...rest, recipients: await momentsRecipients(m) };
+  return { ...rest, week: weekIds(rest as Moments), recipients: await momentsRecipients(m) };
 }
 export async function scanNow(by: string) { const [m, added] = await scanRun(by); const { dismissed, ...rest } = m; void dismissed; return { ...rest, recipients: await momentsRecipients(m), added: added.length }; }
 export async function momentSettings(b: Record<string, unknown>) {
@@ -820,6 +820,7 @@ export async function weeklyMaybe() {
 export async function socialBackground() {
   try { await runDue(2); } catch { /* next visit */ }
   try { await weeklyMaybe(); } catch { /* next visit */ }
+  try { await drawWeek(1); } catch { /* next visit */ }
 }
 export const getAiConfig = () => aiCfg();
 
@@ -839,4 +840,42 @@ export async function overviewSocial() {
   const next = (m?.items ?? []).filter((x) => (x.date || "9") >= today && titles.has(x.bookId)).sort((a, b) => (a.date || "9").localeCompare(b.date || "9")).slice(0, 4)
     .map((x) => ({ id: x.id, date: x.date, title: x.title, kind: x.kind, course: titles.get(x.bookId) ?? "" }));
   return { today, scheduled, byHand, next };
+}
+
+// ---------- 20 Dec: this week's post ideas, each with a picture drawn ahead as a Sketch Studio drawing (first drafts) ----------
+const londonDay = (plus = 0) => new Date(Date.now() + plus * 86400000).toLocaleDateString("en-CA", { timeZone: "Europe/London" });
+/** The moments for the week ahead (up to 6); if there are fewer than 4, the next fortnight's. */
+export function weekIds(m: Moments): string[] {
+  const today = londonDay(), d7 = londonDay(7), d14 = londonDay(14);
+  const up = (m.items ?? []).filter((x) => x.bookId && x.date && x.date >= today).sort((a, b) => a.date.localeCompare(b.date));
+  let L = up.filter((x) => x.date <= d7); if (L.length < 4) L = up.filter((x) => x.date <= d14).slice(0, Math.max(4, L.length));
+  return L.slice(0, 6).map((x) => x.id);
+}
+/** Draw the pictures still missing for the week's ideas, a few at a time (each takes a minute or two). */
+export async function drawWeek(max = 2, force = false): Promise<{ drawn: number; busy: number; left: number }> {
+  const c = await aiCfg(); if (!c.key) return { drawn: 0, busy: 0, left: 0 };
+  let m = await momentsLoad(); const ids = weekIds(m), now = Date.now();
+  const age = (x: Moment) => (x.picTry ? now - Date.parse(x.picTry) : Infinity);
+  const due = m.items.filter((x) => ids.includes(x.id) && !x.pic);
+  const busy = due.filter((x) => !x.picErr && age(x) < 12 * 60000).length;
+  const todo = due.filter((x) => (x.picErr ? force || age(x) > 6 * 3600000 : age(x) >= 12 * 60000)).slice(0, max);
+  if (!todo.length) return { drawn: 0, busy, left: due.length };
+  for (const x of todo) { x.picTry = new Date().toISOString(); delete x.picErr; }
+  await momentsSave(m);
+  const { studioDraft } = await import("./studio-auto");
+  const items = await socialItems(); const by = new Map(items.map((i) => [i.id, i]));
+  const res = await Promise.all(todo.map(async (x) => {
+    const it = by.get(x.bookId);
+    const what = [`Topic: ${x.person || x.title}`, "A picture for an OH-SO ED social media post (OH-SO ED is an online school for home-educated secondary students).",
+      `The post is about:\n${x.title}\n${x.opener}`, it ? `It is linked to the course ${it.title}.` : "", "Draw one object or a simple scene that sums this up. No words, letters or logos in the picture."].filter(Boolean).join("\n\n");
+    try { return { id: x.id, pic: await studioDraft(x.title, what, it?.subject || it?.title || ""), err: "" }; }
+    catch (e) { console.error("social: week picture failed", e); return { id: x.id, pic: "", err: e instanceof Error ? e.message : "The drawing failed." }; }
+  }));
+  m = await momentsLoad(); let drawn = 0;
+  for (const r of res) {
+    const x = m.items.find((y) => y.id === r.id); if (!x) continue;
+    if (r.pic) { x.pic = r.pic; x.picAt = new Date().toISOString(); delete x.picErr; drawn++; } else x.picErr = r.err.slice(0, 200);
+  }
+  await momentsSave(m);
+  return { drawn, busy, left: m.items.filter((x) => ids.includes(x.id) && !x.pic).length };
 }

@@ -463,3 +463,11 @@
 
 /* 20 Dec: post kit autosave note */
 #soc .kit-saved{gap:6px 14px;margin:-6px 0 10px;align-items:baseline}
+
+/* 20 Dec: this week's post ideas */
+#soc .kit-weekhead{display:flex;justify-content:space-between;align-items:center;gap:10px 16px;flex-wrap:wrap;margin-top:6px}
+#soc .mc-pic.mc-draw img{width:100%;height:100%;border-radius:0;box-shadow:none;object-fit:cover}
+#soc .mc-wait{font-size:14px;color:#fff;display:inline-flex;align-items:center;gap:8px}
+#soc .kit-courses{margin:26px 0 8px}
+#soc .kit-courses>summary{cursor:pointer;list-style:revert}
+#soc .kit-courses>summary .em-h{display:inline;margin:0}
