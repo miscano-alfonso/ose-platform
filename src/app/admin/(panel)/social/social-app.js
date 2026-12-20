@@ -710,7 +710,8 @@ async function kitRender(b,size,tpl,po){
   if(size==='landscape'){ // picture on one side, hanging from the top (or standing on the bottom); text beside it
     const m=54,pw=Math.round(W*.44*cs),ph=H-2*m,px=rightT?m:W-m-pw,py=m; // the same margin on the three sides facing the edges
     const mg=M; // 20 Dec: one margin for the words, label and logo in every size
-    const c=pic(px,py,pw,ph),tx=rightT?c.x+c.w+50:mg,tw=rightT?W-mg-tx:c.x-50-mg,st={title:58*ts,sub:26,small:21,eye:18*lz};
+    const c=pic(px,py,pw,ph),tz=drawn?(Number(((po.tsz)||{})[size])||100)/100:1;let tx=rightT?c.x+c.w+50:mg,tw=rightT?W-mg-tx:c.x-50-mg;const st={title:58*ts,sub:26,small:21,eye:18*lz};
+    if(tz>1){tw=Math.min(W-2*mg,Math.round(tw*(1+(tz-1)*2.2)));if(rightT)tx=W-mg-tw} // 20 Dec: a bigger Text size widens the words' column, over the drawing if need be
     const logoTop=bot?mg:H-mg-LHH,ty=bot?mg+LHH+34:mg;
     const res=bot?kitText(ctx,b,{w:tw,h:H-mg-ty},st,tone,T):kitFit(ctx,b,tw,logoTop-30-ty,logoL?0:tw-LW-30,H-mg-ty,st,tone,T);
     if(res)kitDT(ctx,res,rightT?tx:tx,ty,false);
