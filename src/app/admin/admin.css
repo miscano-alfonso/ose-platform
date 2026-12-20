@@ -2401,12 +2401,12 @@ html:has(.adm[data-theme=dark]),html:has(.adm[data-theme=dark]) body{background:
 .adm .brand-prev.brand-prev-light .muted{color:#5b6178}
 
 /* 20 Dec: the Marketing overview (Marketing and Social combined) */
-.adm .mw-new{background:var(--brand-accent);border-color:var(--brand-accent);color:#1e2828}
-.adm .mw-new .mw-nt{font:600 28px/1.1 "Jost",sans-serif;color:#1e2828}.adm .mw-new .h{color:#1e2828}
+.adm .mw-new{background:var(--pop,#e9f56a);border-color:var(--pop,#e9f56a);color:var(--pop-ink,#0d0f1c)}
+.adm .mw-new .mw-nt{font:600 28px/1.1 "Jost",sans-serif;color:var(--pop-ink,#0d0f1c)}.adm .mw-new .h{color:var(--pop-ink,#0d0f1c)}
 .adm .tile.mw-strong{border:2px solid var(--accent)}
 .adm .tile .go{font-size:14px;font-weight:600;color:var(--accent);margin-top:4px}
 .adm .mw-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
-.adm .mw-pill{padding:3px 12px;border-radius:999px;background:var(--brand-accent);color:#1e2828;font-size:13px;font-weight:600}
+.adm .mw-pill{padding:3px 12px;border-radius:999px;background:var(--pop,#e9f56a);color:var(--pop-ink,#0d0f1c);font-size:13px;font-weight:600}
 .adm .mw-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
 .adm .mw-card{display:flex;flex-direction:column;gap:8px;background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:12px;min-width:0}
 .adm .mw-pic{position:relative;aspect-ratio:4/3;border-radius:8px;overflow:hidden}
