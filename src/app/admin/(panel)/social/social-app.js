@@ -690,24 +690,25 @@ async function kitRender(b,size,tpl,po){
   const icon=po.corner==='icon'&&!!kitIconI,IW=LHH*1.25,mark=(right,bottom)=>{if(!LH)return;if(icon)ctx.drawImage(kitIconI,right-IW,bottom-IW,IW,IW);else kitLogo(ctx,right,bottom,LH,rgb,T.logo,tone.ink)};
   const logo=yb=>mark(logoL?M+(icon?IW:LW):W-M,yb);
   const dp=((po.dpan)||{})[size];
-  const topL=r=>{if(topLabel){const fs=Math.round(34*u*(((T.sizes||{})[size]||{}).label??100)/100*(size==='story'?1.25:1)),f=`600 ${fs}px Jost, Arial, sans-serif`;ctx.save();ctx.font=f;ctx.fillStyle=tone.muted;ctx.textAlign='left';if('letterSpacing' in ctx)ctx.letterSpacing=(fs*.12)+'px';ctx.fillText(topLabel,Math.round(64*u),Math.round(64*u+fs));ctx.restore()}return r};
+  const topL=r=>{if(topLabel){const fs=Math.round(34*u*(((T.sizes||{})[size]||{}).label??100)/100*(size==='story'?1.25:1)),f=`600 ${fs}px Jost, Arial, sans-serif`;ctx.save();ctx.font=f;ctx.fillStyle=tone.muted;ctx.textAlign='left';if('letterSpacing' in ctx)ctx.letterSpacing=(fs*.12)+'px';ctx.fillText(topLabel,M,Math.round(M+fs*.74));ctx.restore()}return r};
   const pic=(x,y,w,h)=>img?(drawn?(size==='landscape'?kitFitDrawn(ctx,img,x,y,w,h,dp,W,H):topL(kitBleedDrawn(ctx,img,W,H,y,h,dp))):hang&&b.cover?kitCrop(ctx,img,x,y,w,h,T.shadow):kitCover(ctx,img,x,y,w,h,T.shadow,center?'center':rightT?'right':'lefttop')):{x,y,w,h};
   // 20 Dec: words where you choose them (a corner, or the middle on the left or right), over the drawing, inside the margins and clear of the logo
   const tpos=drawn&&img?String(((po.tpos)||{})[size]||''):'';
-  if(/^(top|middle|bottom)-(left|right)$/.test(tpos)){const [vp,hp]=tpos.split('-'),mg=Math.round((size==='landscape'?60:84)*u);
+  if(/^(top|middle|bottom)-(left|right)$/.test(tpos)){const [vp,hp]=tpos.split('-'),mg=M;
     kitBleedDrawn(ctx,img,W,H,0,(H-mg)/1.2,dp);
     const TT=Object.assign({},T,{eyebrow:eyeOn}),S2=size==='landscape'?{title:58*ts,sub:26,small:21,eye:27*lz}:Object.assign({},S,{eye:S.eye*1.6}),tw=W*(size==='landscape'?.5:.66);
     const res=kitText(ctx,b,{w:tw,h:H*(size==='landscape'?.6:.42)},S2,tone,TT),rh=res?res.h:0,lift=vp==='bottom'&&LH?LHH+Math.round(72*u):0; // above the logo's line, whichever side the logo is on
     const ty=vp==='top'?mg:vp==='middle'?Math.round((H-rh)/2):H-mg-rh-lift;
     if(res)kitDrawText(ctx,res,hp==='right'?W-mg:mg,ty,hp==='right'?'right':false);
-    mark(logoL?mg+(icon?IW:LW):W-mg,H-mg);return cv}
+    mark(logoL?mg+(icon?IW:LW):W-mg,H-mg+8*u);return cv}
   if(size==='landscape'){ // picture on one side, hanging from the top (or standing on the bottom); text beside it
     const m=54,pw=Math.round(W*.44*cs),ph=H-2*m,px=rightT?m:W-m-pw,py=m; // the same margin on the three sides facing the edges
-    const c=pic(px,py,pw,ph),tx=rightT?c.x+c.w+50:m,tw=rightT?W-m-tx:c.x-50-m,st={title:58*ts,sub:26,small:21,eye:18*lz};
-    const logoTop=bot?m:H-m-LHH,ty=bot?m+LHH+34:m+6;
-    const res=bot?kitText(ctx,b,{w:tw,h:H-m-ty},st,tone,T):kitFit(ctx,b,tw,logoTop-30-ty,logoL?0:tw-LW-30,H-m-ty,st,tone,T);
+    const mg=M; // 20 Dec: one margin for the words, label and logo in every size
+    const c=pic(px,py,pw,ph),tx=rightT?c.x+c.w+50:mg,tw=rightT?W-mg-tx:c.x-50-mg,st={title:58*ts,sub:26,small:21,eye:18*lz};
+    const logoTop=bot?mg:H-mg-LHH,ty=bot?mg+LHH+34:mg;
+    const res=bot?kitText(ctx,b,{w:tw,h:H-mg-ty},st,tone,T):kitFit(ctx,b,tw,logoTop-30-ty,logoL?0:tw-LW-30,H-mg-ty,st,tone,T);
     if(res)kitDrawText(ctx,res,rightT?tx:tx,ty,false);
-    mark(rightT?W-m:m+(icon?IW:LW),bot?m+LHH:H-m); // 20 Dec: always in the corner on the words' side, never floating
+    mark(rightT?W-mg:mg+(icon?IW:LW),bot?mg+LHH:H-mg+8*u); // 20 Dec: always in the corner on the words' side, on the same margin
     return cv}
   // square, portrait and story: the picture hangs from the top with the text below, or stands on the bottom with the text above
   const pw=W-2*M,ph=Math.round(H*(size==='story'?.5:size==='portrait'?.44:.4)*cs);
