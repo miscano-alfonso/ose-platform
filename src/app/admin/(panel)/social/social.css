@@ -476,3 +476,5 @@
 #soc .kit-zrow{display:flex;align-items:center;gap:8px}
 #soc .kit-zrow input{width:110px}
 #soc .kit-pic img[data-kit-pic]{touch-action:none}
+
+#soc .kit-zrow select{font:inherit;font-size:14px;padding:3px 6px;max-width:170px}

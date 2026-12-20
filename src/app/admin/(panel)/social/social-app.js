@@ -547,7 +547,7 @@ function kitBleedDrawn(ctx,img,W,H,y,h,dp){const t=kitTrim(img),top=Math.round(W
   const sW=W*1.02/t.sw,base=Math.min(sW,(cap-top)/t.sh),tall=Math.min((foot-top)/t.sh,sW*1.9,W*.94/Math.max(1,t.ssw)),s=Math.max(base,tall)*z,dw=t.sw*s,dh=t.sh*s;
   let dx=W/2-(t.scx-t.sx)*s;dx=dw>=W?Math.min(0,Math.max(W-dw,dx)):(W-dw)/2;let dy=Math.max(top,foot-dh);if(dp){dx+=(dp[0]||0)*W;dy+=(dp[1]||0)*H}
   ctx.drawImage(img,t.sx,t.sy,t.sw,t.sh,dx,dy,dw,dh);return {x:0,y,w:W,h}} // 20 Dec: the layout keeps its own box, so the words go where they always do
-function kitFitDrawn(ctx,img,x,y,w,h,dp,W,H){const t=kitTrim(img),z=(dp&&dp[2]||100)/100,s=Math.min(w/t.sw,h/t.sh)*z,cw=Math.round(t.sw*s),ch=Math.round(t.sh*s);let cx=Math.round(x+(w-cw)/2),cy=Math.round(y+(h-ch)/2);if(dp){cx+=(dp[0]||0)*W;cy+=(dp[1]||0)*H}ctx.drawImage(img,t.sx,t.sy,t.sw,t.sh,cx,cy,cw,ch);return {x:cx,y:cy,w:cw,h:ch}}
+function kitFitDrawn(ctx,img,x,y,w,h,dp,W,H){const t=kitTrim(img),z=(dp&&dp[2]||100)/100,s=Math.min(w/t.sw,h/t.sh)*z,cw=Math.round(t.sw*s),ch=Math.round(t.sh*s);let cx=Math.round(x+(w-cw)/2),cy=Math.round(y+(h-ch)/2);if(dp){cx+=(dp[0]||0)*W;cy+=(dp[1]||0)*H}ctx.drawImage(img,t.sx,t.sy,t.sw,t.sh,cx,cy,cw,ch);return {x,y,w,h}} // 20 Dec: the layout keeps its own box, so zooming never pushes the words or logo out of the margins
 function kitCover(ctx,img,x,y,w,h,shadow,align){const s=Math.min(w/img.naturalWidth,h/img.naturalHeight),cw=Math.round(img.naturalWidth*s),ch=Math.round(img.naturalHeight*s),cx=Math.round(align==='left'||align==='lefttop'?x:align==='right'?x+w-cw:x+(w-cw)/2),cy=Math.round(align==='lefttop'?y:y+(h-ch)/2);
   if(shadow){ctx.save();ctx.shadowColor='rgba(0,0,0,.28)';ctx.shadowBlur=Math.round(cw*.08);ctx.shadowOffsetY=Math.round(cw*.035);ctx.fillStyle='#fff';ctx.fillRect(cx,cy,cw,ch);ctx.restore()}ctx.drawImage(img,cx,cy,cw,ch);return {x:cx,y:cy,w:cw,h:ch}}
 let kitLogoI=null,kitIconI=null,kitLogoDarkI=null;
@@ -670,7 +670,7 @@ async function kitRender(b,size,tpl,po){
   const drawn=!po.src&&!!ov; // 20 Dec: a Sketch Studio drawing (not a photo)
   const T=Object.assign({},KIT_TPL_DEF,tpl||kitSaved());
   // 20 Dec: with a drawing, no "Taught by", and the small label goes to the top left (on the link card it stays with the title)
-  const topLabel=drawn&&T.eyebrow&&size!=='landscape'?String(b.eyebrow!=null?b.eyebrow:kitEyebrow(b)).toUpperCase().trim():'';if(drawn){T.partner=false;if(size!=='landscape')T.eyebrow=false}
+  const topLabel=drawn&&T.eyebrow&&size!=='landscape'?String(b.eyebrow!=null?b.eyebrow:kitEyebrow(b)).toUpperCase().trim():'';const eyeOn=T.eyebrow;if(drawn){T.partner=false;if(size!=='landscape')T.eyebrow=false}
   if(po.corner==='none')T.logo='none';else if((po.corner==='logo'||po.corner==='icon')&&T.logo==='none')T.logo='auto';if(po.lcol)T.logo=po.lcol;
   if(po.cpos==='bl'||po.cpos==='tl')T.logoSide='left';else if(po.cpos==='br'||po.cpos==='tr')T.logoSide='right';
   const Z=KIT_SIZES[size],W=Z.w,H=Z.h,cv=document.createElement('canvas');cv.width=W;cv.height=H;const ctx=cv.getContext('2d');
@@ -690,8 +690,17 @@ async function kitRender(b,size,tpl,po){
   const icon=po.corner==='icon'&&!!kitIconI,IW=LHH*1.25,mark=(right,bottom)=>{if(!LH)return;if(icon)ctx.drawImage(kitIconI,right-IW,bottom-IW,IW,IW);else kitLogo(ctx,right,bottom,LH,rgb,T.logo,tone.ink)};
   const logo=yb=>mark(logoL?M+(icon?IW:LW):W-M,yb);
   const dp=((po.dpan)||{})[size];
-  const topL=r=>{if(topLabel){const fs=Math.round(26*u*(((T.sizes||{})[size]||{}).label??100)/100*(size==='story'?1.25:1)),f=`600 ${fs}px Jost, Arial, sans-serif`;ctx.save();ctx.font=f;ctx.fillStyle=tone.muted;ctx.textAlign='left';if('letterSpacing' in ctx)ctx.letterSpacing=(fs*.12)+'px';ctx.fillText(topLabel,Math.round(64*u),Math.round(64*u+fs));ctx.restore()}return r};
+  const topL=r=>{if(topLabel){const fs=Math.round(34*u*(((T.sizes||{})[size]||{}).label??100)/100*(size==='story'?1.25:1)),f=`600 ${fs}px Jost, Arial, sans-serif`;ctx.save();ctx.font=f;ctx.fillStyle=tone.muted;ctx.textAlign='left';if('letterSpacing' in ctx)ctx.letterSpacing=(fs*.12)+'px';ctx.fillText(topLabel,Math.round(64*u),Math.round(64*u+fs));ctx.restore()}return r};
   const pic=(x,y,w,h)=>img?(drawn?(size==='landscape'?kitFitDrawn(ctx,img,x,y,w,h,dp,W,H):topL(kitBleedDrawn(ctx,img,W,H,y,h,dp))):hang&&b.cover?kitCrop(ctx,img,x,y,w,h,T.shadow):kitCover(ctx,img,x,y,w,h,T.shadow,center?'center':rightT?'right':'lefttop')):{x,y,w,h};
+  // 20 Dec: words where you choose them (a corner, or the middle on the left or right), over the drawing, inside the margins and clear of the logo
+  const tpos=drawn&&img?String(((po.tpos)||{})[size]||''):'';
+  if(/^(top|middle|bottom)-(left|right)$/.test(tpos)){const [vp,hp]=tpos.split('-'),mg=Math.round((size==='landscape'?60:84)*u);
+    kitBleedDrawn(ctx,img,W,H,0,(H-mg)/1.2,dp);
+    const TT=Object.assign({},T,{eyebrow:eyeOn}),S2=size==='landscape'?{title:58*ts,sub:26,small:21,eye:24*lz}:Object.assign({},S,{eye:S.eye*1.35}),tw=W*(size==='landscape'?.5:.66);
+    const res=kitText(ctx,b,{w:tw,h:H*(size==='landscape'?.6:.42)},S2,tone,TT),rh=res?res.h:0,lift=vp==='bottom'&&LH&&(hp==='left')===logoL?LHH+Math.round(36*u):0;
+    const ty=vp==='top'?mg:vp==='middle'?Math.round((H-rh)/2):H-mg-rh-lift;
+    if(res)kitDrawText(ctx,res,hp==='right'?W-mg:mg,ty,hp==='right'?'right':false);
+    mark(logoL?mg+(icon?IW:LW):W-mg,H-mg);return cv}
   if(size==='landscape'){ // picture on one side, hanging from the top (or standing on the bottom); text beside it
     const m=54,pw=Math.round(W*.44*cs),ph=H-2*m,px=rightT?m:W-m-pw,py=m; // the same margin on the three sides facing the edges
     const c=pic(px,py,pw,ph),tx=rightT?c.x+c.w+50:m,tw=rightT?W-m-tx:c.x-50-m,st={title:58*ts,sub:26,small:21,eye:18*lz};
@@ -790,6 +799,7 @@ async function kitPics(b){for(const k of Object.keys(KIT_SIZES)){if(KIT.book!==b
 function kitDp(b,k){const v=((kitPo(b.id).dpan)||{})[k];return Array.isArray(v)?v:[0,0,100]}
 function kitSetDp(b,k,v){const all=Object.assign({},kitPo(b.id).dpan||{});if(v)all[k]=v;else delete all[k];kitSetPo(b.id,{dpan:Object.keys(all).length?all:''})}
 const kitPicBusy={};async function kitPic1(b,k){if(kitPicBusy[k]){kitPicBusy[k]=2;return}kitPicBusy[k]=1;try{const cv=await kitRender(b,k);KIT.pics[b.id+'/'+k]=cv.toDataURL('image/jpeg',.9);const el=document.querySelector(`[data-kit-pic="${k}"]`);if(el)el.src=KIT.pics[b.id+'/'+k]}catch(_){}const again=kitPicBusy[k]===2;kitPicBusy[k]=0;if(again)kitPic1(b,k);else kitPvPaint()}
+app.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.kitTp;if(!k)return;const b=bookById(KIT.book);if(!b)return;const all=Object.assign({},kitPo(b.id).tpos||{});if(e.target.value)all[k]=e.target.value;else delete all[k];kitSetPo(b.id,{tpos:Object.keys(all).length?all:''});kitPic1(b,k)});
 app.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.kitZ;if(!k)return;const b=bookById(KIT.book);if(!b)return;const d=kitDp(b,k);kitSetDp(b,k,[d[0],d[1],+e.target.value]);kitPic1(b,k)});
 app.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-kit-zr]');if(!t)return;const b=bookById(KIT.book);if(!b)return;const k=t.dataset.kitZr;kitSetDp(b,k,null);const r=document.querySelector(`[data-kit-z="${k}"]`);if(r)r.value=100;kitPic1(b,k)});
 let kitDrag=null;
@@ -856,7 +866,7 @@ function kitBookView(){
   if(!KIT.drafts[b.id]){KIT.drafts[b.id]={};KIT_PL.forEach(p=>KIT.drafts[b.id][p.k]=kitBuild(b,p.k))}
   const ED=(KIT.edited||{})[b.id]||{};
   const D=KIT.drafts[b.id];
-  const pics=Object.entries(KIT_SIZES).map(([k,z])=>`<figure class="kit-pic"><div class="kit-picbox" style="aspect-ratio:${z.w}/${z.h}"><img data-kit-pic="${k}" alt="${esc(z.n)} picture for ${esc(b.title)}" src="${KIT.pics[b.id+'/'+k]||''}"></div><figcaption><b>${z.n}</b> <span>${z.w} × ${z.h}</span></figcaption>${!kitPo(b.id).src&&kitDrawn(b.id)?`<div class="kit-zrow"><span class="hint">Zoom</span><input type="range" min="60" max="220" value="${kitDp(b,k)[2]}" data-kit-z="${k}" aria-label="Zoom the drawing in the ${esc(z.n)}"><button class="linkbtn" type="button" data-kit-zr="${k}">Reset</button></div>`:''}<button class="btn small" type="button" data-kit-dl="${k}">Download</button></figure>`).join('');
+  const pics=Object.entries(KIT_SIZES).map(([k,z])=>`<figure class="kit-pic"><div class="kit-picbox" style="aspect-ratio:${z.w}/${z.h}"><img data-kit-pic="${k}" alt="${esc(z.n)} picture for ${esc(b.title)}" src="${KIT.pics[b.id+'/'+k]||''}"></div><figcaption><b>${z.n}</b> <span>${z.w} × ${z.h}</span></figcaption>${!kitPo(b.id).src&&kitDrawn(b.id)?`<div class="kit-zrow"><span class="hint">Zoom</span><input type="range" min="60" max="220" value="${kitDp(b,k)[2]}" data-kit-z="${k}" aria-label="Zoom the drawing in the ${esc(z.n)}"><button class="linkbtn" type="button" data-kit-zr="${k}">Reset</button></div><label class="kit-zrow"><span class="hint">Text</span><select data-kit-tp="${k}" aria-label="Where the words go in the ${esc(z.n)}">${[['','As in the template'],['top-left','Top left'],['top-right','Top right'],['middle-left','Middle, left'],['middle-right','Middle, right'],['bottom-left','Bottom left'],['bottom-right','Bottom right']].map(([v,l])=>`<option value="${v}"${(((kitPo(b.id).tpos)||{})[k]||'')===v?' selected':''}>${l}</option>`).join('')}</select></label>`:''}<button class="btn small" type="button" data-kit-dl="${k}">Download</button></figure>`).join('');
   const many=kbBooks(b,kbB(b)).length>1;
   KIT.open=KIT.open||{instagram:true};KIT.inc=KIT.inc||{};
   const M=kitMaster(),Mn=kitPl(M).n;
