@@ -3,8 +3,9 @@ import { cache } from "react";
 import { withSchool } from "./db";
 
 // Logo and browser-tab icon (Admin → Website). Not set → the built-in files.
-export type BrandKind = "logo" | "icon";
-export const DEFAULT_SRC: Record<BrandKind, string> = { logo: "/ose-logo.svg", icon: "/ose-icon.png?v=3" };   // the OH-SO ED roundel
+// 20 Dec (Social upgrade §2): "logo_dark", an optional logo for light backgrounds (social pictures with "Your uploaded logos")
+export type BrandKind = "logo" | "icon" | "logo_dark";
+export const DEFAULT_SRC: Record<BrandKind, string> = { logo: "/ose-logo.svg", icon: "/ose-icon.png?v=3", logo_dark: "" };   // the OH-SO ED roundel
 export const BRAND_TYPES = ["image/png", "image/jpeg", "image/webp", "image/svg+xml"];
 
 /** Image URLs for the page, with a version so a new upload shows straight away. */
@@ -19,9 +20,10 @@ export const brandSrc = cache(async (): Promise<Record<BrandKind, string> & { cu
     return {
       logo: v.logo ? `/brand/logo?v=${v.logo}` : demo ? "/osedtech/demo-academy-logo.svg" : (await other()) ? "/osedtech/icon.svg" : DEFAULT_SRC.logo,
       icon: v.icon ? `/brand/icon?v=${v.icon}` : demo ? "/osedtech/demo-academy-icon.svg" : (await other()) ? "/osedtech/icon.svg" : DEFAULT_SRC.icon,
-      custom: { logo: !!v.logo, icon: !!v.icon },
+      logo_dark: v.logo_dark ? `/brand/logo_dark?v=${v.logo_dark}` : "",
+      custom: { logo: !!v.logo, icon: !!v.icon, logo_dark: !!v.logo_dark },
     };
-  } catch { return { ...DEFAULT_SRC, custom: { logo: false, icon: false } }; }
+  } catch { return { ...DEFAULT_SRC, custom: { logo: false, icon: false, logo_dark: false } }; }
 });
 
 /** Whether emails may show a logo for the current school: its own uploaded logo, or OH-SO ED's built-in one on

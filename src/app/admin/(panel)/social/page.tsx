@@ -31,5 +31,5 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
   const [items, base, brand, allTerms] = await Promise.all([socialItems(), siteBase(origin), brandSrc(), getTerms().catch(() => [])]);
   const today = new Date().toISOString().slice(0, 10);
   const terms = allTerms.filter((t) => t.ends_on >= today).slice(0, 4).map((t) => ({ name: `${t.name} ${t.year_label}`, starts: t.starts_on, ends: t.ends_on, breakStart: t.break_start, breakEnd: t.break_end }));
-  return <SocialApp boot={{ items, base, logo: brand.logo, icon: brand.icon, terms }} />;
+  return <SocialApp boot={{ items, base, logo: brand.logo, icon: brand.icon, logoDark: brand.logo_dark, terms }} />;
 }

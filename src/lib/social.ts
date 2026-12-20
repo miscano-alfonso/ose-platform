@@ -400,13 +400,34 @@ export const deletePlan = (id: string) => withSchool((q) => q(`delete from socia
 export async function getTemplate() { return kvGet<Record<string, unknown>>("template"); }
 export async function saveTemplate(inp: Record<string, unknown>) {
   const t: Record<string, unknown> = {};
-  const en: Record<string, string[]> = { bg: ["book", "custom"], tone: ["auto", "dark", "light"], coverAlign: ["left", "center"], textAlign: ["top", "middle"], logo: ["auto", "white", "black", "brand", "none"], pos: ["top", "bottom"], side: ["left", "right"], logoSide: ["right", "left"] };
+  const en: Record<string, string[]> = { bg: ["book", "custom"], tone: ["auto", "dark", "light"], coverAlign: ["left", "center"], textAlign: ["top", "middle"], logo: ["auto", "white", "black", "brand", "uploaded", "none"], pos: ["top", "bottom"], side: ["left", "right"], logoSide: ["right", "left"] };
   for (const [k, ok] of Object.entries(en)) t[k] = ok.includes(String(inp[k])) ? inp[k] : ok[0];
   t.bgColor = /^#[0-9a-f]{6}$/i.test(String(inp.bgColor ?? "")) ? inp.bgColor : "#F3F4FA";
   for (const [k, lo, hi] of [["coverSize", 80, 115], ["titleSize", 70, 150], ["logoSize", 70, 180], ["v", 0, 9]] as const) t[k] = Math.max(lo, Math.min(hi, Math.round(Number(inp[k] ?? 100)) || 100));
   for (const k of ["shadow", "eyebrow", "subtitle", "partner", "url"]) t[k] = !!inp[k] && inp[k] !== "false";
   t.hang = inp.hang === undefined ? true : !!inp.hang && inp.hang !== "false";
   t.urlText = String(inp.urlText ?? "").replace(/[\x00-\x1F]/g, "").trim().slice(0, 60);
+  // 20 Dec (Social upgrade §1, §3): sizes for each format, and the "Title on the picture" template
+  const FMTS = ["square", "portrait", "story", "landscape"];
+  const num = (v: unknown, lo: number, hi: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : undefined; };
+  const sizes = (raw: unknown, keys: [string, number, number][]) => {
+    if (!raw || typeof raw !== "object") return null;
+    const out: Record<string, Record<string, number>> = {};
+    for (const f of FMTS) { const r = (raw as Record<string, Record<string, unknown>>)[f]; if (!r || typeof r !== "object") continue;
+      const o: Record<string, number> = {}; for (const [k, lo, hi] of keys) { const n = num(r[k], lo, hi); if (n !== undefined) o[k] = n; } if (Object.keys(o).length) out[f] = o; }
+    return Object.keys(out).length ? out : null;
+  };
+  t.sizes = sizes(inp.sizes, [["pic", 60, 140], ["title", 40, 400], ["label", 40, 400], ["slide", 40, 400]]);
+  const ov = inp.over && typeof inp.over === "object" ? (inp.over as Record<string, unknown>) : null;
+  if (ov) {
+    const oen: Record<string, string[]> = { pos: ["bottom", "top"], align: ["auto", "left", "center", "right"], shade: ["soft", "strong", "none"], corner: ["logo", "icon", "none"], cpos: ["br", "bl", "tr", "tl"], logo: ["white", "auto", "black", "brand", "uploaded"] };
+    const o: Record<string, unknown> = {};
+    for (const [k, ok] of Object.entries(oen)) o[k] = ok.includes(String(ov[k])) ? ov[k] : ok[0];
+    for (const k of ["eyebrow", "subtitle"]) o[k] = ov[k] === undefined ? true : !!ov[k] && ov[k] !== "false";
+    o.logoSize = num(ov.logoSize, 70, 180) ?? 100;
+    o.sizes = sizes(ov.sizes, [["title", 40, 300], ["label", 40, 300], ["sub", 40, 300]]);
+    t.over = o;
+  } else t.over = null;
   await kvSet("template", t);
   return t;
 }

@@ -2396,3 +2396,6 @@ html:has(.adm[data-theme=dark]),html:has(.adm[data-theme=dark]) body{background:
 .adm .st-swap > summary::-webkit-details-marker { display: none; }
 .adm .st-swap-f { display: grid; gap: 8px; margin-top: 8px; padding: 10px; border-radius: 10px; background: var(--soft); min-width: 0; }
 .adm .st-swap-f select { width: 100%; max-width: 360px; min-width: 0; }
+/* 20 Dec: the logo for light backgrounds shows on white */
+.adm .brand-prev.brand-prev-light{background:#fff;border:1px solid var(--line)}
+.adm .brand-prev.brand-prev-light .muted{color:#5b6178}

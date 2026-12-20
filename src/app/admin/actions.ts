@@ -1258,26 +1258,26 @@ export async function deleteHubLinkAction(f: FormData): Promise<void> {
 // ---- Logo and browser icon ----
 export async function saveBrandAction(f: FormData): Promise<void> {
   const me = await requireStaff();
-  const kind = str(f, "kind", 10) === "icon" ? "icon" : "logo";
+  const kr = str(f, "kind", 10), kind = kr === "icon" ? "icon" : kr === "logo_dark" ? "logo_dark" : "logo";
   const back = (k: "ok" | "err", m: string) => redirect(`/admin/website?${k}=${encodeURIComponent(m)}#brand`);
   const file = f.get("file");
   if (!(file instanceof File) || file.size === 0) back("err", "Choose an image file first.");
   const fl = file as File;
-  const max = kind === "logo" ? 1024 * 1024 : 512 * 1024;
-  if (fl.size > max) back("err", `The ${kind === "logo" ? "logo must be under 1 MB" : "icon must be under 512 KB"}.`);
+  const max = kind === "icon" ? 512 * 1024 : 1024 * 1024;
+  if (fl.size > max) back("err", `The ${kind === "icon" ? "icon must be under 512 KB" : "logo must be under 1 MB"}.`);
   const data = Buffer.from(await fl.arrayBuffer());
   const mime = sniff(data);
   if (!mime || !BRAND_TYPES.includes(mime)) back("err", "That file isn't a PNG, SVG, WebP or JPG image.");
   await saveBrandAsset(me.id, kind, { mime: mime!, data });
   revalidatePath("/", "layout");
-  back("ok", kind === "logo" ? "New logo saved. It's on the website and admin now." : "New browser icon saved. Browsers can take a few minutes to show it.");
+  back("ok", kind === "logo" ? "New logo saved. It's on the website and admin now." : kind === "logo_dark" ? "Logo for light backgrounds saved. Social pictures use it with “Your uploaded logos”." : "New browser icon saved. Browsers can take a few minutes to show it.");
 }
 export async function resetBrandAction(f: FormData): Promise<void> {
   const me = await requireStaff();
-  const kind = str(f, "kind", 10) === "icon" ? "icon" : "logo";
+  const kr = str(f, "kind", 10), kind = kr === "icon" ? "icon" : kr === "logo_dark" ? "logo_dark" : "logo";
   await saveBrandAsset(me.id, kind, null);
   revalidatePath("/", "layout");
-  redirect(`/admin/website?ok=${encodeURIComponent(kind === "logo" ? "Back to the original logo." : "Back to the original icon.")}#brand`);
+  redirect(`/admin/website?ok=${encodeURIComponent(kind === "logo" ? "Back to the original logo." : kind === "logo_dark" ? "Logo for light backgrounds removed." : "Back to the original icon.")}#brand`);
 }
 
 // ---- Jobs ----

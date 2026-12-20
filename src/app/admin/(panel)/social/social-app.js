@@ -165,15 +165,15 @@ function kitPicTools(b){const P=kitPo(b.id),mode=P.mode||'cover',ov=kitDrawn(b.i
   <div class="so-row kit-src"><span class="hint">Picture: ${now}</span><button class="btn small" type="button" data-kpo-act="paste">Paste a picture</button><label class="btn small kit-up">Upload a picture<input type="file" data-kpo-file accept="image/jpeg,image/png,image/webp" hidden></label><button class="btn small${G?' solid':''}" type="button" data-kpo-act="sugg">${G?'Hide suggestions':'Suggest pictures'}</button><button class="btn small${S?' solid':''}" type="button" data-studio-act="open" data-where="kit">${ov?'Choose another drawing':'Use a Sketch Studio drawing'}</button><button class="btn small" type="button" data-studio-act="draw" data-where="kit" title="Sketch Studio draws a picture from this post's details, its draft and the link for more details">Draw one in Sketch Studio</button>${P.src||ov?`<button class="linkbtn" type="button" data-studio-act="reset" data-where="kit">Back to ${esc(usual)}</button>`:''}</div>
   ${P.credit?`<p class="hint kit-credit">Credit to add to the post: ${esc(P.credit)} <button class="linkbtn" type="button" data-kpo-act="credit">Copy</button></p>`:''}
   ${S?studioPanel(S,'kit'):''}${G?kitSuggPanel(G):''}
-  <div class="kit-poro">${sel('corner','In the corner',[['','Default'],['logo','Logo'],['icon','Social media icon'],['none','Nothing']])}${P.corner==='none'?'':sel('cpos','Position',mode==='cover'?[['','Default'],['br','Right'],['bl','Left']]:[['','Default'],['br','Bottom right'],['bl','Bottom left'],['tr','Top right'],['tl','Top left']])}${P.corner==='none'||P.corner==='icon'?'':sel('lcol','Logo colour',[['','Default'],['auto','Same as the text'],['white','White'],['black','Black'],['brand','OH-SO ED colours']])}${Object.keys(P).length?'<button class="linkbtn" type="button" data-kpo-act="clear" title="Back to the course’s own words and the template’s settings">Reset this post’s picture</button>':''}</div>
+  ${mode==='over'?`<div class="kit-poro">${sel('opos','Text',[['','Default'],['bottom','At the bottom'],['top','At the top']])}${sel('oal','Alignment',[['','Default'],['auto','Opposite the logo'],['left','Left'],['center','Centre'],['right','Right']])}<label class="kit-po kit-porng"><span>Title size</span><input type="range" min="40" max="300" step="5" value="${P.ots||100}" data-kpo-rng="ots"><output>${P.ots?P.ots+'%':'Default'}</output></label></div>`:''}<div class="kit-poro">${sel('corner','In the corner',[['','Default'],['logo','Logo'],['icon','Social media icon'],['none','Nothing']])}${P.corner==='none'?'':sel('cpos','Position',mode==='cover'?[['','Default'],['br','Right'],['bl','Left']]:[['','Default'],['br','Bottom right'],['bl','Bottom left'],['tr','Top right'],['tl','Top left']])}${P.corner==='none'||P.corner==='icon'?'':sel('lcol','Logo colour',[['','Default'],['auto','Same as the text'],['white','White'],['black','Black'],['brand','OH-SO ED colours'],['uploaded','Your uploaded logos']])}${Object.keys(P).length?'<button class="linkbtn" type="button" data-kpo-act="clear" title="Back to the course’s own words and the template’s settings">Reset this post’s picture</button>':''}</div>
   ${mode==='image'?'':`<details class="kit-words"${KIT.wordsShut?'':' open'}><summary data-kpo-words><b>Words on the picture</b> <span class="hint">change them for this post only, and use *asterisks* for italics</span></summary><div class="kb-row">${wf('wTitle','Title',b.title)}${wf('wSub','Second line',b.subtitle||'')}${wf('wLabel','Small label above',kitEyebrow(b))}</div><p class="hint" style="margin:0">An empty box uses the course’s own words.</p></details>`}`}
 function kitSuggPanel(G){return `<div class="sb-canva kit-sugg"><form class="so-row" data-kpo-sform><input type="search" name="q" value="${esc(G.q||'')}" placeholder="Search for pictures" aria-label="Search for pictures"><button class="btn small" type="submit">Search</button><label class="check"><input type="checkbox" data-kpo-cred${G.cred?' checked':''}> Include pictures that need a credit</label></form>
   ${G.err?`<p class="hint">${esc(G.err)}</p>`:G.loading?'<p class="hint"><span class="spin"></span>Looking for pictures…</p>':G.list&&G.list.length?`<div class="sb-cgrid">${G.list.map((r,i)=>`<button type="button" data-kpo-use="${i}" title="${esc(r.title+(r.credit?' · '+r.credit:''))}"${G.busy?' disabled':''}><img src="${esc(r.thumb)}" alt="" loading="lazy"><span>${G.busy===i+1?'Adding…':r.credit?'Needs a credit':'Free to use'}</span></button>`).join('')}</div>`:G.list?'<p class="hint">Nothing found. Try other words.</p>':''}
   <p class="hint" style="margin:6px 0 0">From Wikimedia Commons: public domain or CC0 pictures, plus ones that need a credit if you tick the box.</p></div>`}
-async function kitCommons(q,cred){const u='https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=40&gsrsearch='+encodeURIComponent(q+' filetype:bitmap')+'&prop=imageinfo&iiprop=url|size|extmetadata&iiurlwidth=400';
+async function kitCommons(q,cred){const u='https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=40&gsrsearch='+encodeURIComponent(q+' filetype:bitmap')+'&prop=imageinfo&iiprop=url|size|extmetadata&iiurlwidth=1280';
   let j;try{j=await (await fetch(u)).json()}catch(_){throw new Error('Wikimedia Commons didn’t answer. Try again in a minute.')}if(j.error)throw new Error('Wikimedia Commons said: '+(j.error.info||'error'));
   const out=[];for(const p of Object.values((j.query||{}).pages||{}).sort((a,c)=>(a.index||0)-(c.index||0))){const ii=(p.imageinfo||[])[0];if(!ii)continue;const md=ii.extmetadata||{},lic=String((md.LicenseShortName||{}).value||'').replace(/<[^>]+>/g,'').trim(),free=/public domain|^pd\b|cc0/i.test(lic),cc=/^cc[- ]by/i.test(lic);if(!free&&!(cred&&cc))continue;
-    const artist=String((md.Artist||{}).value||'').replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim().slice(0,80),thumb=ii.thumburl||ii.url,big=ii.width>1600&&ii.thumburl?ii.thumburl.replace(/\/\d+px-/,'/1600px-'):ii.url;
+    const artist=String((md.Artist||{}).value||'').replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim().slice(0,80),big=ii.thumburl||ii.url,thumb=big.replace(/\/\d+px-/,'/330px-'); // Wikimedia only serves its standard thumbnail widths (330, 1280…)
     out.push({thumb,url:big,title:String(p.title||'').replace(/^File:/,'').replace(/\.[a-z]+$/i,''),credit:free?'':`${artist?artist+', ':''}${lic}, via Wikimedia Commons`})}
   return out.slice(0,30)}
 async function kitSuggRun(){const G=KIT.sugg;if(!G)return;G.loading=true;G.err='';G.list=null;socPaint();try{G.list=await kitCommons(G.q||'',G.cred)}catch(err){G.err=err.message}G.loading=false;if(KIT.sugg===G)socPaint()}
@@ -182,7 +182,7 @@ let kitPoT=0;
 app.addEventListener('click',async e=>{const t=e.target.closest&&e.target.closest('[data-kpo-mode],[data-kpo-act],[data-kpo-use],[data-kpo-words]');if(!t)return;const b=bookById(KIT.book);if(!b)return;const D=t.dataset;
   if(D.kpoWords!==undefined){const d=t.closest('details');KIT.wordsShut=!!(d&&d.open);return}
   if(D.kpoMode){kitSetPo(b.id,{mode:D.kpoMode==='cover'?'':D.kpoMode});socPaint();return}
-  if(D.kpoAct==='clear'){kitSetPo(b.id,{mode:'',corner:'',cpos:'',lcol:'',wTitle:'',wSub:'',wLabel:''});socPaint();return}
+  if(D.kpoAct==='clear'){kitSetPo(b.id,{mode:'',corner:'',cpos:'',lcol:'',wTitle:'',wSub:'',wLabel:'',opos:'',oal:'',ots:''});socPaint();return}
   if(D.kpoAct==='credit'){copyText(kitPo(b.id).credit||'','Credit copied');return}
   if(D.kpoAct==='paste'){try{const items=await navigator.clipboard.read();for(const ci of items){const ty=ci.types.find(x=>x.startsWith('image/'));if(ty){await kitAddFile(b,new File([await ci.getType(ty)],'pasted.'+ty.split('/')[1],{type:ty}),'a pasted picture');return}}toast('There’s no picture on the clipboard. Copy one first.')}catch(_){toast('Press ⌘V (Ctrl+V on Windows) to paste the picture here.')}return}
   if(D.kpoAct==='sugg'){if(KIT.sugg&&KIT.sugg.book===b.id){KIT.sugg=null;socPaint();return}KIT.sugg={book:b.id,q:b.subject||b.title,cred:false};kitSuggRun();return}
@@ -192,6 +192,7 @@ app.addEventListener('change',async e=>{const D=e.target.dataset||{};if(D.kpo===
   if(D.kpo!==undefined){kitSetPo(b.id,{[D.kpo]:e.target.value});socPaint();return}
   if(D.kpoFile!==undefined){const f=e.target.files&&e.target.files[0];e.target.value='';if(f)await kitAddFile(b,f,f.name);return}
   if(D.kpoCred!==undefined&&KIT.sugg){KIT.sugg.cred=e.target.checked;kitSuggRun()}});
+app.addEventListener('input',e=>{const r=e.target.dataset&&e.target.dataset.kpoRng;if(!r)return;const b=bookById(KIT.book);if(!b)return;kitSetPo(b.id,{[r]:+e.target.value});const o=e.target.nextElementSibling;if(o)o.textContent=e.target.value+'%';clearTimeout(kitPoT);kitPoT=setTimeout(()=>kitPics(b),250)});
 app.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.kpw;if(!k)return;const b=bookById(KIT.book);if(!b)return;kitSetPo(b.id,{[k]:e.target.value});clearTimeout(kitPoT);kitPoT=setTimeout(()=>kitPics(b),300)});
 app.addEventListener('submit',e=>{if(!e.target.matches||!e.target.matches('[data-kpo-sform]'))return;e.preventDefault();if(!KIT.sugg)return;KIT.sugg.q=String(new FormData(e.target).get('q')||'');kitSuggRun()});
 const kitOnPaste=e=>{if(!document.body.contains(app)){document.removeEventListener('paste',kitOnPaste);return}const b=bookById(KIT.book);if(!b||!document.querySelector('#soc .kit-pics'))return;if(e.target.closest&&e.target.closest('input,textarea,[contenteditable]'))return;
@@ -499,7 +500,7 @@ function kitHex(h){const m=/^#?([0-9a-f]{6})$/i.exec(h||'');return m?[0,2,4].map
 function kitLum([r,g,b]){const f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(r)+.7152*f(g)+.0722*f(b)}
 function kitWrap(ctx,text,maxW){const words=String(text).split(/\s+/).filter(Boolean),lines=[];let cur='';for(const w of words){const t=cur?cur+' '+w:w;if(ctx.measureText(t).width<=maxW||!cur)cur=t;else{lines.push(cur);cur=w}}if(cur)lines.push(cur);return lines}
 // lay text blocks into a box, shrinking the title until everything fits; returns the drawing plan
-const KIT_TPL_DEF={bg:'book',bgColor:'#F3F4FA',tone:'auto',coverAlign:'left',textAlign:'top',coverSize:100,titleSize:120,shadow:true,eyebrow:true,subtitle:true,partner:true,url:false,urlText:'',logo:'auto',logoSize:150,v:2,pos:'top',side:'left',logoSide:'right',hang:true};
+const KIT_TPL_DEF={sizes:null,over:null,bg:'book',bgColor:'#F3F4FA',tone:'auto',coverAlign:'left',textAlign:'top',coverSize:100,titleSize:120,shadow:true,eyebrow:true,subtitle:true,partner:true,url:false,urlText:'',logo:'auto',logoSize:150,v:2,pos:'top',side:'left',logoSide:'right',hang:true};
 const kitMigrate=t=>!t||t.v>=2?t:Object.assign({},t,{url:false,logoSize:Math.max(150,Number(t.logoSize)||100),titleSize:Math.max(120,Number(t.titleSize)||100),v:2});
 const kitT=()=>Object.assign({},KIT_TPL_DEF,KIT.tpl||{},KIT.tplDraft||{});
 const kitSaved=()=>Object.assign({},KIT_TPL_DEF,KIT.tpl||{});
@@ -535,19 +536,19 @@ function kitDrawText(ctx,res,x,y,center){ctx.textAlign='left';res.plan.forEach(p
   let lx=center==='right'?x-p.r.w:center?x-p.r.w/2:x;p.r.segs.forEach(g=>{ctx.font=g.i?p.fi:p.f;ctx.fillText(g.w,lx,y+p.y);lx+=g.ww});if(LS)ctx.letterSpacing='0px'})}
 function kitCover(ctx,img,x,y,w,h,shadow,align){const s=Math.min(w/img.naturalWidth,h/img.naturalHeight),cw=Math.round(img.naturalWidth*s),ch=Math.round(img.naturalHeight*s),cx=Math.round(align==='left'||align==='lefttop'?x:align==='right'?x+w-cw:x+(w-cw)/2),cy=Math.round(align==='lefttop'?y:y+(h-ch)/2);
   if(shadow){ctx.save();ctx.shadowColor='rgba(0,0,0,.28)';ctx.shadowBlur=Math.round(cw*.08);ctx.shadowOffsetY=Math.round(cw*.035);ctx.fillStyle='#fff';ctx.fillRect(cx,cy,cw,ch);ctx.restore()}ctx.drawImage(img,cx,cy,cw,ch);return {x:cx,y:cy,w:cw,h:ch}}
-let kitLogoI=null,kitIconI=null;
+let kitLogoI=null,kitIconI=null,kitLogoDarkI=null;
 /* the two full-picture layouts (20 Dec): one picture fills the frame, with the title over a soft shade ("Title on the picture")
    or with only the logo or social media icon in a corner ("Image only") */
-const KIT_OVER_DEF={pos:'bottom',align:'auto',shade:'soft',eyebrow:true,subtitle:true,titleSize:100};
+const KIT_OVER_DEF={pos:'bottom',align:'auto',shade:'soft',eyebrow:true,subtitle:true,corner:'logo',cpos:'br',logo:'white',logoSize:100,sizes:null};
 function kitFill(ctx,img,W,H){if(!img)return;const s=Math.max(W/img.naturalWidth,H/img.naturalHeight),sw=W/s,sh=H/s;ctx.drawImage(img,(img.naturalWidth-sw)/2,Math.max(0,(img.naturalHeight-sh)*.35),sw,sh,0,0,W,H)}
-function kitFull(ctx,cv,b,size,T,po,img,tone){const W=cv.width,H=cv.height,u=W/1080,M=Math.round(64*u),O=Object.assign({},KIT_OVER_DEF,KIT.overTpl||{});
+function kitFull(ctx,cv,b,size,T,po,img,tone){const W=cv.width,H=cv.height,u=W/1080,M=Math.round(64*u),O=Object.assign({},KIT_OVER_DEF,T.over||{}),OS=(O.sizes||{})[size]||{};
   if(img)kitFill(ctx,img,W,H);
-  const corner=po.corner||'logo',cpos=po.cpos||'br',icon=corner==='icon'&&!!kitIconI,LH=corner==='none'||T.logo==='none'?0:Math.round((size==='story'?150:size==='landscape'?92:120)*u*T.logoSize/100),LHH=LH*.55;
+  const corner=po.corner||O.corner||'logo',cpos=po.cpos||O.cpos||'br',lmode=po.lcol||O.logo||'white',icon=corner==='icon'&&!!kitIconI,LH=corner==='none'||lmode==='none'?0:Math.round((size==='story'?150:size==='landscape'?92:120)*u*(O.logoSize||100)/100),LHH=LH*.55;
   const mw=!LH?0:icon?LHH*1.25:kitLogoW(LH),mh=!LH?0:icon?LHH*1.25:LHH,right=cpos==='br'||cpos==='tr',top=cpos==='tr'||cpos==='tl';
-  if(po.mode==='over'){const pos=O.pos,al=O.align==='auto'?(!LH?'left':right?'left':'right'):O.align,ts=O.titleSize/100*(size==='story'?1.25:size==='landscape'?.8:1);
+  if(po.mode==='over'){const pos=po.opos||O.pos,oal=po.oal||O.align,al=oal==='auto'?(!LH?'left':right?'left':'right'):oal,ts=(Number(po.ots)||OS.title||100)/100*(size==='story'?1.25:size==='landscape'?.8:1),lz=(OS.label||100)/100,sz=(OS.sub||100)/100;
     const lift=LH&&((pos==='bottom')!==top)?mh+24*u:0,edge=pos==='top'?M+lift:H-M-lift,tw=W-2*M,maxL=H>W*1.4?9:H>W*1.1?7:5;
     const eb=O.eyebrow?String(b.eyebrow!=null?b.eyebrow:kitEyebrow(b)).toUpperCase():'';
-    const B=[eb&&{k:'label',t:eb,base:26*u},{k:'title',t:b.title,base:92*u*ts},O.subtitle&&b.subtitle&&{k:'sub',t:b.subtitle,base:40*u*Math.min(1.4,ts)}].filter(x=>x&&String(x.t||'').trim());
+    const B=[eb&&{k:'label',t:eb,base:26*u*lz},{k:'title',t:b.title,base:92*u*ts},O.subtitle&&b.subtitle&&{k:'sub',t:b.subtitle,base:40*u*sz}].filter(x=>x&&String(x.t||'').trim());
     let k=1;const lay=()=>B.forEach(x=>{x.fs=Math.round(x.base*k);x.f=`${x.k==='sub'?400:600} ${x.fs}px Jost, Arial, sans-serif`;x.ls=x.k==='label'?.12*x.fs:0;x.lines=kitRich(ctx,x.t,tw,x.f,kitIt(x.f),x.ls)});
     const main=B.find(x=>x.k==='title')||B[0];lay();while(main&&(main.lines.length>maxL||main.lines.some(l=>l.w>tw))&&k>.4){k-=.05;lay()}
     const gap=x=>x.k==='label'?x.fs*.75:x.k==='title'?main.fs*.3:0;let th=0;B.forEach((x,n)=>{th+=x.lines.length*x.fs*1.12+(n<B.length-1?gap(x):0)});
@@ -557,15 +558,17 @@ function kitFull(ctx,cv,b,size,T,po,img,tone){const W=cv.width,H=cv.height,u=W/1
     let y=y0;const ax=al==='center'?W/2:al==='right'?W-M:M;ctx.textAlign='left';
     B.forEach((x,n)=>{x.lines.forEach(L=>{y+=x.fs*1.12;ctx.fillStyle=x.k==='label'?'rgba(255,255,255,.86)':'#FFFFFF';if(x.ls&&'letterSpacing' in ctx)ctx.letterSpacing=x.ls+'px';let lx=al==='center'?ax-L.w/2:al==='right'?ax-L.w:ax;L.segs.forEach(g=>{ctx.font=g.i?kitIt(x.f):x.f;ctx.fillText(g.w,lx,y-x.fs*.22);lx+=g.ww});if('letterSpacing' in ctx)ctx.letterSpacing='0px'});if(n<B.length-1)y+=gap(x)})}
   if(LH){const x1=right?W-M:M+mw,yb=top?M+mh:H-M;ctx.save();ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=Math.round(18*u);
-    if(icon)ctx.drawImage(kitIconI,x1-mw,yb-mh,mw,mh);else kitLogo(ctx,x1,yb,LH,[0,0,0],T.logo,'#FFFFFF');ctx.restore()}
+    if(icon)ctx.drawImage(kitIconI,x1-mw,yb-mh,mw,mh);else kitLogo(ctx,x1,yb,LH,[0,0,0],lmode,'#FFFFFF');ctx.restore()}
   return cv}
 function kitTint(img,col){const c=document.createElement('canvas');c.width=img.naturalWidth||773;c.height=img.naturalHeight||224;const x=c.getContext('2d');x.drawImage(img,0,0,c.width,c.height);if(col){x.globalCompositeOperation='source-in';x.fillStyle=col;x.fillRect(0,0,c.width,c.height)}return c}
 function kitLogo(ctx,right,bottom,h,bg,mode,ink){ // the site logo, right/bottom aligned
   if(mode==='none'||!kitLogoI)return 0;
   const L=kitLum(bg),auto=ink||((1.05/(L+.05))>=((L+.05)/.05)?'#FFFFFF':'#000000'); // auto: the same colour as the text
-  const col=mode==='white'?'#FFFFFF':mode==='black'?'#000000':mode==='brand'?(L<.32?'':'#0F1747'):auto; // brand: as the logo is on a dark background, navy on a light one
-  const ar=(kitLogoI.naturalWidth||773)/(kitLogoI.naturalHeight||224),lh=h*.55,w=lh*ar;
-  ctx.drawImage(kitTint(kitLogoI,col),right-w,bottom-lh,w,lh);return w}
+  let im=kitLogoI,col=mode==='white'?'#FFFFFF':mode==='black'?'#000000':mode==='brand'?(L<.32?'':'#0F1747'):auto; // brand: as the logo is on a dark background, navy on a light one
+  // 20 Dec (§2) uploaded: the website logo (it sits on navy) on a dark background; on a light one, the "logo for light backgrounds" from Website › Logo, else navy
+  if(mode==='uploaded'){if(L<.32)col='';else if(kitLogoDarkI){im=kitLogoDarkI;col=''}else col='#0F1747'}
+  const ar=(im.naturalWidth||773)/(im.naturalHeight||224),lh=h*.55,w=lh*ar;
+  ctx.drawImage(kitTint(im,col),right-w,bottom-lh,w,lh);return w}
 async function kitRender(b,size,tpl,po){
   po=po||kitPo(b.id);const ov=kitDrawn(b.id);if(po.src)b=Object.assign({},b,{cover:po.src});else if(ov)b=Object.assign({},b,{cover:ov.path});
   if(po.wTitle||po.wSub||po.wLabel)b=Object.assign({},b,po.wTitle?{title:po.wTitle}:{},po.wSub?{subtitle:po.wSub}:{},po.wLabel?{eyebrow:po.wLabel}:{});
@@ -573,14 +576,14 @@ async function kitRender(b,size,tpl,po){
   if(po.corner==='none')T.logo='none';else if((po.corner==='logo'||po.corner==='icon')&&T.logo==='none')T.logo='auto';if(po.lcol)T.logo=po.lcol;
   if(po.cpos==='bl'||po.cpos==='tl')T.logoSide='left';else if(po.cpos==='br'||po.cpos==='tr')T.logoSide='right';
   const Z=KIT_SIZES[size],W=Z.w,H=Z.h,cv=document.createElement('canvas');cv.width=W;cv.height=H;const ctx=cv.getContext('2d');
-  try{await kitItal();await Promise.all(['400 60px Jost','500 30px Jost','600 30px Jost','italic 400 60px Jost','italic 500 30px Jost','italic 600 30px Jost'].map(f=>document.fonts.load(f)))}catch(_){}if(!kitLogoI&&BOOT.logo){try{kitLogoI=await kitLoadImg(BOOT.logo)}catch(_){}}if(!kitIconI&&BOOT.icon){try{kitIconI=await kitLoadImg(BOOT.icon)}catch(_){}}
+  try{await kitItal();await Promise.all(['400 60px Jost','500 30px Jost','600 30px Jost','italic 400 60px Jost','italic 500 30px Jost','italic 600 30px Jost'].map(f=>document.fonts.load(f)))}catch(_){}if(!kitLogoI&&BOOT.logo){try{kitLogoI=await kitLoadImg(BOOT.logo)}catch(_){}}if(!kitIconI&&BOOT.icon){try{kitIconI=await kitLoadImg(BOOT.icon)}catch(_){}}if(!kitLogoDarkI&&BOOT.logoDark){try{kitLogoDarkI=await kitLoadImg(BOOT.logoDark)}catch(_){}}
   const rgb=kitHex(T.bg==='custom'?T.bgColor:b.tileColor),dark=T.tone==='light'?true:T.tone==='dark'?false:kitLum(rgb)<.32;
   const tone=dark?{ink:'#FFFFFF',muted:'rgba(255,255,255,.78)'}:{ink:'#1E2828',muted:'rgba(30,40,40,.72)'};
   ctx.fillStyle=`rgb(${rgb.join(',')})`;ctx.fillRect(0,0,W,H);
   let img=null;const cov=b.cover||BOOT.icon;if(cov){try{img=await kitLoadImg(cov)}catch(_){}}
   if(po.mode==='image'||po.mode==='over')return kitFull(ctx,cv,b,size,T,po,img,tone);
-  const r=img?img.naturalWidth/img.naturalHeight:.75,u=W/1080,cs=T.coverSize/100,ts=T.titleSize/100;
-  const S={title:86*u*ts,sub:34*u,small:27*u,eye:24*u};
+  const SZ=(T.sizes||{})[size]||{},r=img?img.naturalWidth/img.naturalHeight:.75,u=W/1080,cs=(SZ.pic??T.coverSize)/100,ts=(SZ.title??T.titleSize)/100,lz=(SZ.label??100)/100; // 20 Dec (§1): sizes for each format
+  const S={title:86*u*ts,sub:34*u,small:27*u,eye:24*u*lz};
   const urlTxt=(T.urlText||'').trim()||kitBase().replace(/^https?:\/\//,'').replace(/\/$/,'');
   const bz=size==='story'?1.4:1;const brand=(x,yb,small,center)=>{if(!T.url)return;ctx.font=`500 ${(small?17:21)*u*bz}px Jost, Arial, sans-serif`;ctx.fillStyle=tone.muted;ctx.textAlign=center?'center':'left';ctx.fillText(urlTxt,x,yb);ctx.textAlign='left'};
   const LH=T.logo==='none'?0:Math.round((size==='story'?150:size==='landscape'?92:120)*u*T.logoSize/100);
@@ -590,7 +593,7 @@ async function kitRender(b,size,tpl,po){
   const pic=(x,y,w,h)=>img?(hang&&b.cover?kitCrop(ctx,img,x,y,w,h,T.shadow):kitCover(ctx,img,x,y,w,h,T.shadow,center?'center':rightT?'right':'lefttop')):{x,y,w,h};
   if(size==='landscape'){ // picture on one side, hanging from the top (or standing on the bottom); text beside it
     const m=54,pw=Math.round(W*.44*cs),ph=H-2*m,px=rightT?m:W-m-pw,py=m; // the same margin on the three sides facing the edges
-    const c=pic(px,py,pw,ph),tx=rightT?c.x+c.w+50:m,tw=rightT?W-m-tx:c.x-50-m,st={title:58*ts,sub:26,small:21,eye:18};
+    const c=pic(px,py,pw,ph),tx=rightT?c.x+c.w+50:m,tw=rightT?W-m-tx:c.x-50-m,st={title:58*ts,sub:26,small:21,eye:18*lz};
     const logoTop=bot?m:H-m-LHH,ty=bot?m+LHH+34:m+6;
     const res=bot?kitText(ctx,b,{w:tw,h:H-m-ty},st,tone,T):kitFit(ctx,b,tw,logoTop-30-ty,logoL?0:tw-LW-30,H-m-ty,st,tone,T);
     if(res)kitDrawText(ctx,res,rightT?tx:tx,ty,false);
@@ -612,31 +615,59 @@ async function kitRender(b,size,tpl,po){
   }
   return cv}
 /* ---- the shared picture template (one for the whole team) ---- */
+const KT_FMTS=[['square','Square'],['portrait','Portrait'],['story','Story / Reel cover'],['landscape','Landscape / link card']];
+const KT_LOGO=[['auto','Same as the text'],['white','White'],['black','Black'],['brand','OH-SO ED colours'],['uploaded','Your uploaded logos'],['none','None']];
+function ktSizes(T,kind,fmt){if(kind==='over'){const z=((T.over||{}).sizes||{})[fmt]||{};return {title:z.title??100,label:z.label??100,sub:z.sub??100}}const z=(T.sizes||{})[fmt]||{};return {pic:z.pic??T.coverSize,title:z.title??T.titleSize,label:z.label??100,slide:z.slide??100}}
 function kitTplCard(){
   const T=kitT(),dirty=!!KIT.tplDraft,b=bookById(KIT.tplBook)||[...state.books].find(x=>x.status==='space'&&x.cover)||state.books.find(x=>x.cover)||state.books[0];
-  if(!KIT.tplOpen)return `<div class="em-card kit-tplbar"><div><b>Picture template</b><p class="hint" style="margin:0">One layout for every course’s social pictures: background, picture, text and logo. Changes apply for everyone.</p></div><button class="btn small" type="button" data-kt="open">Edit template</button></div>`;
+  if(!KIT.tplOpen)return `<div class="em-card kit-tplbar"><div><b>Picture templates</b><p class="hint" style="margin:0">Two layouts for every course’s social pictures: picture + text, and title on the picture. Background, picture, text, sizes and logo. Changes apply for everyone.</p></div><button class="btn small" type="button" data-kt="open">Edit templates</button></div>`;
+  const kind=KIT.tplKind||'cover',fmt=KIT.tplFmt||'square',O=Object.assign({},KIT_OVER_DEF,T.over||{}),Z=ktSizes(T,kind,fmt);
   const seg=(k,opts)=>`<div class="em-seg">${opts.map(([v,l])=>`<button type="button" data-kt-set="${k}" data-v="${v}" aria-pressed="${String(T[k])===String(v)}">${l}</button>`).join('')}</div>`;
+  const oseg=(k,opts)=>`<div class="em-seg">${opts.map(([v,l])=>`<button type="button" data-kt-oset="${k}" data-v="${v}" aria-pressed="${String(O[k])===String(v)}">${l}</button>`).join('')}</div>`;
   const chk=(k,l)=>`<label class="check"><input type="checkbox" data-kt-chk="${k}"${T[k]?' checked':''}> ${l}</label>`;
+  const ochk=(k,l)=>`<label class="check"><input type="checkbox" data-kt-ochk="${k}"${O[k]?' checked':''}> ${l}</label>`;
   const rng=(k,l,mn,mx)=>`<label class="kit-rng"><span>${l}</span><input type="range" min="${mn}" max="${mx}" step="5" value="${T[k]}" data-kt-rng="${k}"><output>${T[k]}%</output></label>`;
+  const srng=(k,l,mn,mx)=>`<label class="kit-rng"><span>${l}</span><input type="range" min="${mn}" max="${mx}" step="5" value="${Z[k]}" data-kt-sz="${k}"><output>${Z[k]}%</output></label>`;
+  const fmts=`<div class="field"><span class="em-lbl">Sizes for <span class="hint">(the preview on the right is highlighted)</span></span><div class="em-seg kt-fmts">${KT_FMTS.map(([v,l])=>`<button type="button" data-kt-fmt="${v}" aria-pressed="${fmt===v}">${l}</button>`).join('')}</div></div>`;
   const books=[...state.books].sort((a,c)=>String(a.title).localeCompare(String(c.title)));
-  setTimeout(ktPreview);
-  return `<div class="em-card kit-tpl"><div class="kit-tplhead"><b>Picture template</b>${dirty?'<span class="pill sub-pending">Not saved</span>':''}<span style="margin-left:auto"></span><label class="hint">Preview with <select id="ktBook">${books.map(x=>`<option value="${esc(x.id)}"${b&&x.id===b.id?' selected':''}>${esc(x.title)}</option>`).join('')}</select></label></div>
-    <div class="kit-tplgrid"><div class="kit-tplctl">
-      <div class="field"><span class="em-lbl">Background</span>${seg('bg',[['book','Subject colour'],['custom','One colour']])}${T.bg==='custom'?`<div class="so-row so-bgs">${[['#F3F4FA','Mist'],['#FFFFFF','White'],['#0F1747','Navy'],['#E3CD4B','Mustard'],['#171B2B','Ink']].map(([v,l])=>`<button type="button" class="so-sw" data-kt-set="bgColor" data-v="${v}" title="${l}" aria-pressed="${T.bgColor.toLowerCase()===v.toLowerCase()}" style="background:${v}"></button>`).join('')}<input type="color" data-kt-col="bgColor" value="${esc(T.bgColor)}" aria-label="Other colour"></div>`:''}</div>
+  const coverCtl=`<div class="field"><span class="em-lbl">Background</span>${seg('bg',[['book','Subject colour'],['custom','One colour']])}${T.bg==='custom'?`<div class="so-row so-bgs">${[['#F3F4FA','Mist'],['#FFFFFF','White'],['#0F1747','Navy'],['#E3CD4B','Mustard'],['#171B2B','Ink']].map(([v,l])=>`<button type="button" class="so-sw" data-kt-set="bgColor" data-v="${v}" title="${l}" aria-pressed="${T.bgColor.toLowerCase()===v.toLowerCase()}" style="background:${v}"></button>`).join('')}<input type="color" data-kt-col="bgColor" value="${esc(T.bgColor)}" aria-label="Other colour"></div>`:''}</div>
       <div class="field"><span class="em-lbl">Text colour</span>${seg('tone',[['auto','Automatic'],['dark','Dark'],['light','Light']])}</div>
       <div class="field"><span class="em-lbl">Layout</span>${seg('pos',[['top','Picture at the top, text below'],['bottom','Text at the top, picture at the bottom']])}${seg('hang',[['true','Fill the space (cropped)'],['false','Whole picture']])}${seg('side',[['left','Text on the left'],['right','Text on the right']])}${seg('logoSide',[['right','Logo on the right'],['left','Logo on the left']])}${seg('coverAlign',[['left','Picture lined up with the text'],['center','Everything centred']])}</div>
       <div class="field"><span class="em-lbl">Text beside the picture (square and landscape)</span>${seg('textAlign',[['top','Level with the top'],['middle','Middle']])}</div>
-      ${rng('coverSize','Picture size',80,115)}${rng('titleSize','Title size',70,150)}
+      ${fmts}${srng('pic','Picture size',60,140)}${srng('title','Title size',40,400)}${srng('label','Label size',40,400)}${srng('slide','Slide text size (carousels)',40,400)}
       <div class="field"><span class="em-lbl">Show</span><div class="kit-chks">${chk('eyebrow','Label (Space available, Starts September…)')}${chk('subtitle','Exam board or level')}${chk('partner','Teacher')}${chk('url','Web address')}${chk('shadow','Shadow under the picture')}</div>${T.url?`<input type="text" data-kt-txt="urlText" value="${esc(T.urlText)}" placeholder="${esc(kitBase().replace(/^https?:\/\//,'').replace(/\/$/,''))}" aria-label="Web address text" style="margin-top:6px">`:''}</div>
-      <div class="field"><span class="em-lbl">Logo, bottom right</span>${seg('logo',[['auto','Same as the text'],['white','White'],['black','Black'],['brand','OH-SO ED colours'],['none','None']])}</div>
-      ${T.logo!=='none'?rng('logoSize','Logo size',70,180):''}
-      <div class="so-row" style="margin-top:4px"><button class="btn solid small" type="button" data-kt="save"${dirty?'':' disabled'}>Save template</button><button class="linkbtn" type="button" data-kt="discard"${dirty?'':' disabled'}>Discard changes</button><button class="linkbtn" type="button" data-kt="default">Back to the original</button><button class="linkbtn" type="button" data-kt="close" style="margin-left:auto">Close</button></div>
-    </div><div class="kit-tplprev">${Object.entries(KIT_SIZES).map(([k,z])=>`<figure class="kit-pic"><div class="kit-picbox" style="aspect-ratio:${z.w}/${z.h}"><img data-kt-pic="${k}" alt="${esc(z.n)} preview"></div><figcaption><b>${z.n}</b></figcaption></figure>`).join('')}</div></div></div>`}
+      <div class="field"><span class="em-lbl">Logo colour</span>${seg('logo',KT_LOGO)}</div>
+      ${T.logo!=='none'?rng('logoSize','Logo size',70,180):''}`;
+  const overCtl=`<p class="hint" style="margin:0">One picture fills the frame, with the title over it on a shade so it stays readable. Posts can change the text position, alignment and title size.</p>
+      <div class="field"><span class="em-lbl">Text</span>${oseg('pos',[['bottom','At the bottom'],['top','At the top']])}${oseg('align',[['auto','Opposite the logo'],['left','Left'],['center','Centre'],['right','Right']])}</div>
+      <div class="field"><span class="em-lbl">Shade behind the text</span>${oseg('shade',[['soft','Soft'],['strong','Strong'],['none','None']])}</div>
+      <div class="field"><span class="em-lbl">Show</span><div class="kit-chks">${ochk('eyebrow','Label above the title')}${ochk('subtitle','Second line')}</div></div>
+      ${fmts}${srng('title','Title size',40,300)}${srng('label','Label size',40,300)}${srng('sub','Second line size',40,300)}
+      <div class="field"><span class="em-lbl">In the corner</span>${oseg('corner',[['logo','Logo'],['icon','Social media icon'],['none','Nothing']])}${O.corner==='none'?'':oseg('cpos',[['br','Bottom right'],['bl','Bottom left'],['tr','Top right'],['tl','Top left']])}</div>
+      ${O.corner==='logo'?`<div class="field"><span class="em-lbl">Logo colour</span>${oseg('logo',KT_LOGO.filter(x=>x[0]!=='none'))}</div>`:''}
+      ${O.corner==='none'?'':`<label class="kit-rng"><span>${O.corner==='icon'?'Icon size':'Logo size'}</span><input type="range" min="70" max="180" step="5" value="${O.logoSize}" data-kt-orng="logoSize"><output>${O.logoSize}%</output></label>`}`;
+  setTimeout(ktPreview);
+  return `<div class="em-card kit-tpl"><div class="kit-tplhead"><b>Picture templates</b>${dirty?'<span class="pill sub-pending">Not saved</span>':''}<span style="margin-left:auto"></span><label class="hint">Preview with <select id="ktBook">${books.map(x=>`<option value="${esc(x.id)}"${b&&x.id===b.id?' selected':''}>${esc(x.title)}</option>`).join('')}</select></label></div>
+    <div class="em-seg kt-kind" role="group" aria-label="Template">${[['cover','Picture + text'],['over','Title on the picture']].map(([v,l])=>`<button type="button" data-kt-kind="${v}" aria-pressed="${kind===v}">${l}</button>`).join('')}</div>
+    <div class="kit-tplgrid"><div class="kit-tplctl">${kind==='over'?overCtl:coverCtl}
+      <div class="so-row" style="margin-top:4px"><button class="btn solid small" type="button" data-kt="save"${dirty?'':' disabled'}>Save templates</button><button class="linkbtn" type="button" data-kt="discard"${dirty?'':' disabled'}>Discard changes</button><button class="linkbtn" type="button" data-kt="default">Back to the original</button><button class="linkbtn" type="button" data-kt="close" style="margin-left:auto">Close</button></div>
+    </div><div class="kit-tplprev">${Object.entries(KIT_SIZES).map(([k,z])=>`<figure class="kit-pic${k===fmt?' kt-on':''}" data-kt-fig="${k}"><div class="kit-picbox" style="aspect-ratio:${z.w}/${z.h}"><img data-kt-pic="${k}" alt="${esc(z.n)} preview"></div><figcaption><b>${z.n}</b></figcaption></figure>`).join('')}</div></div></div>`}
 let ktTimer=0;
 function ktPreview(){clearTimeout(ktTimer);ktTimer=setTimeout(async()=>{const b=bookById(KIT.tplBook)||[...state.books].find(x=>x.status==='space'&&x.cover)||state.books.find(x=>x.cover)||state.books[0];if(!b)return;const T=kitT();
-  for(const k of Object.keys(KIT_SIZES)){const el=document.querySelector(`[data-kt-pic="${k}"]`);if(!el)return;try{const cv=await kitRender(b,k,T);el.src=cv.toDataURL('image/jpeg',.85)}catch(_){}}},120)}
-function ktSet(k,v){KIT.tplDraft=Object.assign({},KIT.tplDraft||{},{[k]:v});const base=Object.assign({},KIT_TPL_DEF,KIT.tpl||{});if(Object.keys(KIT.tplDraft).every(x=>String(KIT.tplDraft[x])===String(base[x])))KIT.tplDraft=null}
+  const po=KIT.tplKind==='over'?{mode:'over'}:{};for(const k of Object.keys(KIT_SIZES)){const el=document.querySelector(`[data-kt-pic="${k}"]`);if(!el)return;try{const cv=await kitRender(b,k,T,po);el.src=cv.toDataURL('image/jpeg',.85)}catch(_){}}},120)}
+function ktSet(k,v){KIT.tplDraft=Object.assign({},KIT.tplDraft||{},{[k]:v});const base=Object.assign({},KIT_TPL_DEF,KIT.tpl||{});const eq=(a,c)=>(a&&typeof a==='object')||(c&&typeof c==='object')?JSON.stringify(a??null)===JSON.stringify(c??null):String(a)===String(c);if(Object.keys(KIT.tplDraft).every(x=>eq(KIT.tplDraft[x],base[x])))KIT.tplDraft=null}
 function ktRepaint(){socPaint();ktPreview()}
+function ktOver(patch){const cur=kitT();ktSet('over',Object.assign({},KIT_OVER_DEF,cur.over||{},patch))}
+app.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-kt-kind],[data-kt-fmt],[data-kt-oset]');if(!t||!t.closest('.kit-tpl'))return;const D=t.dataset;
+  if(D.ktKind){KIT.tplKind=D.ktKind;ktRepaint();return}
+  if(D.ktFmt){KIT.tplFmt=D.ktFmt;socPaint();ktPreview();return}
+  if(D.ktOset){ktOver({[D.ktOset]:D.v});ktRepaint()}});
+app.addEventListener('input',e=>{const D=e.target.dataset||{};if((D.ktSz===undefined&&D.ktOrng===undefined)||!e.target.closest('.kit-tpl'))return;const v=+e.target.value,cur=kitT(),fmt=KIT.tplFmt||'square';
+  if(D.ktOrng!==undefined)ktOver({[D.ktOrng]:v});
+  else if((KIT.tplKind||'cover')==='over'){const o=Object.assign({},KIT_OVER_DEF,cur.over||{});o.sizes=Object.assign({},o.sizes||{});o.sizes[fmt]=Object.assign({},ktSizes(cur,'over',fmt),{[D.ktSz]:v});ktSet('over',o)}
+  else{const z=JSON.parse(JSON.stringify(cur.sizes||{}));z[fmt]=Object.assign({},ktSizes(cur,'cover',fmt),{[D.ktSz]:v});ktSet('sizes',z)}
+  const o=e.target.nextElementSibling;if(o)o.textContent=e.target.value+'%';ktPreview();ktBadge()});
+app.addEventListener('change',e=>{const D=e.target.dataset||{};if(D.ktOchk===undefined)return;ktOver({[D.ktOchk]:e.target.checked});ktRepaint()});
 app.addEventListener('click',async e=>{
   if(!e.target.closest('#soc'))return;const t=e.target.closest('[data-kt],[data-kt-set]');if(!t)return;
   if(t.dataset.ktSet){ktSet(t.dataset.ktSet,t.dataset.v);ktRepaint();return}
@@ -645,7 +676,7 @@ app.addEventListener('click',async e=>{
   if(a==='close'){if(KIT.tplDraft&&t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent='Close without saving?';return}KIT.tplDraft=null;KIT.tplOpen=false;socPaint();return}
   if(a==='discard'){KIT.tplDraft=null;ktRepaint();return}
   if(a==='default'){const base=kitSaved();KIT.tplDraft=Object.keys(KIT_TPL_DEF).every(x=>String(base[x])===String(KIT_TPL_DEF[x]))?null:Object.assign({},KIT_TPL_DEF);ktRepaint();return}
-  if(a==='save'){t.disabled=true;try{const r=await api('socialtplsave',{template:kitT()});KIT.tpl=r.template;KIT.tplDraft=null;KIT.pics={};toast('Template saved. Every course’s pictures now use it.');ktRepaint()}catch(err){toast(err.message);t.disabled=false}return}
+  if(a==='save'){t.disabled=true;try{const r=await api('socialtplsave',{template:kitT()});KIT.tpl=r.template;KIT.tplDraft=null;KIT.pics={};toast('Templates saved. Every course’s pictures now use them.');ktRepaint()}catch(err){toast(err.message);t.disabled=false}return}
 });
 app.addEventListener('input',e=>{const D=e.target.dataset||{};if(!e.target.closest||!e.target.closest('.kit-tpl'))return;
   if(D.ktRng){ktSet(D.ktRng,+e.target.value);const o=e.target.nextElementSibling;if(o)o.textContent=e.target.value+'%';ktPreview();ktBadge();return}

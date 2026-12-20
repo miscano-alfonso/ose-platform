@@ -28,6 +28,15 @@ export default async function Website({ searchParams }: { searchParams: Promise<
             <button className="abtn pri" type="submit">Upload icon</button></form>
           {brand.custom.icon && <form action={resetBrandAction}><input type="hidden" name="kind" value="icon" /><button className="abtn sm" type="submit">Go back to the original icon</button></form>}
         </div>
+        {/* 20 Dec (Social upgrade §2): an optional logo for light backgrounds, used on social pictures with "Your uploaded logos" */}
+        <div className="brand-box">
+          <div className="brand-prev brand-prev-light">{brand.logo_dark ? <img src={brand.logo_dark} alt="Current logo for light backgrounds" /> : <span className="muted">None yet</span>}</div>
+          <p className="muted">Optional: a dark version of the logo for light backgrounds. Social pictures use it when the logo colour is “Your uploaded logos” (on dark backgrounds they use the logo above). PNG, SVG, WebP or JPG, up to 1 MB.</p>
+          <form action={saveBrandAction} className="eform"><input type="hidden" name="kind" value="logo_dark" />
+            <input type="file" name="file" accept="image/png,image/svg+xml,image/webp,image/jpeg" required />
+            <button className="abtn pri" type="submit">Upload logo for light backgrounds</button></form>
+          {brand.custom.logo_dark && <form action={resetBrandAction}><input type="hidden" name="kind" value="logo_dark" /><button className="abtn sm" type="submit">Remove it</button></form>}
+        </div>
       </div>
     </section>
     <form action={saveSiteTextAction} className="card" style={{ display: "grid", gap: 12 }}>
