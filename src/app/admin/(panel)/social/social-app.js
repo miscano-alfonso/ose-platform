@@ -721,7 +721,7 @@ async function kitRender(b,size,tpl,po){
   const k2=size==='story'?1.4:1.15,S2={title:S.title*k2,sub:S.sub*k2,small:S.small*k2,eye:S.eye*k2};
   const tX=center?W/2:rightT?W-M:M,tAl=center?true:rightT?'right':false;
   if(!bot){
-    const ty=c.y+c.h+64*u,lb=H-M+8*u,above=lb-LHH-40*u-ty;
+    const ty=drawn&&size==='square'?c.y+c.h*.8:c.y+c.h+64*u,lb=H-M+8*u,above=lb-LHH-40*u-ty; // 20 Dec: on a square drawing post the words may start over the drawing's foot, so the title can be bigger
     const res=center?kitText(ctx,b,{w:W-2*M,h:above},S2,tone,T):kitFit(ctx,b,W-2*M,above,rightT!==logoL?0:W-2*M-LW-40*u,H-M-ty,S2,tone,T);
     if(res)kitDrawText(ctx,res,tX,ty,tAl);logo(lb);
   }else{
