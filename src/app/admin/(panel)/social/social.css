@@ -545,5 +545,5 @@
 #soc .kit-hrow em{font-style:normal;font-size:13px}
 
 /* 20 Dec: while a moment has no drawing, its subject roundel in white (never a teacher's photo) */
-#soc .mc-pic img.mc-roundel{position:static;width:auto;height:58%;aspect-ratio:1;object-fit:contain;border-radius:0;box-shadow:none}
+#soc .mc-pic img.mc-roundel{position:static;inset:auto;width:34%;max-width:180px;height:auto;aspect-ratio:1;object-fit:contain;border-radius:0;box-shadow:none}
 #soc .mc-pic .mc-wait{position:absolute;left:12px;bottom:10px;background:rgba(0,0,0,.45);padding:4px 10px;border-radius:999px}
