@@ -482,7 +482,7 @@
 /* 20 Dec: the post page in four steps, and the picture sizes side by side at one scale */
 #soc .kit-shell{display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap;margin-top:6px}
 #soc .kit-rail{flex:0 0 250px;position:sticky;top:12px;display:flex;flex-direction:column;gap:4px;padding:14px 10px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-sizing:border-box}
-#soc .kit-main{flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:16px}
+#soc .kit-main{flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:16px;padding-bottom:64px} /* clear of the Assistant button */
 #soc .kit-rhead{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 8px 6px;font-weight:600}
 #soc .kit-step{display:flex;gap:10px;align-items:flex-start;text-align:left;width:100%;padding:10px;border-radius:10px;border:1px solid transparent;background:none;color:var(--ink);font:inherit;cursor:pointer}
 #soc .kit-step:hover{background:var(--soft)}
@@ -499,7 +499,7 @@
 #soc .kit-nav{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
 #soc .kit-shead{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 #soc .kit-pbar{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
-#soc .kit-pbar .field{width:190px;margin:0}
+#soc .kit-pbar .field{width:170px;margin:0}
 #soc .kit-pfield{display:grid;gap:4px}
 #soc .kit-pfield .kit-modes{margin:0}
 #soc .kit-panel{border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:grid;gap:10px}
