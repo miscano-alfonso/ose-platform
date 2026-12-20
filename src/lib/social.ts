@@ -732,7 +732,7 @@ export async function restoreMoment(id: string) {
 }
 /** 20 Dec (Social upgrade §7): the address of a moment's post picture (drawn by /moment-pic), changing whenever what it shows changes. */
 export function momentPicPath(x: Moment, it: SocialItem | undefined) {
-  const h = createHmac("md5", "pic").update(JSON.stringify([x.id, x.date, x.kind, it?.title, it?.subtitle, it?.partner, it?.cover, it?.tileColor, 3])).digest("hex").slice(0, 10);
+  const h = createHmac("md5", "pic").update(JSON.stringify([x.id, x.date, x.kind, it?.title, it?.subtitle, it?.partner, it?.subject, it?.tileColor, 4])).digest("hex").slice(0, 10);
   return `/moment-pic/${x.id}-${h}.png`;
 }
 /** What /moment-pic draws: the moment, its course and the site's address. */
@@ -858,9 +858,11 @@ export function weekIds(m: Moments): string[] {
   return L.slice(0, 6).map((x) => x.id);
 }
 /** Draw the pictures still missing for the week's ideas, a few at a time (each takes a minute or two). */
-export async function drawWeek(max = 2, force = false, only = ""): Promise<{ drawn: number; busy: number; left: number }> {
+/** 20 Dec: with all, every upcoming moment (the Moments page's "Draw all the pictures", and the weekly overnight run), not just this week's. */
+export async function drawWeek(max = 2, force = false, only = "", all = false): Promise<{ drawn: number; busy: number; left: number }> {
   const c = await aiCfg(); if (!c.key) return { drawn: 0, busy: 0, left: 0 };
-  let m = await momentsLoad(); const ids = weekIds(m), now = Date.now();
+  const today = new Date().toISOString().slice(0, 10);
+  let m = await momentsLoad(); const ids = all ? m.items.filter((x) => !x.date || x.date >= today).map((x) => x.id) : weekIds(m), now = Date.now();
   const age = (x: Moment) => (x.picTry ? now - Date.parse(x.picTry) : Infinity);
   if (only) { const x = m.items.find((y) => y.id === only); if (!x) fail("That moment is no longer on the list."); if (x!.picTry && !x!.pic && !x!.picErr && age(x!) < 12 * 60000) return { drawn: 0, busy: 1, left: 1 }; delete x!.pic; delete x!.picAt; delete x!.picErr; delete x!.picTry; } // draw this one again (the old drawing stays in the Studio)
   const due = m.items.filter((x) => (only ? x.id === only : ids.includes(x.id)) && !x.pic);

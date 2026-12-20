@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { whiteRoundel } from "@/lib/roundels";
 import { momentPicData, momentPicPath } from "@/lib/social";
 
 // 20 Dec 2026 (Social upgrade §7): a moment's post picture for the weekly email, drawn on the server in the
@@ -44,11 +45,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ key: st
   if (!d || !d.it) return new Response("Not found", { status: 404 });
   const { x, it, base } = d;
   if (momentPicPath(x, it) !== `/moment-pic/${key}`) return Response.redirect(new URL(momentPicPath(x, it), base || "https://dev.ohsoed.co.uk"), 302);
-  const abs = (p: string) => (/^https?:/.test(p) ? p : base + p);
   const bg = /^#[0-9a-f]{6}$/i.test(it.tileColor) ? it.tileColor : "#0F1747", dark = lum(bg) < .32;
   const ink = dark ? "#FFFFFF" : "#1E2828", muted = dark ? "rgba(255,255,255,.78)" : "rgba(30,40,40,.72)";
   const [cover, logo, f4, f6, f6i] = await Promise.all([
-    it.cover ? png(abs(it.cover), { w: 960, h: 500 }) : Promise.resolve(null),
+    png(base + whiteRoundel(it.subject || it.title)), // 20 Dec: the subject roundel in white, never a teacher's photo
     png(base + "/brand/logo", dark ? {} : { tint: "#0F1747" }),
     jost(400, false), jost(600, false), jost(600, true),
   ]);
@@ -61,7 +61,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ key: st
   const fontList = [f4 && { name: "Jost", data: f4, weight: 400 as const, style: "normal" as const }, f6 && { name: "Jost", data: f6, weight: 600 as const, style: "normal" as const }, f6i && { name: "Jost", data: f6i, weight: 600 as const, style: "italic" as const }].filter(Boolean) as { name: string; data: ArrayBuffer; weight: 400 | 600; style: "normal" | "italic" }[];
   return new ImageResponse(
     <div style={{ width: 1080, height: 1080, display: "flex", flexDirection: "column", background: bg, padding: 60, fontFamily: "Jost" }}>
-      {cover ? <img src={cover.src} width={960} height={500} style={{ boxShadow: "0 24px 60px rgba(0,0,0,.28)" }} /> : <div style={{ height: 120, display: "flex" }} />}
+      {cover ? <div style={{ width: 960, height: 500, display: "flex", alignItems: "center", justifyContent: "center" }}><img src={cover.src} width={400} height={400} /></div> : <div style={{ height: 120, display: "flex" }} />}
       <div style={{ display: "flex", flexDirection: "column", marginTop: 44, flexGrow: 1 }}>
         <div style={{ fontSize: 25, fontWeight: 600, letterSpacing: 3, color: muted }}>{label}</div>
         <div style={{ display: "flex", flexWrap: "wrap", fontSize: fs, fontWeight: 600, color: ink, marginTop: 14, lineHeight: 1.06 }}>

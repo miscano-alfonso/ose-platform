@@ -108,6 +108,7 @@ export async function POST(req: NextRequest) {
       case "socialredraw": { const r = await S.drawWeek(1, true, String(b.id ?? "")); return out({ ...r, moments: await S.momentsForClient() }); }
       case "socialrefloor": return out({ done: await S.refloorWeek(), moments: await S.momentsForClient() });
       case "socialdrawweek": { const r = await S.drawWeek(2, !!b.force); return out({ ...r, moments: await S.momentsForClient() }); }
+      case "socialdrawall": { const r = await S.drawWeek(4, !!b.force, "", true); return out({ ...r, moments: await S.momentsForClient() }); } // 20 Dec: every upcoming moment, four at a time
       case "socialmomentrestore": return out({ moments: await S.restoreMoment(String(b.id ?? "")) });
       case "socialhandle": await S.saveHandle(String(b.partner ?? ""), String(b.handles ?? "")); return out({ ok: true });
       case "socialplansave": return out({ item: await S.savePlan(b, me.email) });
