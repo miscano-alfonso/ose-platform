@@ -166,7 +166,7 @@ function kitPicTools(b){const P=kitPo(b.id),mode=P.mode||'cover',ov=kitDrawn(b.i
   ${P.credit?`<p class="hint kit-credit">Credit to add to the post: ${esc(P.credit)} <button class="linkbtn" type="button" data-kpo-act="credit">Copy</button></p>`:''}
   ${S?studioPanel(S,'kit'):''}${G?kitSuggPanel(G):''}
   ${mode==='over'?`<div class="kit-poro">${sel('opos','Text',[['','Default'],['bottom','At the bottom'],['top','At the top']])}${sel('oal','Alignment',[['','Default'],['auto','Opposite the logo'],['left','Left'],['center','Centre'],['right','Right']])}<label class="kit-po kit-porng"><span>Title size</span><input type="range" min="40" max="300" step="5" value="${P.ots||100}" data-kpo-rng="ots"><output>${P.ots?P.ots+'%':'Default'}</output></label></div>`:''}<div class="kit-poro">${sel('corner','In the corner',[['','Default'],['logo','Logo'],['icon','Social media icon'],['none','Nothing']])}${P.corner==='none'?'':sel('cpos','Position',mode==='cover'?[['','Default'],['br','Right'],['bl','Left']]:[['','Default'],['br','Bottom right'],['bl','Bottom left'],['tr','Top right'],['tl','Top left']])}${P.corner==='none'||P.corner==='icon'?'':sel('lcol','Logo colour',[['','Default'],['auto','Same as the text'],['white','White'],['black','Black'],['brand','OH-SO ED colours'],['uploaded','Your uploaded logos']])}${Object.keys(P).length?'<button class="linkbtn" type="button" data-kpo-act="clear" title="Back to the course’s own words and the template’s settings">Reset this post’s picture</button>':''}</div>
-  ${mode==='image'?'':`<details class="kit-words"${KIT.wordsShut?'':' open'}><summary data-kpo-words><b>Words on the picture</b> <span class="hint">change them for this post only, and use *asterisks* for italics</span></summary><div class="kb-row">${wf('wTitle','Title',b.title)}${wf('wSub','Second line',b.subtitle||'')}${wf('wLabel','Small label above',kitEyebrow(b))}</div><p class="hint" style="margin:0">An empty box uses the course’s own words.</p></details>`}`}
+  ${mode==='image'?'':`<details class="kit-words"${KIT.wordsShut?'':' open'}><summary data-kpo-words><b>Words on the picture</b> <span class="hint">change them for this post only, and use *asterisks* for italics</span></summary><div class="kb-row">${wf('wTitle','Title',kbHeadFor(b)||b.title)}${wf('wSub','Second line',kbHeadFor(b)?b.title:(b.subtitle||''))}${wf('wLabel','Small label above',kitEyebrow(b))}</div><p class="hint" style="margin:0">${kbHeadFor(b)?'An empty box uses the post title and the course name.':'An empty box uses the course’s own words.'}</p></details>`}`}
 function kitSuggPanel(G){return `<div class="sb-canva kit-sugg"><form class="so-row" data-kpo-sform><input type="search" name="q" value="${esc(G.q||'')}" placeholder="Search for pictures" aria-label="Search for pictures"><button class="btn small" type="submit">Search</button><label class="check"><input type="checkbox" data-kpo-cred${G.cred?' checked':''}> Include pictures that need a credit</label></form>
   ${G.err?`<p class="hint">${esc(G.err)}</p>`:G.loading?'<p class="hint"><span class="spin"></span>Looking for pictures…</p>':G.list&&G.list.length?`<div class="sb-cgrid">${G.list.map((r,i)=>`<button type="button" data-kpo-use="${i}" title="${esc(r.title+(r.credit?' · '+r.credit:''))}"${G.busy?' disabled':''}><img src="${esc(r.thumb)}" alt="" loading="lazy"><span>${G.busy===i+1?'Adding…':r.credit?'Needs a credit':'Free to use'}</span></button>`).join('')}</div>`:G.list?'<p class="hint">Nothing found. Try other words.</p>':''}
   <p class="hint" style="margin:6px 0 0">From Wikimedia Commons: public domain or CC0 pictures, plus ones that need a credit if you tick the box.</p></div>`}
@@ -652,6 +652,7 @@ function kitLogo(ctx,right,bottom,h,bg,mode,ink){ // the site logo, right/bottom
   ctx.drawImage(kitTint(im,col),right-w,bottom-lh,w,lh);return w}
 async function kitRender(b,size,tpl,po){
   po=po||kitPo(b.id);const ov=kitDrawn(b.id);if(po.src)b=Object.assign({},b,{cover:po.src});else if(ov)b=Object.assign({},b,{cover:ov.path});
+  {const H=kbHeadFor(b);if(H)b=Object.assign({},b,{title:H,subtitle:b.title})}
   if(po.wTitle||po.wSub||po.wLabel)b=Object.assign({},b,po.wTitle?{title:po.wTitle}:{},po.wSub?{subtitle:po.wSub}:{},po.wLabel?{eyebrow:po.wLabel}:{});
   const T=Object.assign({},KIT_TPL_DEF,tpl||kitSaved());
   if(po.corner==='none')T.logo='none';else if((po.corner==='logo'||po.corner==='icon')&&T.logo==='none')T.logo='auto';if(po.lcol)T.logo=po.lcol;
@@ -943,6 +944,9 @@ const kbPool=(b,B)=>[...state.books].filter(x=>x.status===(B.type==='new'?'space
 const pool9=(b,B)=>kbPool(b,B).slice(0,9).map(x=>x.id);
 const kbHandles=h=>String(h||'').trim().split(/[\s,]+/).filter(x=>x&&!(x.indexOf('@')>0)).map(x=>x[0]==='@'?x:'@'+x); // handles only: anything that looks like an email address is dropped
 const kbB=b=>{KIT.bld=KIT.bld||{};if(!KIT.bld[b.id])KIT.bld[b.id]=kbNew(b);return KIT.bld[b.id]};
+/* 20 Dec: a post can have its own title, the idea of the post (“Oliver Twist”, “World Book Day”). It is the big title on the pictures and the post’s first line; the course name moves under it. */
+const kbHeadFor=b=>String(((KIT.bld||{})[b.id]||{}).head||'').trim();
+function kbHeadPics(b){Object.keys(KIT.pics||{}).forEach(k=>{if(k.startsWith(b.id+'/'))delete KIT.pics[k]});clearTimeout(KIT.headT);KIT.headT=setTimeout(()=>kitPics(b),300)}
 const kbD=d=>d?fmtDate(d,true):'';
 const kbBare=u=>String(u||'').replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,'');
 function kbAutoOpener(b,B){
@@ -993,6 +997,7 @@ function kitBuild0(b,pl,B){
   else if(pl==='linkedin')parts=[P(hasOp?op:'',7,'sent'),P(lead,8,'cut',LA),...sumP,P(L,9),P(tags.split(' ').slice(0,3).join(' '),4,'words')];
   else if(pl==='threads')parts=[P(hasOp?op:'',7,'sent'),P(lead,8,'cut',LA),...(multi?sumP:sumP.slice(0,1)),P(men,3),P(L,9)];
   else parts=[P(hasOp?op:'',7,'sent'),P(multi?lead+' '+books.map(x=>x.title).join(', '):lead,8,'cut',LA),P(L,9)]; // X and Bluesky: short
+  const HD=String(B.head||'').trim();if(HD)parts.unshift(P(HD,9));
   return kbFit(parts,max,pl)}
 function kbFit(parts,max,pl){
   const J=()=>parts.map(p=>p.t).filter(Boolean).join(pl==='x'||pl==='bluesky'?'\n\n':'\n\n'),n=t=>kitCount(pl,t);
@@ -1024,6 +1029,10 @@ function kbUse(b,s){const B=kbB(b);const ex=s.kind==='exhibition'||s.kind==='eve
   if(ex){Object.assign(B.ex,{kind:s.kind==='event'?'event':(s.starts&&s.starts>new Date().toISOString().slice(0,10)?'opening':'now'),name:s.title||'',venue:s.venue||'',city:s.city||'',starts:s.starts||s.date||'',ends:s.ends||'',url:s.url||''})}
   else{Object.assign(B.fact,{person:s.person||'',date:s.date||'',text:s.opener||''})}
   B.opener=s.opener||'';B.openerAuto=!ex;kbRedraft(b)}
+function kbHeadField(b,B){const sug=[...new Set([B.type==='fact'?B.fact.person:'',B.type==='exhibition'?B.ex.name:''].map(x=>String(x||'').trim()).filter(x=>x&&x!==String(B.head||'').trim()))];
+  return `<div class="field"><label for="kbHead">Post title <span class="hint">(optional): the idea of the post, such as *Oliver Twist* or World Book Day. It becomes the big title on the pictures and the first line of the post, and the course name moves under it. Use *asterisks* for italics.</span></label><input id="kbHead" type="text" data-kb-head value="${esc(B.head||'')}" placeholder="${esc(b.title)}" autocomplete="off">${sug.length?`<div class="so-row" style="margin-top:6px"><span class="hint">Use:</span>${sug.map(x=>`<button type="button" class="cms-chip" data-kb-headuse="${esc(x)}">${esc(x)}</button>`).join('')}${B.head?'<button type="button" class="linkbtn" data-kb-headuse="">Back to the course name</button>':''}</div>`:B.head?'<div class="so-row" style="margin-top:6px"><button type="button" class="linkbtn" data-kb-headuse="">Back to the course name</button></div>':''}</div>`}
+app.addEventListener('input',e=>{if(!e.target.matches||!e.target.matches('[data-kb-head]'))return;const b=bookById(KIT.book);if(!b)return;kbB(b).head=e.target.value;kbRedraft(b);kbHeadPics(b)});
+app.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-kb-headuse]');if(!t)return;const b=bookById(KIT.book);if(!b)return;kbB(b).head=t.dataset.kbHeaduse||'';kbRedraft(b);kbHeadPics(b);socPaint()});
 function kbCard(b){
   const B=kbB(b),O=B.opts,ai=!!KIT.ai;
   const chip=(k,l,cur,attr)=>`<button type="button" class="cms-chip" ${attr}="${k}" aria-pressed="${cur===k}">${l}</button>`;
@@ -1043,6 +1052,7 @@ function kbCard(b){
   return `<div class="em-card kb"><p class="hint" style="margin:0">Choose what the post is about. The pictures and the drafts for each platform below follow these choices.</p>
     <div class="cms-filters" style="margin:0">${KB_TYPES.map(([k,l])=>chip(k,l,B.type,'data-kb-type')).join('')}</div>
     ${fields}
+    ${kbHeadField(b,B)}
     <div class="field"><span class="em-lbl">Include</span><div class="kb-opts">${KB_OPTS.map(([k,l])=>`<label class="check"><input type="checkbox" data-kb-opt="${k}"${O[k]?' checked':''}> ${l}</label>`).join('')}</div></div>
     ${O.tags?`<div class="field"><label>Hashtags <span class="hint">(made from the person, the event, the level and the subject${B.tagsEdited?'; edited':''})</span>${B.tagsEdited?' <button class="linkbtn" type="button" data-kb-tagreset>Back to the suggested ones</button>':''}</label><textarea rows="2" data-kb="tags">${esc(kbTagsNow(b,B))}</textarea></div>`:''}
     ${O.mentions?`<div class="field"><label>Mentions <span class="hint">(Instagram handles${b.partner?`, remembered for ${esc(b.partner)}`:''})</span></label><input type="text" data-kb="handles" name="ose-mentions" autocomplete="off" data-lpignore="true" data-1p-ignore value="${esc(B.handles)}" placeholder="@partner @teacher"></div>`:''}
