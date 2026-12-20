@@ -42,6 +42,23 @@ async function claudeSpec(what: string, w: number, h: number): Promise<Record<st
   return s;
 }
 
+/** 20 Dec: the surface the subject stands on, as rough pencil strokes along floorY: broken runs of uneven strokes, different on the
+ *  left and right, the longest running off both edges. Added first, so the subject covers them where it stands. */
+function roughFloor(spec: Record<string, unknown>, seed: number) {
+  const W = Number(spec.width) || 1200, H = Number(spec.height) || 900, fy = typeof spec.floorY === "number" ? spec.floorY : Math.round(H * 0.88); spec.floorY = fy;
+  let r = (seed % 2147483646) + 1; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, R = (a: number, b: number) => a + rnd() * (b - a);
+  const stroke = (x0: number, x1: number, dy: number, w: number, j: number) => {
+    const pts: number[][] = [], tilt = R(-0.012, 0.012); let drift = 0;
+    for (let x = x0; ; x += R(18, 46)) { const xx = Math.min(x, x1); drift += R(-1.6, 1.6); pts.push([Math.round(xx), Math.round(fy + dy + drift + (xx - x0) * tilt + R(-j, j))]); if (xx >= x1) break; }
+    return { type: "line", points: pts, width: +w.toFixed(1), tone: "ink", smooth: false };
+  };
+  const run = (a: number, b: number, dy: number, w: number, j: number) => { const out: unknown[] = []; let x = a; while (x < b) { const e = Math.min(b, x + R(W * 0.12, W * 0.3)); out.push(stroke(x, e, dy + R(-3, 3), w * R(0.8, 1.15), j)); x = e + R(-W * 0.02, W * 0.035); } return out; };
+  const mid = W * R(0.45, 0.55);
+  const left = [...run(-40, mid + W * 0.05, 0, 3, 4), ...run(-40, W * R(0.18, 0.3), R(6, 11), 1.8, 5), stroke(W * R(0.04, 0.12), W * R(0.16, 0.26), R(-9, -5), 1.4, 3)];
+  const right = [...run(mid - W * 0.05, W + 40, R(-1, 2), 2.8, 5), ...run(W * R(0.68, 0.78), W + 40, R(7, 12), 2, 5), stroke(W * R(0.56, 0.62), W * R(0.7, 0.8), R(-8, -4), 1.4, 3), stroke(W * R(0.86, 0.92), W + 40, R(15, 19), 1.2, 3)];
+  const isFloor = (p: unknown) => { const q = p as { type?: string; points?: number[][] }; if (q?.type !== "line" || !Array.isArray(q.points) || q.points.length < 2) return false; const xs = q.points.map((z) => z[0]); return Math.max(...xs) - Math.min(...xs) > W * 0.5 && q.points.every((z) => Math.abs(z[1] - fy) < 25); };
+  spec.parts = [...left, ...right, ...(spec.parts as unknown[]).filter((p) => !isFloor(p))];
+}
 /** The Studio's renderer, run here: Chalk builds the SVG, sharp draws it, then Chalk's own pencil-and-grain pass runs on the pixels. */
 async function renderSpec(spec: Record<string, unknown>, palette: string, seed: number) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -69,7 +86,7 @@ async function renderSpec(spec: Record<string, unknown>, palette: string, seed: 
 /** Draw one picture and keep it as a Sketch Studio drawing. Returns the drawing's id. */
 export async function studioDraft(title: string, what: string, subject: string): Promise<string> {
   const W = 1200, H = 900, palette = paletteFor(subject), seed = Math.floor(Math.random() * 1e6);
-  const spec = await claudeSpec(what, W, H);
+  const spec = await claudeSpec(what, W, H); roughFloor(spec, seed);
   spec.title = title.slice(0, 120) || String(spec.title);
   const pic = await renderSpec(spec, palette, seed);
   return withSchool(async (q) => {

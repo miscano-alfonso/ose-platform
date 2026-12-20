@@ -868,7 +868,7 @@ export async function drawWeek(max = 2, force = false, only = ""): Promise<{ dra
   const res = await Promise.all(todo.map(async (x) => {
     const it = by.get(x.bookId);
     const what = [`Topic: ${x.person || x.title}`, "A picture for an OH-SO ED social media post (OH-SO ED is an online school for home-educated secondary students).",
-      `The post is about:\n${x.title}\n${x.opener}`, it ? `It is linked to the course ${it.title}.` : "", "Draw one object or a simple scene that sums this up. No words, letters or logos in the picture.", "Sketch the surface the subject sits on as one simple pencil line: a single \"line\" part in ink at y = floorY, running right across the picture and off both edges (from x = -40 to the canvas width + 40; this overrides keeping parts inside the edges), a little uneven like a hand-drawn stroke. Just the line: no table, band or filled floor. Make the subject big: it should fill most of the space above the line."].filter(Boolean).join("\n\n");
+      `The post is about:\n${x.title}\n${x.opener}`, it ? `It is linked to the course ${it.title}.` : "", "Draw one object or a simple scene that sums this up. No words, letters or logos in the picture.", "Set floorY to where the subject stands (about 85 to 90 percent of the way down). Do not draw the floor or a surface line yourself: rough pencil strokes are added along floorY afterwards. Make the subject big: it should fill most of the space above floorY."].filter(Boolean).join("\n\n");
     try { return { id: x.id, pic: await studioDraft(x.title, what, it?.subject || it?.title || ""), err: "" }; }
     catch (e) { console.error("social: week picture failed", e); return { id: x.id, pic: "", err: e instanceof Error ? e.message : "The drawing failed." }; }
   }));

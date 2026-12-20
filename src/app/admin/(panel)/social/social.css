@@ -471,3 +471,8 @@
 #soc .kit-courses{margin:26px 0 8px}
 #soc .kit-courses>summary{cursor:pointer;list-style:revert}
 #soc .kit-courses>summary .em-h{display:inline;margin:0}
+
+/* 20 Dec: move and zoom a drawing in each picture size */
+#soc .kit-zrow{display:flex;align-items:center;gap:8px}
+#soc .kit-zrow input{width:110px}
+#soc .kit-pic img[data-kit-pic]{touch-action:none}
