@@ -79,7 +79,7 @@ function roughFloor(spec: Record<string, unknown>, seed: number) {
   const mid = W * R(0.45, 0.55);
   const left = [...run(-40, mid + W * 0.05, 0, 3, 4), ...run(-40, W * R(0.18, 0.3), R(6, 11), 1.8, 5), stroke(W * R(0.04, 0.12), W * R(0.16, 0.26), R(-9, -5), 1.4, 3)];
   const right = [...run(mid - W * 0.05, W + 40, R(-1, 2), 2.8, 5), ...run(W * R(0.68, 0.78), W + 40, R(7, 12), 2, 5), stroke(W * R(0.56, 0.62), W * R(0.7, 0.8), R(-8, -4), 1.4, 3), stroke(W * R(0.86, 0.92), W + 40, R(15, 19), 1.2, 3)];
-  const isFloor = (p: unknown) => { const q = p as { type?: string; points?: number[][] }; if (q?.type !== "line" || !Array.isArray(q.points) || q.points.length < 2) return false; const xs = q.points.map((z) => z[0]); return Math.max(...xs) - Math.min(...xs) > W * 0.5 && q.points.every((z) => Math.abs(z[1] - fy) < 25); };
+  const isFloor = (p: unknown) => { const q = p as { type?: string; points?: number[][] }; if (q?.type !== "line" || !Array.isArray(q.points) || q.points.length < 2) return false; const xs = q.points.map((z) => z[0]); return Math.max(...xs) - Math.min(...xs) > W * 0.5 && q.points.every((z) => Math.abs(z[1] - floorY) < 25); }; // Claude's own floor line, if it drew one
   spec.parts = [...left, ...right, ...kept.filter((p) => !isFloor(p))];
 }
 /** The Studio's renderer, run here: Chalk builds the SVG, sharp draws it, then Chalk's own pencil-and-grain pass runs on the pixels. */
