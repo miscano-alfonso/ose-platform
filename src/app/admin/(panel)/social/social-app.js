@@ -516,13 +516,17 @@ function kitRich(ctx,txt,maxW,f,fi,ls){let s=String(txt==null?'':txt);if((s.matc
     const ww=meas(t.w,t.i);if(cw+ww>maxW&&cur.length)end();cur.push({w:t.w,i:t.i,ww});cw+=ww}
   end();return lines}
 const kitIt=f=>'italic '+f;
+/* 20 Dec: a title of two or more words, split into two even lines (at the space that makes them closest in width), so it can be set bigger */
+function kitBalance(ctx,t){t=String(t||'').trim();if(/\n/.test(t))return null;const w=t.split(/ +/);if(w.length<2)return null;ctx.font='600 100px Jost, Arial, sans-serif';const m=x=>ctx.measureText(x.replace(/\*/g,'')).width;
+  let best=null,bw=Infinity;for(let i=1;i<w.length;i++){const v=Math.max(m(w.slice(0,i).join(' ')),m(w.slice(i).join(' ')));if(v<bw){bw=v;best=w.slice(0,i).join(' ')+'\n'+w.slice(i).join(' ')}}return best}
 function kitText(ctx,b,box,S,tone,T){
   const eyebrow=(b.eyebrow!=null?b.eyebrow:kitEyebrow(b)).toUpperCase();
-  let last=null;
-  for(let fs=S.title;fs>=S.title*.42;fs-=2){
+  let last=null;const bal=kitBalance(ctx,b.title);
+  for(let fs=S.title*(bal?1.3:1);fs>=S.title*.42;fs-=2){
     const plan=[];let y=0;const add=(lines,f,lh,c,ls,off)=>lines.forEach(r=>{plan.push({r,f,fi:kitIt(f),y:y+off,c,ls});y+=lh});
     if(T.eyebrow&&eyebrow){const f=`600 ${S.eye}px Jost, Arial, sans-serif`;add(kitRich(ctx,eyebrow,box.w,f,kitIt(f),.12*S.eye),f,S.eye*1.35,tone.muted,.12,S.eye);y+=S.eye*.9}
-    const tf=`600 ${fs}px Jost, Arial, sans-serif`,tL=kitRich(ctx,b.title,box.w,tf,kitIt(tf));if(tL.some(l=>l.w>box.w))continue;add(tL,tf,fs*1.04,tone.ink,0,fs*.9);
+    const tf=`600 ${fs}px Jost, Arial, sans-serif`;let tL=bal?kitRich(ctx,bal,box.w,tf,kitIt(tf)):null; // bigger, on two even lines, when that fits
+    if(!tL||tL.length>2||tL.some(l=>l.w>box.w)){if(fs>S.title)continue;tL=kitRich(ctx,b.title,box.w,tf,kitIt(tf));if(tL.some(l=>l.w>box.w))continue}add(tL,tf,fs*1.04,tone.ink,0,fs*.9);
     if(T.subtitle&&b.subtitle){y+=fs*.22;const sf=Math.max(S.sub*.75,Math.min(S.sub,fs*.5)),f=`500 ${sf}px Jost, Arial, sans-serif`;add(kitRich(ctx,b.subtitle,box.w,f,kitIt(f)),f,sf*1.25,tone.ink,0,sf)}
     const byl=b.byline!=null?b.byline:b.partner?'Taught by '+b.partner:'';if(T.partner&&byl){y+=S.small*.9;const f=`400 ${S.small}px Jost, Arial, sans-serif`;add(kitRich(ctx,byl,box.w,f,kitIt(f)).slice(0,3),f,S.small*1.35,tone.muted,0,S.small)}
     last={plan,h:y};if(y<=box.h)return last}
