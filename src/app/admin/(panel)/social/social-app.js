@@ -475,7 +475,7 @@ const KIT_PL=[
   {k:'x',n:'X',max:280,size:'landscape',tip:'280 characters; every link counts as 23.'},
   {k:'threads',n:'Threads',max:500,size:'portrait',tip:'500 characters. Links click, and add a preview card.'},
   {k:'bluesky',n:'Bluesky',max:300,size:'landscape',tip:'300 characters. Paste the link and wait for the card before posting.'}];
-const KIT_SIZES={square:{n:'Square post',w:1080,h:1080},portrait:{n:'Portrait post',w:1080,h:1350},story:{n:'Story / Reel cover',w:1080,h:1920},landscape:{n:'Landscape / link card',w:1200,h:630}};
+const KIT_SIZES={square:{n:'Instagram & Facebook post (square)',w:1080,h:1080},portrait:{n:'Instagram post (portrait)',w:1080,h:1350},story:{n:'Instagram & Facebook Story, Reel, TikTok',w:1080,h:1920},landscape:{n:'Link card: Facebook, LinkedIn, X, Bluesky',w:1200,h:630}}; // 20 Dec: named by the platforms each size is made for
 const kitPl=k=>KIT_PL.find(p=>p.k===k)||{n:k};
 const kitTag=s=>'#'+String(s||'').replace(/&/g,' and ').replace(/^the\s+/i,'').normalize('NFD').replace(/[̀-ͯ]/g,'').split(/[^A-Za-z0-9]+/).filter(Boolean).map(w=>w[0].toUpperCase()+w.slice(1)).join('');
 const KIT_LVL={'KS3':'#KS3','Pre-GCSE':'#PreGCSE','GCSE':'#GCSE','iGCSE':'#IGCSE','IGCSE':'#IGCSE','A-Level':'#ALevel','A Level':'#ALevel','Workshop':'#Workshop'};
@@ -685,7 +685,7 @@ async function kitRender(b,size,tpl,po){
   let img=null;const cov=b.cover||BOOT.icon;if(cov){try{img=await kitLoadImg(cov)}catch(_){}}
   if(img&&drawn&&T.bg!=='custom'){try{const c0=document.createElement('canvas');c0.width=c0.height=1;const g0=c0.getContext('2d');g0.drawImage(img,2,2,1,1,0,0,1,1);const d=g0.getImageData(0,0,1,1).data;rgb[0]=d[0];rgb[1]=d[1];rgb[2]=d[2];ctx.fillStyle=`rgb(${rgb.join(',')})`;ctx.fillRect(0,0,W,H)}catch(_){}} // the drawing's own background, so it blends in
   if(po.mode==='image'||po.mode==='over')return kitFull(ctx,cv,b,size,T,po,img,tone);
-  const SZ=(T.sizes||{})[size]||{},r=img?img.naturalWidth/img.naturalHeight:.75,u=W/1080,cs=(SZ.pic??T.coverSize)/100,ts=(SZ.title??T.titleSize)/100,lz=(SZ.label??100)/100; // 20 Dec (§1): sizes for each format
+  const SZ=(T.sizes||{})[size]||{},r=img?img.naturalWidth/img.naturalHeight:.75,u=W/1080,cs=(SZ.pic??T.coverSize)/100,ts=(SZ.title??T.titleSize)/100*(drawn?(Number(((po.tsz)||{})[size])||100)/100:1),lz=(SZ.label??100)/100; // 20 Dec (§1): sizes for each format
   const S={title:86*u*ts,sub:34*u,small:27*u,eye:24*u*lz};
   const urlTxt=(T.urlText||'').trim()||kitBase().replace(/^https?:\/\//,'').replace(/\/$/,'');
   const bz=size==='story'?1.4:1;const brand=(x,yb,small,center)=>{if(!T.url)return;ctx.font=`500 ${(small?17:21)*u*bz}px Jost, Arial, sans-serif`;ctx.fillStyle=tone.muted;ctx.textAlign=center?'center':'left';ctx.fillText(urlTxt,x,yb);ctx.textAlign='left'};
@@ -695,6 +695,8 @@ async function kitRender(b,size,tpl,po){
   const logo=yb=>mark(logoL?M+(icon?IW:LW):W-M,yb);
   const dp=((po.dpan)||{})[size];
   const topL=r=>{if(topLabel){const fs=Math.round(34*u*(((T.sizes||{})[size]||{}).label??100)/100*(size==='story'?1.25:1)),f=`600 ${fs}px Jost, Arial, sans-serif`;ctx.save();ctx.font=f;ctx.fillStyle=tone.muted;ctx.textAlign='left';if('letterSpacing' in ctx)ctx.letterSpacing=(fs*.12)+'px';ctx.fillText(topLabel,M,Math.round(M+fs*.74));ctx.restore()}return r};
+  const toff=drawn?(((po.toff)||{})[size]||null):null; // 20 Dec: words dragged to a new place, kept inside the margins
+  const kitDT=(c,res,x,y,al)=>{if(toff&&res){const bw=Math.max(0,...res.plan.map(q=>q.r.w)),l=al==='right'?x-bw:al?x-bw/2:x;x+=Math.max(M-l,Math.min(W-M-(l+bw),toff[0]*W));y+=Math.max(M-y,Math.min(H-M-(y+res.h),toff[1]*H))}kitDrawText(c,res,x,y,al)};
   const pic=(x,y,w,h)=>img?(drawn?(size==='landscape'?kitFitDrawn(ctx,img,x,y,w,h,dp,W,H):topL(kitBleedDrawn(ctx,img,W,H,y,h,dp))):hang&&b.cover?kitCrop(ctx,img,x,y,w,h,T.shadow):kitCover(ctx,img,x,y,w,h,T.shadow,center?'center':rightT?'right':'lefttop')):{x,y,w,h};
   // 20 Dec: words where you choose them (a corner, or the middle on the left or right), over the drawing, inside the margins and clear of the logo
   const tpos=drawn&&img?String(((po.tpos)||{})[size]||''):'';
@@ -703,7 +705,7 @@ async function kitRender(b,size,tpl,po){
     const TT=Object.assign({},T,{eyebrow:eyeOn}),S2=size==='landscape'?{title:58*ts,sub:26,small:21,eye:27*lz}:Object.assign({},S,{eye:S.eye*1.6}),tw=W*(size==='landscape'?.5:.66);
     const res=kitText(ctx,b,{w:tw,h:H*(size==='landscape'?.6:.42)},S2,tone,TT),rh=res?res.h:0,lift=vp==='bottom'&&LH?LHH+Math.round(72*u):0; // above the logo's line, whichever side the logo is on
     const ty=vp==='top'?mg:vp==='middle'?Math.round((H-rh)/2):H-mg-rh-lift;
-    if(res)kitDrawText(ctx,res,hp==='right'?W-mg:mg,ty,hp==='right'?'right':false);
+    if(res)kitDT(ctx,res,hp==='right'?W-mg:mg,ty,hp==='right'?'right':false);
     mark(logoL?mg+(icon?IW:LW):W-mg,H-mg+8*u);return cv}
   if(size==='landscape'){ // picture on one side, hanging from the top (or standing on the bottom); text beside it
     const m=54,pw=Math.round(W*.44*cs),ph=H-2*m,px=rightT?m:W-m-pw,py=m; // the same margin on the three sides facing the edges
@@ -711,7 +713,7 @@ async function kitRender(b,size,tpl,po){
     const c=pic(px,py,pw,ph),tx=rightT?c.x+c.w+50:mg,tw=rightT?W-mg-tx:c.x-50-mg,st={title:58*ts,sub:26,small:21,eye:18*lz};
     const logoTop=bot?mg:H-mg-LHH,ty=bot?mg+LHH+34:mg;
     const res=bot?kitText(ctx,b,{w:tw,h:H-mg-ty},st,tone,T):kitFit(ctx,b,tw,logoTop-30-ty,logoL?0:tw-LW-30,H-mg-ty,st,tone,T);
-    if(res)kitDrawText(ctx,res,rightT?tx:tx,ty,false);
+    if(res)kitDT(ctx,res,rightT?tx:tx,ty,false);
     mark(rightT?W-mg:mg+(icon?IW:LW),bot?mg+LHH:H-mg+8*u); // 20 Dec: always in the corner on the words' side, on the same margin
     return cv}
   // square, portrait and story: the picture hangs from the top with the text below, or stands on the bottom with the text above
@@ -723,10 +725,10 @@ async function kitRender(b,size,tpl,po){
   if(!bot){
     const ty=drawn&&size==='square'?c.y+c.h*.8:c.y+c.h+64*u,lb=H-M+8*u,above=lb-LHH-40*u-ty; // 20 Dec: on a square drawing post the words may start over the drawing's foot, so the title can be bigger
     const res=center?kitText(ctx,b,{w:W-2*M,h:above},S2,tone,T):kitFit(ctx,b,W-2*M,above,rightT!==logoL?0:W-2*M-LW-40*u,H-M-ty,S2,tone,T);
-    if(res)kitDrawText(ctx,res,tX,ty,tAl);logo(lb);
+    if(res)kitDT(ctx,res,tX,drawn?Math.max(ty,Math.round(lb-LHH-40*u-res.h)):ty,tAl);logo(lb);
   }else{
     const lb=M+LHH;logo(lb);const ty=lb+56*u,res=kitText(ctx,b,{w:W-2*M,h:c.y-50*u-ty},S2,tone,T);
-    if(res)kitDrawText(ctx,res,tX,ty,tAl);
+    if(res)kitDT(ctx,res,tX,ty,tAl);
   }
   return cv}
 /* ---- the shared picture template (one for the whole team) ---- */
@@ -806,10 +808,15 @@ function kitSetDp(b,k,v){const all=Object.assign({},kitPo(b.id).dpan||{});if(v)a
 const kitPicBusy={};async function kitPic1(b,k){if(kitPicBusy[k]){kitPicBusy[k]=2;return}kitPicBusy[k]=1;try{const cv=await kitRender(b,k);KIT.pics[b.id+'/'+k]=cv.toDataURL('image/jpeg',.9);const el=document.querySelector(`[data-kit-pic="${k}"]`);if(el)el.src=KIT.pics[b.id+'/'+k]}catch(_){}const again=kitPicBusy[k]===2;kitPicBusy[k]=0;if(again)kitPic1(b,k);else kitPvPaint()}
 app.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.kitTp;if(!k)return;const b=bookById(KIT.book);if(!b)return;const all=Object.assign({},kitPo(b.id).tpos||{});if(e.target.value)all[k]=e.target.value;else delete all[k];kitSetPo(b.id,{tpos:Object.keys(all).length?all:''});kitPic1(b,k)});
 app.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.kitZ;if(!k)return;const b=bookById(KIT.book);if(!b)return;const d=kitDp(b,k);kitSetDp(b,k,[d[0],d[1],+e.target.value]);kitPic1(b,k)});
-app.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-kit-zr]');if(!t)return;const b=bookById(KIT.book);if(!b)return;const k=t.dataset.kitZr;kitSetDp(b,k,null);const r=document.querySelector(`[data-kit-z="${k}"]`);if(r)r.value=100;kitPic1(b,k)});
+app.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-kit-zr]');if(!t)return;const b=bookById(KIT.book);if(!b)return;const k=t.dataset.kitZr;kitSetDp(b,k,null);
+  const po=kitPo(b.id),drop=key=>{const o=Object.assign({},po[key]||{});delete o[k];return Object.keys(o).length?o:''};kitSetPo(b.id,{tsz:drop('tsz'),toff:drop('toff'),tpos:drop('tpos')}); // Reset: the drawing, the words' size and place, all back
+  [['kitZ',100],['kitTs',100]].forEach(([a,v])=>{const r=document.querySelector(`[data-${a==='kitZ'?'kit-z':'kit-ts'}="${k}"]`);if(r)r.value=v});const sel=document.querySelector(`[data-kit-tp="${k}"]`);if(sel)sel.value='';kitPic1(b,k)});
+app.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-kit-dragw]');if(!t)return;KIT.dragWords=t.dataset.kitDragw==='w';document.querySelectorAll('[data-kit-dragw]').forEach(x=>x.setAttribute('aria-pressed',String((x.dataset.kitDragw==='w')===KIT.dragWords)))});
+app.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.kitTs;if(!k)return;const b=bookById(KIT.book);if(!b)return;const o=Object.assign({},kitPo(b.id).tsz||{});if(+e.target.value===100)delete o[k];else o[k]=+e.target.value;kitSetPo(b.id,{tsz:Object.keys(o).length?o:''});kitPic1(b,k)});
 let kitDrag=null;
-app.addEventListener('pointerdown',e=>{const im=e.target.closest&&e.target.closest('img[data-kit-pic]');if(!im)return;const b=bookById(KIT.book);if(!b||kitPo(b.id).src||!kitDrawn(b.id))return;e.preventDefault();try{im.setPointerCapture(e.pointerId)}catch(_){}kitDrag={b,k:im.dataset.kitPic,im,x:e.clientX,y:e.clientY,id:e.pointerId,d:kitDp(b,im.dataset.kitPic).slice()}});
-app.addEventListener('pointermove',e=>{const D=kitDrag;if(!D||e.pointerId!==D.id)return;D.d[0]+=(e.clientX-D.x)/Math.max(1,D.im.clientWidth);D.d[1]+=(e.clientY-D.y)/Math.max(1,D.im.clientHeight);D.x=e.clientX;D.y=e.clientY;D.d[0]=Math.max(-.8,Math.min(.8,D.d[0]));D.d[1]=Math.max(-.8,Math.min(.8,D.d[1]));kitSetDp(D.b,D.k,[+D.d[0].toFixed(4),+D.d[1].toFixed(4),D.d[2]]);kitPic1(D.b,D.k)});
+app.addEventListener('pointerdown',e=>{const im=e.target.closest&&e.target.closest('img[data-kit-pic]');if(!im)return;const b=bookById(KIT.book);if(!b||kitPo(b.id).src||!kitDrawn(b.id))return;e.preventDefault();try{im.setPointerCapture(e.pointerId)}catch(_){}const kk=im.dataset.kitPic,wo=((kitPo(b.id).toff)||{})[kk]||[0,0];kitDrag={b,k:kk,im,x:e.clientX,y:e.clientY,id:e.pointerId,words:!!KIT.dragWords,d:KIT.dragWords?wo.slice():kitDp(b,kk).slice()}});
+app.addEventListener('pointermove',e=>{const D=kitDrag;if(!D||e.pointerId!==D.id)return;D.d[0]+=(e.clientX-D.x)/Math.max(1,D.im.clientWidth);D.d[1]+=(e.clientY-D.y)/Math.max(1,D.im.clientHeight);D.x=e.clientX;D.y=e.clientY;D.d[0]=Math.max(-.8,Math.min(.8,D.d[0]));D.d[1]=Math.max(-.8,Math.min(.8,D.d[1]));
+  if(D.words){const o=Object.assign({},kitPo(D.b.id).toff||{});o[D.k]=[+D.d[0].toFixed(4),+D.d[1].toFixed(4)];kitSetPo(D.b.id,{toff:o})}else kitSetDp(D.b,D.k,[+D.d[0].toFixed(4),+D.d[1].toFixed(4),D.d[2]]);kitPic1(D.b,D.k)});
 const kitDragEnd=e=>{if(kitDrag&&e.pointerId===kitDrag.id)kitDrag=null};app.addEventListener('pointerup',kitDragEnd);app.addEventListener('pointercancel',kitDragEnd);
 async function kitBlob(b,size,type){const cv=await kitRender(b,size);return new Promise(ok=>cv.toBlob(ok,type||'image/png',.92))}
 async function kitDownload(b,size){const bl=await kitBlob(b,size,'image/png');const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=`ohsoed-${b.id}-${size}-${KIT_SIZES[size].w}x${KIT_SIZES[size].h}.png`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
@@ -871,7 +878,7 @@ function kitBookView(){
   if(!KIT.drafts[b.id]){KIT.drafts[b.id]={};KIT_PL.forEach(p=>KIT.drafts[b.id][p.k]=kitBuild(b,p.k))}
   const ED=(KIT.edited||{})[b.id]||{};
   const D=KIT.drafts[b.id];
-  const pics=Object.entries(KIT_SIZES).map(([k,z])=>`<figure class="kit-pic"><div class="kit-picbox" style="aspect-ratio:${z.w}/${z.h}"><img data-kit-pic="${k}" alt="${esc(z.n)} picture for ${esc(b.title)}" src="${KIT.pics[b.id+'/'+k]||''}"></div><figcaption><b>${z.n}</b> <span>${z.w} × ${z.h}</span></figcaption>${!kitPo(b.id).src&&kitDrawn(b.id)?`<div class="kit-zrow"><span class="hint">Zoom</span><input type="range" min="60" max="220" value="${kitDp(b,k)[2]}" data-kit-z="${k}" aria-label="Zoom the drawing in the ${esc(z.n)}"><button class="linkbtn" type="button" data-kit-zr="${k}">Reset</button></div><label class="kit-zrow"><span class="hint">Text</span><select data-kit-tp="${k}" aria-label="Where the words go in the ${esc(z.n)}">${[['','As in the template'],['top-left','Top left'],['top-right','Top right'],['middle-left','Middle, left'],['middle-right','Middle, right'],['bottom-left','Bottom left'],['bottom-right','Bottom right']].map(([v,l])=>`<option value="${v}"${(((kitPo(b.id).tpos)||{})[k]||'')===v?' selected':''}>${l}</option>`).join('')}</select></label>`:''}<button class="btn small" type="button" data-kit-dl="${k}">Download</button></figure>`).join('');
+  const pics=Object.entries(KIT_SIZES).map(([k,z])=>`<figure class="kit-pic"><div class="kit-picbox" style="aspect-ratio:${z.w}/${z.h}"><img data-kit-pic="${k}" alt="${esc(z.n)} picture for ${esc(b.title)}" src="${KIT.pics[b.id+'/'+k]||''}"></div><figcaption><b>${z.n}</b> <span>${z.w} × ${z.h}</span></figcaption>${!kitPo(b.id).src&&kitDrawn(b.id)?`<div class="kit-zrow"><span class="hint">Zoom</span><input type="range" min="60" max="220" value="${kitDp(b,k)[2]}" data-kit-z="${k}" aria-label="Zoom the drawing in the ${esc(z.n)}"><button class="linkbtn" type="button" data-kit-zr="${k}">Reset</button></div><div class="kit-zrow"><span class="hint">Text size</span><input type="range" min="60" max="180" value="${((kitPo(b.id).tsz)||{})[k]||100}" data-kit-ts="${k}" aria-label="Size of the words in the ${esc(z.n)}"></div><label class="kit-zrow"><span class="hint">Text</span><select data-kit-tp="${k}" aria-label="Where the words go in the ${esc(z.n)}">${[['','As in the template'],['top-left','Top left'],['top-right','Top right'],['middle-left','Middle, left'],['middle-right','Middle, right'],['bottom-left','Bottom left'],['bottom-right','Bottom right']].map(([v,l])=>`<option value="${v}"${(((kitPo(b.id).tpos)||{})[k]||'')===v?' selected':''}>${l}</option>`).join('')}</select></label>`:''}<button class="btn small" type="button" data-kit-dl="${k}">Download</button></figure>`).join('');
   const many=kbBooks(b,kbB(b)).length>1;
   KIT.open=KIT.open||{instagram:true};KIT.inc=KIT.inc||{};
   const M=kitMaster(),Mn=kitPl(M).n;
@@ -898,7 +905,7 @@ function kitBookView(){
     ${cfg.gated?'<p class="so-warn" style="max-width:900px">The website is still password-protected. Link previews and pictures work, but people who click through will be asked for the preview password until the site goes public.</p>':''}
     <div class="em-card kit-where"><b>Where to post</b><div class="cms-filters" style="margin:0">${kitOrdered().map(p=>`<button type="button" class="cms-chip" data-kit-where="${p.k}" aria-pressed="${kitWhere().includes(p.k)}">${p.n}</button>`).join('')}</div>${kitWhere().join()!==kitWhereDefault().join()&&kitWhere().length?'<label class="kit-wdef"><input type="checkbox" data-kit-wdef> Make this my default</label>':''}</div>
     <h2 class="em-h">Build the post</h2><div class="so-row kit-saved"><span class="hint">${KIT.restored&&KIT.restored.id===b.id?`Your edits from ${esc(fmtStamp(KIT.restored.at))} were brought back.`:'Your edits are kept in this browser as you work, so they survive a reload or a trip to Sketch Studio.'}</span><button class="linkbtn" type="button" data-kit-revert>Back to the original suggestion</button></div>${kbCard(b)}
-    <div class="em-card kit-pics" style="margin-top:16px"><h2 class="em-h" style="margin:0">Pictures</h2>${kitPicTools(b)}${!kitPo(b.id).src&&kitDrawn(b.id)?'<p class="hint" style="margin:10px 0 0">Drag a picture to move the drawing, and use Zoom under it to make it bigger or smaller. Each size keeps its own.</p>':''}<div class="kit-picrow">${pics}</div></div>
+    <div class="em-card kit-pics" style="margin-top:16px"><h2 class="em-h" style="margin:0">Pictures</h2>${kitPicTools(b)}${!kitPo(b.id).src&&kitDrawn(b.id)?'<p class="hint" style="margin:10px 0 0">Drag a picture to move the drawing or the words, and use the sliders under it to size them. Each size keeps its own; Reset puts it back.</p><div class="so-row" style="margin:8px 0 0;gap:8px"><span class="hint">Drag moves</span><div class="em-seg" role="group" aria-label="What dragging moves">'+[['','The drawing'],['w','The words']].map(([v,l])=>`<button type="button" data-kit-dragw="${v}" aria-pressed="${(KIT.dragWords?'w':'')===v}">${l}</button>`).join('')+'</div></div>':''}<div class="kit-picrow">${pics}</div></div>
     ${kitCarousel(b)}${kbSlides(b)}
     <h2 class="em-h">Posts</h2><p class="hint" style="margin:-4px 0 14px;max-width:900px">Drafts for each platform, built from the choices above. Edit them here (an edited draft stops following the choices until you rewrite it), copy them into each app, and save the ones you plan to the calendar. Every link carries tracking tags (utm_source = the platform), so visits from each platform show up separately in website analytics.</p>
     ${shown.length?`<div class="kit-postbar"><button class="linkbtn" type="button" data-kit-expand="${allOpen?0:1}">${allOpen?'Collapse all':'Expand all'}</button><button class="btn solid small" type="button" data-kit-saveall style="margin-left:auto">Save ${shown.length===1?'it':shown.length===2?'both':'all '+shown.length} to the calendar</button></div>
