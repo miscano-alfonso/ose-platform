@@ -852,11 +852,12 @@ export function weekIds(m: Moments): string[] {
   return L.slice(0, 6).map((x) => x.id);
 }
 /** Draw the pictures still missing for the week's ideas, a few at a time (each takes a minute or two). */
-export async function drawWeek(max = 2, force = false): Promise<{ drawn: number; busy: number; left: number }> {
+export async function drawWeek(max = 2, force = false, only = ""): Promise<{ drawn: number; busy: number; left: number }> {
   const c = await aiCfg(); if (!c.key) return { drawn: 0, busy: 0, left: 0 };
   let m = await momentsLoad(); const ids = weekIds(m), now = Date.now();
   const age = (x: Moment) => (x.picTry ? now - Date.parse(x.picTry) : Infinity);
-  const due = m.items.filter((x) => ids.includes(x.id) && !x.pic);
+  if (only) { const x = m.items.find((y) => y.id === only); if (!x) fail("That moment is no longer on the list."); if (x!.picTry && !x!.pic && !x!.picErr && age(x!) < 12 * 60000) return { drawn: 0, busy: 1, left: 1 }; delete x!.pic; delete x!.picAt; delete x!.picErr; delete x!.picTry; } // draw this one again (the old drawing stays in the Studio)
+  const due = m.items.filter((x) => (only ? x.id === only : ids.includes(x.id)) && !x.pic);
   const busy = due.filter((x) => !x.picErr && age(x) < 12 * 60000).length;
   const todo = due.filter((x) => (x.picErr ? force || age(x) > 6 * 3600000 : age(x) >= 12 * 60000)).slice(0, max);
   if (!todo.length) return { drawn: 0, busy, left: due.length };
@@ -867,7 +868,7 @@ export async function drawWeek(max = 2, force = false): Promise<{ drawn: number;
   const res = await Promise.all(todo.map(async (x) => {
     const it = by.get(x.bookId);
     const what = [`Topic: ${x.person || x.title}`, "A picture for an OH-SO ED social media post (OH-SO ED is an online school for home-educated secondary students).",
-      `The post is about:\n${x.title}\n${x.opener}`, it ? `It is linked to the course ${it.title}.` : "", "Draw one object or a simple scene that sums this up. No words, letters or logos in the picture."].filter(Boolean).join("\n\n");
+      `The post is about:\n${x.title}\n${x.opener}`, it ? `It is linked to the course ${it.title}.` : "", "Draw one object or a simple scene that sums this up. No words, letters or logos in the picture.", "Stand the subject on a surface (a table top, desk, shelf, floor or ground, whichever suits it), drawn as a wide band right across the picture: it runs off both the left and right edges (from x = -40 to the canvas width + 40; this overrides keeping parts inside the edges), with its top edge at floorY. Make the subject big: it should fill most of the space above the surface."].filter(Boolean).join("\n\n");
     try { return { id: x.id, pic: await studioDraft(x.title, what, it?.subject || it?.title || ""), err: "" }; }
     catch (e) { console.error("social: week picture failed", e); return { id: x.id, pic: "", err: e instanceof Error ? e.message : "The drawing failed." }; }
   }));
@@ -877,5 +878,5 @@ export async function drawWeek(max = 2, force = false): Promise<{ drawn: number;
     if (r.pic) { x.pic = r.pic; x.picAt = new Date().toISOString(); delete x.picErr; drawn++; } else x.picErr = r.err.slice(0, 200);
   }
   await momentsSave(m);
-  return { drawn, busy, left: m.items.filter((x) => ids.includes(x.id) && !x.pic).length };
+  return { drawn, busy, left: only ? 0 : m.items.filter((x) => ids.includes(x.id) && !x.pic).length };
 }

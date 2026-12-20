@@ -217,7 +217,7 @@ async function studioDraw(job){const say=t=>{if(job.where==='sb'&&SOC.build)sbMs
   // the words without web addresses (tracking links mean nothing to the drawing) and without repeated lines
   const seen=new Set(),words=job.words.join('\n').replace(/https?:\/\/\S+/g,'').split('\n').map(x=>x.replace(/\s+/g,' ').trim()).filter(x=>x&&!/^[^:]{0,30}:$/.test(x)&&!seen.has(x.toLowerCase())&&seen.add(x.toLowerCase())).join('\n').slice(0,1500);
   const brief=['Topic: '+String(job.topic||'').slice(0,120),'A picture for an OH-SO ED social media post (OH-SO ED is an online school for home-educated secondary students).',
-    words?'The post is about:\n'+words:'',src?'It links to a page about: '+src:'','Draw one object or a simple scene that sums this up. No words, letters or logos in the picture.'].filter(Boolean).join('\n\n');
+    words?'The post is about:\n'+words:'',src?'It links to a page about: '+src:'','Draw one object or a simple scene that sums this up. No words, letters or logos in the picture.','Stand the subject on a surface (a table top, desk, shelf, floor or ground, whichever suits it), drawn as a wide band right across the picture: it runs off both the left and right edges (from x = -40 to the canvas width + 40; this overrides keeping parts inside the edges), with its top edge at floorY. Make the subject big: it should fill most of the space above the surface.'].filter(Boolean).join('\n\n');
   studioJob=Object.assign({},job,{brief,win:w,sent:false});
   try{w.location.href='/studio?from=social'}catch(_){}
   say('Sketch Studio is drawing it in the other tab (a minute or two). It comes back here as the picture when it’s done. Your post is saved, so nothing is lost if this page reloads.')}
@@ -542,6 +542,9 @@ const kitTrimC=new Map();function kitTrim(img){const k=img.src;if(kitTrimC.has(k
     for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;if(Math.abs(d[i]-b0[0])+Math.abs(d[i+1]-b0[1])+Math.abs(d[i+2]-b0[2])>48){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
     if(x1>x0&&y1>y0){const pad=Math.round(Math.max(x1-x0,y1-y0)*.06);x0=Math.max(0,x0-pad);y0=Math.max(0,y0-pad);x1=Math.min(w-1,x1+pad);y1=Math.min(h-1,y1+pad);r={sx:x0/f,sy:y0/f,sw:(x1-x0+1)/f,sh:(y1-y0+1)/f}}}catch(_){}
   kitTrimC.set(k,r);return r}
+function kitBleedDrawn(ctx,img,W,H,y,h,rgb){const t=kitTrim(img),s=Math.min(W*1.08/t.sw,h*1.32/t.sh),dw=t.sw*s,dh=t.sh*s,dx=(W-dw)/2,dy=Math.max(0,y-h*.04);ctx.drawImage(img,t.sx,t.sy,t.sw,t.sh,dx,dy,dw,dh);
+  const fy=y+h*.84,fe=y+h*1.14,bot=Math.min(H,dy+dh);if(bot>fy){const c=rgb.join(','),g=ctx.createLinearGradient(0,fy,0,fe);g.addColorStop(0,`rgba(${c},0)`);g.addColorStop(1,`rgba(${c},.9)`);ctx.fillStyle=g;ctx.fillRect(0,fy,W,Math.min(bot,fe)-fy);if(bot>fe){ctx.fillStyle=`rgba(${c},.9)`;ctx.fillRect(0,fe,W,bot-fe)}}
+  return {x:0,y,w:W,h}} // 20 Dec: the layout keeps its own box, so the words go where they always do, over the drawing's foot
 function kitFitDrawn(ctx,img,x,y,w,h){const t=kitTrim(img),s=Math.min(w/t.sw,h/t.sh),cw=Math.round(t.sw*s),ch=Math.round(t.sh*s),cx=Math.round(x+(w-cw)/2),cy=Math.round(y+(h-ch)/2);ctx.drawImage(img,t.sx,t.sy,t.sw,t.sh,cx,cy,cw,ch);return {x:cx,y:cy,w:cw,h:ch}}
 function kitCover(ctx,img,x,y,w,h,shadow,align){const s=Math.min(w/img.naturalWidth,h/img.naturalHeight),cw=Math.round(img.naturalWidth*s),ch=Math.round(img.naturalHeight*s),cx=Math.round(align==='left'||align==='lefttop'?x:align==='right'?x+w-cw:x+(w-cw)/2),cy=Math.round(align==='lefttop'?y:y+(h-ch)/2);
   if(shadow){ctx.save();ctx.shadowColor='rgba(0,0,0,.28)';ctx.shadowBlur=Math.round(cw*.08);ctx.shadowOffsetY=Math.round(cw*.035);ctx.fillStyle='#fff';ctx.fillRect(cx,cy,cw,ch);ctx.restore()}ctx.drawImage(img,cx,cy,cw,ch);return {x:cx,y:cy,w:cw,h:ch}}
@@ -682,7 +685,7 @@ async function kitRender(b,size,tpl,po){
   const M=Math.round(84*u),LW=kitLogoW(LH),LHH=LH*.55,hang=String(T.hang)!=='false',bot=T.pos==='bottom',rightT=T.side==='right',logoL=T.logoSide==='left',center=T.coverAlign==='center';
   const icon=po.corner==='icon'&&!!kitIconI,IW=LHH*1.25,mark=(right,bottom)=>{if(!LH)return;if(icon)ctx.drawImage(kitIconI,right-IW,bottom-IW,IW,IW);else kitLogo(ctx,right,bottom,LH,rgb,T.logo,tone.ink)};
   const logo=yb=>mark(logoL?M+(icon?IW:LW):W-M,yb);
-  const pic=(x,y,w,h)=>img?(drawn?kitFitDrawn(ctx,img,x,y,w,h):hang&&b.cover?kitCrop(ctx,img,x,y,w,h,T.shadow):kitCover(ctx,img,x,y,w,h,T.shadow,center?'center':rightT?'right':'lefttop')):{x,y,w,h};
+  const pic=(x,y,w,h)=>img?(drawn?(size==='landscape'?kitFitDrawn(ctx,img,x,y,w,h):kitBleedDrawn(ctx,img,W,H,y,h,rgb)):hang&&b.cover?kitCrop(ctx,img,x,y,w,h,T.shadow):kitCover(ctx,img,x,y,w,h,T.shadow,center?'center':rightT?'right':'lefttop')):{x,y,w,h};
   if(size==='landscape'){ // picture on one side, hanging from the top (or standing on the bottom); text beside it
     const m=54,pw=Math.round(W*.44*cs),ph=H-2*m,px=rightT?m:W-m-pw,py=m; // the same margin on the three sides facing the edges
     const c=pic(px,py,pw,ph),tx=rightT?c.x+c.w+50:m,tw=rightT?W-m-tx:c.x-50-m,st={title:58*ts,sub:26,small:21,eye:18*lz};
@@ -794,8 +797,11 @@ function kitWeek(){const M=KIT.moments;if(!M)return '';const its=kitWeekItems(),
   ${its.length?`<div class="mgrid kit-week">${its.map(x=>{const b=bookById(x.bookId),busy=!x.pic&&!x.picErr&&x.picTry&&Date.now()-Date.parse(x.picTry)<12*60e3;
     return `<article class="mc"><div class="mc-pic mc-draw" style="background:${esc(b.tileColor||'#0f1747')}">${x.pic?`<img src="${kitWeekPic(x)}" alt="" loading="lazy">`:`<span class="mc-wait">${busy?'<span class="spin"></span>Drawing…':'No picture yet'}</span>`}<span class="mc-kind">${esc(MOM_KIND[x.kind]||x.kind)}</span></div>
     <div class="mc-body"><p class="mc-date">${x.date?esc(fmtDate(x.date,true))+' · '+kbDays(x.date):''}</p><h3>${esc(x.title)}</h3><p class="hint" style="margin:0">For: ${esc(b.title)}</p>${x.why?`<p class="mc-why">Why: ${esc(x.why)}</p>`:''}
-    <div class="so-row mc-acts"><button class="btn solid small" type="button" data-kb-mom="${esc(x.id)}">Make a post</button></div></div></article>`}).join('')}</div>`
+    <div class="so-row mc-acts"><button class="btn solid small" type="button" data-kb-mom="${esc(x.id)}">Make a post</button>${KIT.ai&&(x.pic||x.picErr)?`<button class="linkbtn" type="button" data-week-redraw="${esc(x.id)}"${KIT.weekDrawing?' disabled':''}>Draw again</button>`:''}</div></div></article>`}).join('')}</div>`
   :`<div class="empty"><b>No moments this week yet.</b>Update the list on the Moments page.</div>`}`}
+app.addEventListener('click',async e=>{const t=e.target.closest&&e.target.closest('[data-week-redraw]');if(!t||KIT.weekDrawing)return;const id=t.dataset.weekRedraw;KIT.weekDrawing=true;
+  const M=KIT.moments,x=M&&(M.items||[]).find(y=>y.id===id);if(x){delete x.pic;delete x.picErr;x.picTry=new Date().toISOString()}socPaint();toast('Drawing it again: a minute or two. The old drawing stays in Sketch Studio.');
+  try{const r=await api('socialredraw',{id});if(r.moments)KIT.moments=r.moments;toast(r.drawn?'Drawn again':'It couldn’t be drawn this time. Try again in a minute.')}catch(err){toast(err.message)}KIT.weekDrawing=false;socPaint()});
 app.addEventListener('click',async e=>{const t=e.target.closest&&e.target.closest('[data-week-draw],[data-kit-courses]');if(!t)return;
   if(t.dataset.kitCourses!==undefined){KIT.coursesOpen=!t.closest('details').open;return}
   if(KIT.weekDrawing)return;KIT.weekDrawing=true;socPaint();let force=true;

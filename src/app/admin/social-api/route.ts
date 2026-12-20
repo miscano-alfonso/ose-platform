@@ -105,6 +105,7 @@ export async function POST(req: NextRequest) {
       case "socialsourceadd": return out(await S.sourceAdd(b, me.email));
       case "socialsourcedel": return out(await S.sourceRemove(String(b.id ?? "")));
       case "socialmomentdismiss": return out({ ok: true, moments: await S.dismissMoment(String(b.id ?? "")) });
+      case "socialredraw": { const r = await S.drawWeek(1, true, String(b.id ?? "")); return out({ ...r, moments: await S.momentsForClient() }); }
       case "socialdrawweek": { const r = await S.drawWeek(2, !!b.force); return out({ ...r, moments: await S.momentsForClient() }); }
       case "socialmomentrestore": return out({ moments: await S.restoreMoment(String(b.id ?? "")) });
       case "socialhandle": await S.saveHandle(String(b.partner ?? ""), String(b.handles ?? "")); return out({ ok: true });
