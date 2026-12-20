@@ -595,16 +595,16 @@ export async function sourceAdd(b: Record<string, unknown>, by: string) {
   }
   const str = (v: unknown, n: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
   const list = await sourcesList(); const old = list.find((x) => x.name === name);
-  const src: Source = { id: old?.id ?? randomBytes(5).toString("hex"), name, title: str(info.title, 200) || guess, summary: str(info.summary, 900), about: str(info.about, 300),
+  const src: Source = { id: old?.id ?? [...randomBytes(10)].map((x) => String.fromCharCode(97 + (x % 26))).join(""), name, title: str(info.title, 200) || guess, summary: str(info.summary, 900), about: str(info.about, 300),
     dates: (Array.isArray(info.dates) ? info.dates : []).map((d) => str(d, 200)).filter(Boolean).slice(0, 15), pages, words, cover: cover || old?.cover || "", added: new Date().toISOString(), by };
-  await kvSet("source:" + src.id, sampleText(text, 60000));
+  await kvSet("src_" + src.id, sampleText(text, 60000)); // social_kv keys are lower-case letters and _ only
   const next = [src, ...list.filter((x) => x.name !== name)].slice(0, 30);
   await kvSet("sources", next);
   return { sources: next, source: src };
 }
 export async function sourceRemove(id: string) {
   const list = await sourcesList(); const next = list.filter((x) => x.id !== id);
-  if (next.length !== list.length) { await kvSet("sources", next); await kvSet("source:" + id, null); }
+  if (next.length !== list.length) { await kvSet("sources", next); if (/^[a-z]{1,30}$/.test(id)) await kvSet("src_" + id, null); }
   return { sources: next };
 }
 function pageUrl(raw: string): string { // only ordinary public web pages
