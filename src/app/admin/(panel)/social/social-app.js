@@ -641,6 +641,7 @@ function funAct(L, act, D, txt) {
   if (act === 'Front') { L.splice(+D.i, 1); L.push(f); return L.length - 1 }
   return -1;
 }
+const funFill = (c, g, t, x, y) => { if (g.hl && RICH_FX && RICH_FX.hlInk) { const o = c.fillStyle, sh = c.shadowColor; c.fillStyle = RICH_FX.hlInk; c.shadowColor = 'transparent'; c.fillText(t, x, y); c.fillStyle = o; c.shadowColor = sh } else c.fillText(t, x, y) };
 const funClone = L => JSON.parse(JSON.stringify(Array.isArray(L) ? L : []));
 
 const KIT_TPL_DEF={funFont:'Caveat Brush',fun1:'#E3CD4B',fun2:'#CF65A6',fun3:'#09A6FF',titleCase:'typed',sizes:null,over:null,bg:'book',bgColor:'#F3F4FA',tone:'auto',coverAlign:'left',textAlign:'top',coverSize:100,titleSize:120,shadow:true,eyebrow:true,subtitle:true,partner:true,url:false,urlText:'',logo:'auto',logoSize:150,v:2,pos:'top',side:'left',logoSide:'right',hang:true};
@@ -686,7 +687,7 @@ function kitCrop(ctx,img,x,y,w,h,shadow){const s=Math.max(w/img.naturalWidth,h/i
   if(shadow){ctx.save();ctx.shadowColor='rgba(0,0,0,.28)';ctx.shadowBlur=Math.round(w*.08);ctx.shadowOffsetY=Math.round(w*.035);ctx.fillStyle='#fff';ctx.fillRect(x,y,w,h);ctx.restore()}
   ctx.drawImage(img,sx,sy,sw,sh,x,y,w,h);return {x,y,w,h}}
 function kitDrawText(ctx,res,x,y,center){ctx.textAlign='left';res.plan.forEach(p=>{ctx.fillStyle=p.c;const LS=p.ls&&'letterSpacing' in ctx?(p.ls*parseFloat(p.f.match(/(\d+(\.\d+)?)px/)[1]))+'px':'';if(LS)ctx.letterSpacing=LS;
-  let lx=center==='right'?x-p.r.w:center?x-p.r.w/2:x;if(RICH_FX&&p.r.segs.some(g=>g.hl||g.ul))funMarks(ctx,p.r.segs,lx,y+p.y,parseFloat(p.f.match(/(\d+(\.\d+)?)px/)[1]));p.r.segs.forEach(g=>{ctx.font=g.i?p.fi:p.f;ctx.fillText(g.w,lx,y+p.y);lx+=g.ww});if(LS)ctx.letterSpacing='0px'})}
+  let lx=center==='right'?x-p.r.w:center?x-p.r.w/2:x;if(RICH_FX&&p.r.segs.some(g=>g.hl||g.ul))funMarks(ctx,p.r.segs,lx,y+p.y,parseFloat(p.f.match(/(\d+(\.\d+)?)px/)[1]));p.r.segs.forEach(g=>{ctx.font=g.i?p.fi:p.f;funFill(ctx,g,g.w,lx,y+p.y);lx+=g.ww});if(LS)ctx.letterSpacing='0px'})}
 /* 20 Dec: a Sketch Studio drawing has wide empty margins: find where the drawing actually is (pixels unlike its background), so it can fill its space */
 const kitTrimC=new Map();function kitTrim(img){const k=img.src;if(kitTrimC.has(k))return kitTrimC.get(k);const iw=img.naturalWidth,ih=img.naturalHeight,f=Math.min(1,240/Math.max(iw,ih)),w=Math.max(1,Math.round(iw*f)),h=Math.max(1,Math.round(ih*f));let r={sx:0,sy:0,sw:iw,sh:ih};
   try{const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.drawImage(img,0,0,w,h);const d=g.getImageData(0,0,w,h).data,b0=[d[0],d[1],d[2]];let x0=w,y0=h,x1=-1,y1=-1;const col=new Array(w).fill(0);
@@ -721,7 +722,7 @@ function kitFull(ctx,cv,b,size,T,po,img,tone){const W=cv.width,H=cv.height,u=W/1
     if(O.shade!=='none'){const a=O.shade==='strong'?.82:.62,g=pos==='top'?ctx.createLinearGradient(0,0,0,Math.min(H,y0+th+M*2.6)):ctx.createLinearGradient(0,Math.max(0,y0-M*2.6),0,H);
       (pos==='top'?[[0,a],[.55,a*.6],[1,0]]:[[0,0],[.45,a*.6],[1,a]]).forEach(([o,v])=>g.addColorStop(o,`rgba(0,0,0,${v})`));ctx.fillStyle=g;if(pos==='top')ctx.fillRect(0,0,W,Math.min(H,y0+th+M*2.6));else ctx.fillRect(0,Math.max(0,y0-M*2.6),W,H)}
     let y=y0;const ax=al==='center'?W/2:al==='right'?W-M:M;ctx.textAlign='left';
-    B.forEach((x,n)=>{x.lines.forEach(L=>{y+=x.fs*1.12;ctx.fillStyle=x.k==='label'?'rgba(255,255,255,.86)':'#FFFFFF';if(x.ls&&'letterSpacing' in ctx)ctx.letterSpacing=x.ls+'px';let lx=al==='center'?ax-L.w/2:al==='right'?ax-L.w:ax;if(RICH_FX&&L.segs.some(g=>g.hl||g.ul))funMarks(ctx,L.segs,lx,y-x.fs*.22,x.fs);L.segs.forEach(g=>{ctx.font=g.i?kitIt(x.f):x.f;ctx.fillText(g.w,lx,y-x.fs*.22);lx+=g.ww});if('letterSpacing' in ctx)ctx.letterSpacing='0px'});if(n<B.length-1)y+=gap(x)})}
+    B.forEach((x,n)=>{x.lines.forEach(L=>{y+=x.fs*1.12;ctx.fillStyle=x.k==='label'?'rgba(255,255,255,.86)':'#FFFFFF';if(x.ls&&'letterSpacing' in ctx)ctx.letterSpacing=x.ls+'px';let lx=al==='center'?ax-L.w/2:al==='right'?ax-L.w:ax;if(RICH_FX&&L.segs.some(g=>g.hl||g.ul))funMarks(ctx,L.segs,lx,y-x.fs*.22,x.fs);L.segs.forEach(g=>{ctx.font=g.i?kitIt(x.f):x.f;funFill(ctx,g,g.w,lx,y-x.fs*.22);lx+=g.ww});if('letterSpacing' in ctx)ctx.letterSpacing='0px'});if(n<B.length-1)y+=gap(x)})}
   if(LH){const x1=right?W-M:M+mw,yb=top?M+mh:H-M;ctx.save();ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=Math.round(18*u);
     if(icon)ctx.drawImage(kitIconI,x1-mw,yb-mh,mw,mh);else kitLogo(ctx,x1,yb,LH,[0,0,0],lmode,'#FFFFFF');ctx.restore()}
   return cv}
@@ -815,7 +816,7 @@ function kitLogo(ctx,right,bottom,h,bg,mode,ink){ // the site logo, right/bottom
   const ar=(im.naturalWidth||773)/(im.naturalHeight||224),lh=h*.55,w=lh*ar;
   ctx.drawImage(kitTint(im,col),right-w,bottom-lh,w,lh);return w}
 async function kitRender(b,size,tpl,po){po=po||kitPo(b.id);const T=Object.assign({},KIT_TPL_DEF,tpl||kitSaved()),cols=funCols(T),fun=Array.isArray(po.fun)?po.fun:[];
-  RICH_FX={hl:cols[0],ul:cols[2]};if(fun.some(f=>f.t!=='d'))await funFontsReady(T.funFont);
+  RICH_FX={hl:cols[0],ul:cols[1],hlInk:funOn(cols[0],'#1D2126')};if(fun.some(f=>f.t!=='d'))await funFontsReady(T.funFont);
   const cv=await kitRender0(b,size,tpl,po);if(fun.length&&cv){(KIT.funBoxes=KIT.funBoxes||{})[b.id+'/'+size]=funDraw(cv.getContext('2d'),cv.width,cv.height,fun,cols,T.funFont,'#1D2126')}return cv}
 async function kitRender0(b,size,tpl,po){
   po=po||kitPo(b.id);const ov=kitDrawn(b.id);if(po.src)b=Object.assign({},b,{cover:po.src});else if(ov)b=Object.assign({},b,{cover:ov.path});
@@ -983,7 +984,7 @@ function kitFunPanel(b){const P=kitPo(b.id),L=Array.isArray(P.fun)?P.fun:[],T=Ob
   const name=it=>it.t==='s'?'“'+it.txt+'”':it.t==='k'?((FUN_STICKERS[it.k]||{}).n||'Sticker')+(it.txt?': '+it.txt:''):((FUN_DOODLES[it.k]||{}).n||'Doodle');
   const phr=['New!','Spaces left!','Starts soon','Don’t miss it','Join us!','Free taster'];
   return `<div class="kit-panel kit-fun"><p class="hint" style="margin:0">Hand-written words, doodles and stickers over the picture, in the same place in every size. Drag them on a picture with “Drag moves: Fun items”. In the title, ==words== get a highlight and __words__ a hand-drawn underline. The font and three colours are in Edit templates.</p>
-    <div class="kit-frow"><span class="hint">Words</span><input type="text" id="kitFunTxt" maxlength="60" placeholder="A word or two" aria-label="Words to add"><button class="btn small" type="button" data-kfun="AddS">Add</button>${phr.map(p=>`<button class="cms-chip kit-fph" type="button" data-kfun="Phr" data-p="${esc(p)}" style="font-family:${esc(funFam(T.funFont))}">${esc(p)}</button>`).join('')}</div>
+    <div class="kit-frow"><span class="hint">Words</span><input type="text" id="kitFunTxt" maxlength="60" placeholder="A word or two" aria-label="Words to add"><button class="btn small" type="button" data-kfun="AddS">Add</button>${phr.map(p=>`<button class="cms-chip kit-fph" type="button" data-kfun="Phr" data-p="${esc(p)}" style="font-family:${esc(funFam(T.funFont))},cursive !important">${esc(p)}</button>`).join('')}</div>
     <div class="kit-frow"><span class="hint">Doodles</span>${Object.entries(FUN_DOODLES).map(([k,d])=>`<button type="button" class="kit-fic" data-kfun="AddD" data-k="${k}" title="${esc(d.n)}" aria-label="Add a doodle: ${esc(d.n)}"><img src="${funIcon(k,'#F3F4FA')}" alt=""></button>`).join('')}</div>
     <div class="kit-frow"><span class="hint">Stickers</span>${Object.entries(FUN_STICKERS).map(([k,d])=>`<button type="button" class="kit-fic kit-fst" data-kfun="AddK" data-k="${k}" title="${esc(d.n)}" aria-label="Add a sticker: ${esc(d.n)}"><img src="${funStickerIcon(k,cols[0],T.funFont)}" alt=""></button>`).join('')}</div>
     ${L.length?`<div class="kit-frow"><span class="hint">On the picture</span>${L.map((it,i)=>`<button type="button" class="cms-chip" data-kfun="Sel" data-i="${i}" aria-pressed="${i===sel}">${esc(name(it))}</button>`).join('')}</div>`:''}
