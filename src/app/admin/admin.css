@@ -2423,3 +2423,12 @@ html:has(.adm[data-theme=dark]),html:has(.adm[data-theme=dark]) body{background:
 .adm .mw-nums{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 12px}
 .adm .mw-nums b{display:block;font:600 26px/1.1 "Jost",sans-serif}.adm .mw-nums span{font-size:13px;color:var(--muted)}
 .adm .mw-setup{border:1px solid var(--accent);border-radius:12px;padding:10px 12px;margin-top:12px;display:grid;gap:6px;justify-items:start}
+
+/* 21 Dec (Alfonso): the Boxes button at the bottom of the side menu, above the footer */
+.adm .side .pb-side-host{margin-top:auto}
+.adm .side .pb-side-host+.side-foot{margin-top:0}
+.adm .side .pb-side{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border:1px solid transparent;border-radius:10px;background:transparent;color:inherit;font:inherit;font-size:15px;text-align:left;cursor:pointer;opacity:.85}
+.adm .side .pb-side:hover{opacity:1;background:color-mix(in srgb,currentColor 8%,transparent)}
+.adm .side .pb-side:focus-visible{outline:2px solid var(--brand-accent);outline-offset:2px}
+.adm .side .pb-side.on{opacity:1;border-color:var(--line)}
+.adm .app.side-closed .side .pb-side-host{display:none}

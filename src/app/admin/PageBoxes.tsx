@@ -6,7 +6,8 @@ import { loadBoxesAction, saveBoxesAction, type Loaded } from "./boxes-actions";
 import type { Box } from "@/lib/page-boxes";
 
 // Summary boxes under the title of any admin page in the menu (5 Nov). "Boxes" beside the title lets each person choose
-// which. The boxes are placed straight after the page's header (.top), and the button inside it.
+// which. The boxes are placed straight after the page's header (.top). 21 Dec (Alfonso): the Boxes button sits at the
+// bottom of the side menu, just above the footer, on every page (no longer on the page itself).
 const ICONS: Record<string, string> = {
   users: "M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20c0-3 3-5 6-5s6 2 6 5M17 11a3 3 0 1 0 0-6M22 20c0-3-2-5-4-5",
   pound: "M16 6a4 4 0 0 0-7 2v4H6M6 12h8M9 12v3c0 2-1 4-3 5h12", cal: "M4 6h16v14H4zM4 10h16M9 3v5M15 3v5", check: "M4 12l5 5L20 6",
@@ -38,16 +39,18 @@ export function PageBoxes() {
     const main = document.querySelector<HTMLElement>(".adm main.main"); if (!main) return;
     const top = Array.from(main.querySelectorAll<HTMLElement>(".top")).find((el) => !el.closest(".topbar, .card, .modal"));
     const strip = document.createElement("div"); strip.className = "pb-host";
-    const btn = document.createElement("span"); btn.className = "pb-btn-host";
-    if (top) { top.after(strip); top.append(btn); } else { const first = main.querySelector(":scope > .adm-tabs"); (first ?? main.firstElementChild)?.after(strip); strip.prepend(btn); }
+    const btn = document.createElement("div"); btn.className = "pb-side-host";
+    const foot = document.querySelector<HTMLElement>(".adm aside.side > .side-foot");
+    if (top) top.after(strip); else { const first = main.querySelector(":scope > .adm-tabs"); (first ?? main.firstElementChild)?.after(strip); }
+    if (foot) foot.before(btn); else strip.prepend(btn);
     setHost({ strip, btn });
     return () => { strip.remove(); btn.remove(); };
   }, [d, path]);
   if (!d || !host) return null;
   const save = (ids: string[] | null) => { setBusy(true); saveBoxesAction(path, ids).then((r) => { setD(r); setEdit(null); }).finally(() => setBusy(false)); };
   const title = (id: string) => d.catalogue.find((c) => c.id === id)?.title ?? id;
-  const btn = <button type="button" className={`abtn sm pb-btn${edit ? " pri" : ""}`} aria-expanded={!!edit} onClick={() => setEdit(edit ? null : d.ids)} title="Choose the summary boxes for this page">
-    <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" /></svg>Boxes</button>;
+  const btn = <button type="button" className={`pb-side${edit ? " on" : ""}`} aria-expanded={!!edit} onClick={() => { setEdit(edit ? null : d.ids); if (!edit) setTimeout(() => host.strip.scrollIntoView({ block: "nearest", behavior: "smooth" }), 50); }} title="Choose the summary boxes for this page">
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" /></svg>Boxes</button>;
   return <>
     {createPortal(btn, host.btn)}
     {createPortal(<>
