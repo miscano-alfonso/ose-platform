@@ -14,7 +14,7 @@ const pc = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 // Marketing overview, as in the prototype: where families drop out between enquiry and booking, ready-made audiences, and how families found the school.
 export default async function Marketing() {
   const me = await requireStaff();
-  const PAGE = "admin-marketing-v2"; // 20 Dec: Marketing and Social combined
+  const PAGE = "admin-marketing-board"; // 20 Dec: Marketing and Social combined
   const [m, saved, mirror, tiers, so, nd, ms, brevo] = await Promise.all([marketingOverview(), getLayout(me.id, PAGE, PAGE_MODULES[PAGE]), mirrorOf(), discountTiers(),
     overviewSocial().catch(() => null), newsletterDash().catch(() => null), marketingSocial().catch(() => null), brevoCfg().then(brevoOn).catch(() => false)]);
   const hr = Number(new Date().toLocaleString("en-GB", { hour: "2-digit", hour12: false, timeZone: "Europe/London" })) || 12;

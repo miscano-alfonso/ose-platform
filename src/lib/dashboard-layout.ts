@@ -33,7 +33,7 @@ export async function getLayout(userId: string, page: string, known: string[]): 
 }
 
 export async function saveLayout(userId: string, page: string, layout: LayoutItem[] | null, known: string[]) {
-  if (!/^[a-z0-9-]{1,40}$/.test(page)) return; // 21 Dec: digits allowed (admin-marketing-v2 wasn't saving)
+  if (!/^[a-z-]{1,40}$/.test(page)) throw new Error("Unknown dashboard page."); // letters and dashes only: the table checks the same (21 Dec: "admin-marketing-v2" could never save)
   await withSchool(async (q) => {
     if (!layout) { await q(`delete from dashboard_layouts where user_id = $1 and page = $2`, [userId, page]); return; }
     const seen = new Set<string>();

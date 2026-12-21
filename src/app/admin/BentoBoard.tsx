@@ -60,7 +60,8 @@ export function BentoBoard({ page, modules, layout, defaults, saved, scope = "ow
     return () => { ro.disconnect(); mo.disconnect(); g.removeEventListener("toggle", again, true); cancelAnimationFrame(raf); window.removeEventListener("load", again); };
   }, [items, editing]);
   const save = (next: Item[] | null) => start(async () => {
-    await (page.startsWith("admin-") ? saveDashLayoutAction : saveBoardAction)(page, next);
+    try { await (page.startsWith("admin-") ? saveDashLayoutAction : saveBoardAction)(page, next); }
+    catch { setMsg("Couldn’t save that. Please try again."); return; } // 21 Dec: never say Saved when it wasn't
     setMsg(next ? (std ? `Saved as the standard for all ${audience ?? "people"}.` : "Saved. This is now your dashboard.") : (std ? "Back to the built-in layout." : "Back to the standard layout."));
     if (!next) setItems(defaults); setEditing(false); });
   const bar = <div className="bb-bar">{tools}

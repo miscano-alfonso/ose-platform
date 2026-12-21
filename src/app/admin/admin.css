@@ -2468,3 +2468,8 @@ html:has(.adm[data-theme=dark]),html:has(.adm[data-theme=dark]) body{background:
   .adm .app.side-mini .side .sf-row .side-toggle{position:static;order:-1}
   .adm .app.side-mini .side-home,.adm .app.side-mini .side-edge{display:none}
 }
+
+/* 21 Dec (Alfonso): dashboard module titles in yellow, so the sections are easy to find (dark theme; ink on light, where yellow wouldn't read) */
+.adm .bb-cell .card>h2,.adm .bb-cell .card>header h2,.adm .bb-cell .card>.hd h2{color:var(--ink)}
+.adm[data-theme=dark] .bb-cell .card>h2,.adm[data-theme=dark] .bb-cell .card>header h2,.adm[data-theme=dark] .bb-cell .card>.hd h2{color:var(--pop,#e9f56a)}
+@media (prefers-color-scheme:dark){.adm:not([data-theme=light]) .bb-cell .card>h2,.adm:not([data-theme=light]) .bb-cell .card>header h2,.adm:not([data-theme=light]) .bb-cell .card>.hd h2{color:var(--pop,#e9f56a)}}
