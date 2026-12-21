@@ -185,7 +185,7 @@ let kitPoT=0;
 app.addEventListener('click',async e=>{const t=e.target.closest&&e.target.closest('[data-kpo-mode],[data-kpo-act],[data-kpo-use],[data-kpo-words]');if(!t)return;const b=bookById(KIT.book);if(!b)return;const D=t.dataset;
   if(D.kpoWords!==undefined){const d=t.closest('details');KIT.wordsShut=!!(d&&d.open);return}
   if(D.kpoMode){kitSetPo(b.id,{mode:D.kpoMode==='cover'?'':D.kpoMode});socPaint();return}
-  if(D.kpoAct==='clear'){kitSetPo(b.id,{mode:'',corner:'',cpos:'',lcol:'',wTitle:'',wSub:'',wLabel:'',tcase:'',tone:'',fun:'',opos:'',oal:'',ots:''});socPaint();return}
+  if(D.kpoAct==='clear'){kitSetPo(b.id,{mode:'',corner:'',cpos:'',lcol:'',wTitle:'',wSub:'',wLabel:'',tcase:'',tone:'',fun:'',fit:'',opos:'',oal:'',ots:''});socPaint();return}
   if(D.kpoAct==='credit'){copyText(kitPo(b.id).credit||'','Credit copied');return}
   if(D.kpoAct==='paste'){try{const items=await navigator.clipboard.read();for(const ci of items){const ty=ci.types.find(x=>x.startsWith('image/'));if(ty){await kitAddFile(b,new File([await ci.getType(ty)],'pasted.'+ty.split('/')[1],{type:ty}),'a pasted picture');return}}toast('There’s no picture on the clipboard. Copy one first.')}catch(_){toast('Press ⌘V (Ctrl+V on Windows) to paste the picture here.')}return}
   if(D.kpoAct==='sugg'){if(KIT.sugg&&KIT.sugg.book===b.id&&KIT.sugg.slide==null){KIT.sugg=null;socPaint();return}KIT.sugg={book:b.id,q:b.subject||b.title,cred:false};kitSuggRun();return}
@@ -1145,7 +1145,7 @@ function kitBookView(){
     ${shown.length?`<div class="kit-postbar"><button class="linkbtn" type="button" data-kit-expand="${allOpen?0:1}">${allOpen?'Collapse all':'Expand all'}</button></div><div class="kit-posts">${shown.map(card).join('')}</div>`:'<div class="empty"><b>No platforms chosen.</b>Pick where to post in step 1.</div>'}
     ${shown.some(p=>p.k==='facebook'||p.k==='instagram')?`<h2 class="em-h">Preview</h2><div class="em-card kit-pvcard"><div id="kitPv">${kitPvHtml(b)}</div></div>`:''}`;
   const pOpen=!!((KIT.fold||{}).src||(KIT.fold||{}).style||(KIT.fold||{}).fun||(KIT.studio&&KIT.studio.book===b.id)||(KIT.sugg&&KIT.sugg.book===b.id&&KIT.sugg.slide==null));
-  const S3=()=>`<div class="kit-pstick${pOpen?'':' on'}"><h2 class="sr-only">The picture</h2><div class="em-card kit-pics">${kitPicTools(b,dragSeg)}</div></div>
+  const S3=()=>`<div class="kit-pstick${pOpen?'':' on'}"><h2 class="sr-only">The picture</h2><div class="em-card kit-pics">${kitPicTools(b)}</div></div>${dragSeg?`<div class="kit-dragbar">${dragSeg}</div>`:''}
     ${pics?`<div class="kit-picgrid" style="grid-template-columns:${ZS.map(([,z])=>z.w+'fr').join(' ')}">${pics}</div>`:'<p class="hint">Tick where to post in step 1 to see the pictures for those platforms.</p>'}
     ${kitCarousel(b)}${kbSlides(b)}`;
   const S4=()=>`<h2 class="em-h" style="margin:0">When</h2>${shown.length?`<div class="em-card kit-when"><p class="hint" style="margin:0">Pick a date for each platform, then save them to the calendar.</p>${shown.map(p=>`<div class="kit-wrow"><b>${p.n}</b><div class="kit-date">${dateCell(p)}</div><span style="flex:1"></span><button class="btn small" type="button" data-kit-save="${p.k}">Save to calendar</button></div>`).join('')}<div class="so-row" style="margin:6px 0 0"><span style="flex:1"></span><button class="btn solid small" type="button" data-kit-saveall>Save ${shown.length===1?'it':shown.length===2?'both':'all '+shown.length} to the calendar</button></div></div>`:'<div class="empty"><b>No platforms chosen.</b>Pick where to post in step 1.</div>'}`;
