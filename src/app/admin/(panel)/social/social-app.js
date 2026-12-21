@@ -534,7 +534,7 @@ function kitWrap(ctx,text,maxW){const words=String(text).split(/\s+/).filter(Boo
           {t:'k', k, txt, c, x, y, s, r}   a sticker (k is a key of FUN_STICKERS)
    c is a colour: 0, 1 or 2 (the template's fun colours), 'w' white or 'k' ink. Kept per post as po.fun. */
 const FUN_FONTS = ['Caveat Brush', 'Permanent Marker', 'Kalam', 'Yellowtail', 'Pacifico', 'Rock Salt', 'Shadows Into Light'];
-const FUN_DEF = {funFont: 'Caveat Brush', fun1: '#E3CD4B', fun2: '#CF65A6', fun3: '#09A6FF'}; // OH-SO ED: mustard, Media pink, English blue
+const FUN_DEF = {funFont: 'Caveat Brush', fun1: '#CF65A6', fun2: '#E3CD4B', fun3: '#09A6FF'}; // OH-SO ED: Media pink, mustard, English blue
 let RICH_FX = null; // {hl, ul}: colours for ==highlight== and __underline__ in titles, while a picture is drawn
 const funCols = T => [T.fun1 || FUN_DEF.fun1, T.fun2 || FUN_DEF.fun2, T.fun3 || FUN_DEF.fun3];
 const funCol = (c, cols, ink) => c === 'w' ? '#FFFFFF' : c === 'k' ? (ink || '#1D2126') : cols[+c || 0] || cols[0];
@@ -549,8 +549,8 @@ function funFontsLink() {
 const funFam = f => /[",]/.test(f || '') ? f : `"${f || FUN_DEF.funFont}"`;
 const funFontOK = fam => { const n = String(funFam(fam)).split(',')[0].replace(/["']/g, '').trim(); return [...document.fonts].some(f => f.family.replace(/["']/g, '') === n && f.status === 'loaded') };
 async function funFontsReady(fam) {
-  await funFontsLink();
-  try { await Promise.race([document.fonts.load(`80px ${funFam(fam)}`, 'Abc'), new Promise(r => setTimeout(r, 3000))]) } catch (_) {}
+  if (funFontOK(fam)) return;
+  try { await Promise.race([(async () => { await funFontsLink(); await document.fonts.load(`80px ${funFam(fam)}`, 'Abc') })(), new Promise(r => setTimeout(r, 5000))]) } catch (_) {}
 }
 function funRnd(seed) { let s = 0; for (const ch of String(seed)) s = (s * 31 + ch.charCodeAt(0)) >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 } }
 function funPath(x, pts) { x.beginPath(); pts.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)) }
@@ -662,7 +662,7 @@ function funAct(L, act, D, txt) {
 const funFill = (c, g, t, x, y) => { if (g.hl && RICH_FX && RICH_FX.hlInk) { const o = c.fillStyle, sh = c.shadowColor; c.fillStyle = RICH_FX.hlInk; c.shadowColor = 'transparent'; c.fillText(t, x, y); c.fillStyle = o; c.shadowColor = sh } else c.fillText(t, x, y) };
 const funClone = L => JSON.parse(JSON.stringify(Array.isArray(L) ? L : []));
 
-const KIT_TPL_DEF={funFont:'Caveat Brush',fun1:'#E3CD4B',fun2:'#CF65A6',fun3:'#09A6FF',titleCase:'typed',sizes:null,over:null,bg:'book',bgColor:'#F3F4FA',tone:'auto',coverAlign:'left',textAlign:'top',coverSize:100,titleSize:120,shadow:true,eyebrow:true,subtitle:true,partner:true,url:false,urlText:'',logo:'auto',logoSize:150,v:2,pos:'top',side:'left',logoSide:'right',hang:true};
+const KIT_TPL_DEF={funFont:'Caveat Brush',fun1:'#CF65A6',fun2:'#E3CD4B',fun3:'#09A6FF',funDefault:[],titleCase:'typed',sizes:null,over:null,bg:'book',bgColor:'#F3F4FA',tone:'auto',coverAlign:'left',textAlign:'top',coverSize:100,titleSize:120,shadow:true,eyebrow:true,subtitle:true,partner:true,url:false,urlText:'',logo:'auto',logoSize:150,v:2,pos:'top',side:'left',logoSide:'right',hang:true};
 const kitMigrate=t=>!t||t.v>=2?t:Object.assign({},t,{url:false,logoSize:Math.max(150,Number(t.logoSize)||100),titleSize:Math.max(120,Number(t.titleSize)||100),v:2});
 const kitT=()=>Object.assign({},KIT_TPL_DEF,KIT.tpl||{},KIT.tplDraft||{});
 const kitSaved=()=>Object.assign({},KIT_TPL_DEF,KIT.tpl||{});
@@ -833,9 +833,12 @@ function kitLogo(ctx,right,bottom,h,bg,mode,ink){ // the site logo, right/bottom
   if(mode==='uploaded'){if(L<.32)col='';else if(kitLogoDarkI){im=kitLogoDarkI;col=''}else col='#0F1747'}
   const ar=(im.naturalWidth||773)/(im.naturalHeight||224),lh=h*.55,w=lh*ar;
   ctx.drawImage(kitTint(im,col),right-w,bottom-lh,w,lh);return w}
-async function kitRender(b,size,tpl,po){po=po||kitPo(b.id);const T=Object.assign({},KIT_TPL_DEF,tpl||kitSaved()),cols=funCols(T),fun=Array.isArray(po.fun)?po.fun:[];
-  RICH_FX={hl:cols[0],ul:cols[1],hlInk:funOn(cols[0],'#1D2126')};if(fun.some(f=>f.t!=='d'))await funFontsReady(T.funFont);
-  const cv=await kitRender0(b,size,tpl,po);if(fun.length&&cv){(KIT.funBoxes=KIT.funBoxes||{})[b.id+'/'+size]=funDraw(cv.getContext('2d'),cv.width,cv.height,fun,cols,T.funFont,'#1D2126')}return cv}
+let RICH_N=0;
+async function kitRender(b,size,tpl,po){po=po||kitPo(b.id);const T=Object.assign({},KIT_TPL_DEF,tpl||kitSaved()),cols=funCols(T),fam=kitFunFam(T),fun=Array.isArray(po.fun)?po.fun:(T.funDefault||[]);
+  if(fun.some(f=>f.t!=='d'))await funFontsReady(fam);
+  RICH_N++;RICH_FX={hl:cols[1],ul:cols[0],hlInk:funOn(cols[1],'#1D2126')};let cv;
+  try{cv=await kitRender0(b,size,tpl,po)}finally{if(--RICH_N<=0){RICH_N=0;RICH_FX=null}}
+  (KIT.funBoxes=KIT.funBoxes||{})[(tpl?'tpl':b.id)+'/'+size]=fun.length&&cv?funDraw(cv.getContext('2d'),cv.width,cv.height,fun,cols,fam,'#1D2126'):[];return cv}
 async function kitRender0(b,size,tpl,po){
   po=po||kitPo(b.id);const ov=kitDrawn(b.id);if(po.src)b=Object.assign({},b,{cover:po.src});else if(ov)b=Object.assign({},b,{cover:ov.path});
   {const H=kbHeadFor(b);if(H)b=Object.assign({},b,{title:H,subtitle:b.title})}
@@ -921,7 +924,9 @@ function kitTplCard(){
   const books=[...state.books].sort((a,c)=>String(a.title).localeCompare(String(c.title)));
   const coverCtl=`<div class="field"><span class="em-lbl">Background</span>${seg('bg',[['book','Subject colour'],['custom','One colour']])}${T.bg==='custom'?`<div class="so-row so-bgs">${[['#F3F4FA','Mist'],['#FFFFFF','White'],['#0F1747','Navy'],['#E3CD4B','Mustard'],['#171B2B','Ink']].map(([v,l])=>`<button type="button" class="so-sw" data-kt-set="bgColor" data-v="${v}" title="${l}" aria-pressed="${T.bgColor.toLowerCase()===v.toLowerCase()}" style="background:${v}"></button>`).join('')}<input type="color" data-kt-col="bgColor" value="${esc(T.bgColor)}" aria-label="Other colour"></div>`:''}</div>
       <div class="field"><span class="em-lbl">Text colour</span>${seg('tone',[['auto','Automatic'],['dark','Dark'],['light','White']])}</div>
-      <div class="field"><span class="em-lbl">Fun layer (words, doodles, stickers, title highlights)</span><div class="so-row" style="gap:10px"><select data-kt-txt="funFont" aria-label="Fun font">${FUN_FONTS.map(f=>`<option${(T.funFont||FUN_DEF.funFont)===f?' selected':''}>${f}</option>`).join('')}</select>${['fun1','fun2','fun3'].map((k,i)=>`<input type="color" data-kt-col="${k}" value="${esc(T[k]||FUN_DEF[k])}" aria-label="Fun colour ${i+1}">`).join('')}</div></div>
+      <div class="field"><span class="em-lbl">Fun layer (words, doodles, stickers, title highlights)</span><div class="so-row" style="gap:10px"><select data-kt-txt="funFont" aria-label="Fun font">${[...FUN_FONTS.map(f=>[f,f]),['@head','Heading font (Jost)']].map(([v,l])=>`<option value="${v}"${(T.funFont||FUN_DEF.funFont)===v?' selected':''}>${l}</option>`).join('')}</select>${['fun1','fun2','fun3'].map((k,i)=>`<input type="color" data-kt-col="${k}" value="${esc(T[k]||FUN_DEF[k])}" aria-label="Fun colour ${i+1}" title="Fun colour ${i+1}${i===0?': hand-drawn underlines':i===1?': title highlights':''}">`).join('')}</div>
+        <p class="kit-fsample" style="font-family:${esc(funFam(kitFunFam(T)))},cursive"><span style="color:${esc(T.fun1||FUN_DEF.fun1)}">Spaces left!</span> <span style="color:${esc(T.fun2||FUN_DEF.fun2)}">Join us</span> <span style="color:${esc(T.fun3||FUN_DEF.fun3)}">New!</span></p>
+        <details class="kt-fund" data-kt-fund${KIT.funTplOpen?' open':''}><summary>Start every new post with… (${(T.funDefault||[]).length})</summary>${kitFunPanel(b,'tpl')}</details></div>
       <div class="field"><span class="em-lbl">Title letters</span>${seg('titleCase',[['typed','As typed'],['sentence','Sentence case'],['caps','FULL CAPS']])}</div>
       <div class="field"><span class="em-lbl">Layout</span>${seg('pos',[['top','Picture at the top, text below'],['bottom','Text at the top, picture at the bottom']])}${seg('hang',[['true','Fill the space (cropped)'],['false','Whole picture']])}${seg('side',[['left','Text on the left'],['right','Text on the right']])}${seg('logoSide',[['right','Logo on the right'],['left','Logo on the left']])}${seg('coverAlign',[['left','Picture lined up with the text'],['center','Everything centred']])}</div>
       <div class="field"><span class="em-lbl">Text beside the picture (square and landscape)</span>${seg('textAlign',[['top','Level with the top'],['middle','Middle']])}</div>
@@ -994,37 +999,62 @@ app.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[da
   if(t.dataset.kitStep){KIT.step=+t.dataset.kitStep;try{sessionStorage.setItem('ose-kit-step',KIT.book+'|'+KIT.step)}catch(_){}socPaint();const m=document.querySelector('#soc .kit-shell');if(m&&m.getBoundingClientRect().top<0)m.scrollIntoView({block:'start'});return}
   const k=t.dataset.kitFold;KIT.fold=Object.assign({},KIT.fold||{},{[k]:!(KIT.fold||{})[k]});socPaint()});
 
-/* 21 Dec: the Fun panel: words, doodles and stickers on the picture, one selected at a time (colour, size, turn, words) */
-let kitFunDrag=null,kitFunT=0;
-function kitFunPanel(b){const P=kitPo(b.id),L=Array.isArray(P.fun)?P.fun:[],T=Object.assign({},KIT_TPL_DEF,kitSaved()),cols=funCols(T),sel=KIT.funSel!=null&&L[KIT.funSel]?KIT.funSel:-1,f=sel>=0?L[sel]:null;funFontsLink();
-  const FW=KIT.funWait=KIT.funWait||{};if(!funFontOK(T.funFont)&&!FW[T.funFont+'_on']&&(FW[T.funFont]||0)<2){FW[T.funFont]=(FW[T.funFont]||0)+1;FW[T.funFont+'_on']=1;funFontsReady(T.funFont).then(()=>setTimeout(()=>{FW[T.funFont+'_on']=0;if(FUN_STALE&&funFontOK(T.funFont)){FUN_STALE=false;Object.keys(FUN_ICONS).forEach(k=>{if(k[0]==='k')delete FUN_ICONS[k]});if(KIT.book===b.id&&(KIT.fold||{}).fun)socPaint()}},60))}
-  const sw=(c,lab)=>`<button type="button" class="kit-fsw${f&&String(f.c)===c?' on':''}" data-kfun="Col" data-c="${c}" data-i="${sel}" title="${lab}" aria-label="${lab}" aria-pressed="${!!(f&&String(f.c)===c)}" style="background:${funCol(c,cols,'#1D2126')}"></button>`;
-  const name=it=>it.t==='s'?'“'+it.txt+'”':it.t==='k'?((FUN_STICKERS[it.k]||{}).n||'Sticker')+(it.txt?': '+it.txt:''):((FUN_DOODLES[it.k]||{}).n||'Doodle');
-  const phr=['New!','Spaces left!','Starts soon','Don’t miss it','Join us!','Free taster'];
-  return `<div class="kit-panel kit-fun"><p class="hint" style="margin:0">Hand-written words, doodles and stickers over the picture, in the same place in every size. Drag them on a picture with “Drag moves: Fun items”. In the title, ==words== get a highlight and __words__ a hand-drawn underline. The font and three colours are in Edit templates.</p>
-    <div class="kit-frow"><span class="hint">Words</span><input type="text" id="kitFunTxt" maxlength="60" placeholder="A word or two" aria-label="Words to add"><button class="btn small" type="button" data-kfun="AddS">Add</button>${phr.map(p=>`<button class="cms-chip kit-fph" type="button" data-kfun="Phr" data-p="${esc(p)}" style="font-family:${esc(funFam(T.funFont))},cursive !important">${esc(p)}</button>`).join('')}</div>
+/* 21 Dec (post builder handover §7): the Fun layer panel, for a post ('post') or for the template's starting set ('tpl').
+   One row per element: words or icon, colour, size, tilt, line (doodles), to front, copy, remove. Every change goes through funAct(). */
+let kitFunDrag=null,kitFunT=0,kitFunLiveBusy=0;
+const kitFunFam=T=>T.funFont==='@head'?'Jost, Arial, sans-serif':(T.funFont||FUN_DEF.funFont);
+const kitFunOf=b=>{const p=kitPo(b.id);return Array.isArray(p.fun)?p.fun:(kitSaved().funDefault||[])};
+const kitTplBook=()=>bookById(KIT.tplBook)||[...state.books].find(x=>x.status==='space'&&x.cover)||state.books.find(x=>x.cover)||state.books[0];
+const kitFunGet=(tgt,b)=>tgt==='tpl'?(kitT().funDefault||[]):kitFunOf(b);
+function kitFunRepaint(tgt,b){const P=document.querySelector(`#soc .kit-fun[data-tgt="${tgt}"]`);if(P)P.outerHTML=kitFunPanel(b,tgt);const n=document.querySelector('#soc [data-kt-fund] summary');if(n&&tgt==='tpl')n.textContent=`Start every new post with… (${(kitT().funDefault||[]).length})`}
+function kitFunPut(tgt,b,L,quick){if(tgt==='tpl'){ktSet('funDefault',L);ktBadge();ktPreview();if(!quick)kitFunRepaint(tgt,b);return}
+  kitSetPo(b.id,{fun:L});if(quick){clearTimeout(kitFunT);kitFunT=setTimeout(()=>kitPics(b),200)}else socPaint()}
+function kitFunPanel(b,tgt){tgt=tgt||'post';const L=kitFunGet(tgt,b),T=kitT(),fam=kitFunFam(T),cols=funCols(T),selK=tgt==='tpl'?'funSelT':'funSel',sel=KIT[selK]!=null&&L[KIT[selK]]?KIT[selK]:-1;funFontsReady(fam);
+  const sw=(it,i,c,lab)=>`<button type="button" class="kit-fsw${String(it.c)===c?' on':''}" data-kfun="Col" data-c="${c}" data-i="${i}" title="${lab}" aria-label="${lab}" aria-pressed="${String(it.c)===c}" style="background:${funCol(c,cols,'#1D2126')}"></button>`;
+  const SG=KIT.funSugg&&KIT.funSugg.tgt===tgt?KIT.funSugg.list:['New!','Spaces left!','Starts soon','Don’t miss it','Join us!','Free taster'];
+  const row=(it,i)=>{const D=(it.t==='d'?FUN_DOODLES[it.k]:it.t==='k'?FUN_STICKERS[it.k]:null)||{};
+    return `<div class="kit-fitem${i===sel?' on':''}"><span class="kit-fwho">${it.t==='d'?`<img src="${funIcon(it.k,'#F3F4FA')}" alt=""><span>${esc(D.n||'Doodle')}</span>`:`${it.t==='k'?`<img class="kit-fst" src="${funStickerIcon(it.k,funCol(it.c,cols,'#1D2126'),fam)}" alt="">`:''}<input type="text" data-kfun-txt="${i}" value="${esc(it.txt||'')}" maxlength="60" aria-label="${it.t==='k'?esc(D.n||'Sticker')+': its words':'Script words'}" title="${it.t==='k'?esc(D.n||'Sticker'):'Script words'}">`}</span>
+      <span class="kit-fsws" role="group" aria-label="Colour">${sw(it,i,'0','Fun colour 1')}${sw(it,i,'1','Fun colour 2')}${sw(it,i,'2','Fun colour 3')}${sw(it,i,'w','White')}${sw(it,i,'k','Ink')}</span>
+      <label class="kit-frng"><span class="hint">Size</span><input type="range" min="4" max="60" value="${Math.round((it.s||.2)*100)}" data-kfun-rng="s" data-i="${i}" aria-label="Size"></label>
+      <label class="kit-frng"><span class="hint">Tilt</span><input type="range" min="-45" max="45" value="${Math.round(it.r||0)}" data-kfun-rng="r" data-i="${i}" aria-label="Tilt"></label>
+      ${it.t==='d'?`<span class="em-seg kit-fline" role="group" aria-label="Line">${[['0.6','Thin'],['1','Normal'],['1.8','Thick']].map(([v,l])=>`<button type="button" data-kfun="W" data-w="${v}" data-i="${i}" aria-pressed="${String(it.w||1)===String(+v)}">${l}</button>`).join('')}</span>`:''}
+      <span class="kit-fbtns"><button class="btn small" type="button" data-kfun="Front" data-i="${i}">To front</button><button class="btn small" type="button" data-kfun="Dup" data-i="${i}">Copy</button><button class="btn small" type="button" data-kfun="Del" data-i="${i}">Remove</button></span></div>`};
+  const own=tgt==='post'&&Array.isArray(kitPo(b.id).fun),tl=(kitSaved().funDefault||[]).length;
+  return `<div class="kit-panel kit-fun" data-tgt="${tgt}"><p class="hint" style="margin:0">${tgt==='post'?`Hand-written words, doodles and stickers over the picture, in the same place in every size: drag them on any picture. In the title, ==words== get a highlight and __words__ a hand-drawn underline. The font and colours are in Edit templates.${!own&&tl?' This post starts with the template’s set; your first change makes it this post’s own.':''}`:'These go on every new post’s pictures. Drag them on the pictures here to place them.'}</p>
+    <div class="kit-frow"><input type="text" class="kit-ftxt" maxlength="60" placeholder="A word or two" aria-label="Script words to add"><button class="btn small" type="button" data-kfun="AddS">Add script words</button><button class="btn small" type="button" data-kfun="Sugg"${KIT.funBusy?' disabled':''}>${KIT.funBusy?'Suggesting…':'Suggest words'}</button>${SG.map(p=>`<button class="cms-chip kit-fph" type="button" data-kfun="Phr" data-p="${esc(p)}" style="font-family:${esc(funFam(fam))},cursive">${esc(p)}</button>`).join('')}</div>
     <div class="kit-frow"><span class="hint">Doodles</span>${Object.entries(FUN_DOODLES).map(([k,d])=>`<button type="button" class="kit-fic" data-kfun="AddD" data-k="${k}" title="${esc(d.n)}" aria-label="Add a doodle: ${esc(d.n)}"><img src="${funIcon(k,'#F3F4FA')}" alt=""></button>`).join('')}</div>
-    <div class="kit-frow"><span class="hint">Stickers</span>${Object.entries(FUN_STICKERS).map(([k,d])=>`<button type="button" class="kit-fic kit-fst" data-kfun="AddK" data-k="${k}" title="${esc(d.n)}" aria-label="Add a sticker: ${esc(d.n)}"><img src="${funStickerIcon(k,cols[0],T.funFont)}" alt=""></button>`).join('')}</div>
-    ${L.length?`<div class="kit-frow"><span class="hint">On the picture</span>${L.map((it,i)=>`<button type="button" class="cms-chip" data-kfun="Sel" data-i="${i}" aria-pressed="${i===sel}">${esc(name(it))}</button>`).join('')}</div>`:''}
-    ${f?`<div class="kit-fsel"><b>${esc(name(f))}</b>${f.t!=='d'?`<input type="text" data-kfun-txt value="${esc(f.txt||'')}" maxlength="60" aria-label="Its words">`:''}<span class="kit-fsws" role="group" aria-label="Colour">${sw('0','Fun colour 1')}${sw('1','Fun colour 2')}${sw('2','Fun colour 3')}${sw('w','White')}${sw('k','Ink')}</span>
-      <label class="kit-zrow"><span class="hint">Size</span><input type="range" min="4" max="60" value="${Math.round((f.s||.2)*100)}" data-kfun-rng="s" aria-label="Size"></label><label class="kit-zrow"><span class="hint">Turn</span><input type="range" min="-45" max="45" value="${Math.round(f.r||0)}" data-kfun-rng="r" aria-label="Turn"></label>
-      ${f.t==='d'?`<button class="btn small" type="button" data-kfun="Flip" data-i="${sel}">Line weight</button>`:''}<button class="btn small" type="button" data-kfun="Dup" data-i="${sel}">Duplicate</button><button class="btn small" type="button" data-kfun="Front" data-i="${sel}">To the front</button><button class="btn small" type="button" data-kfun="Del" data-i="${sel}">Remove</button></div>`:''}</div>`}
-app.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-kfun]');if(!t||!t.closest('#soc'))return;const b=bookById(KIT.book);if(!b)return;const D=Object.assign({},t.dataset),act=D.kfun;
-  if(act==='Sel'){KIT.funSel=+D.i;KIT.dragWords='f';socPaint();return}
-  const L=funClone(kitPo(b.id).fun),txt=(document.getElementById('kitFunTxt')||{}).value;if(act==='AddS'&&!String(txt||'').trim()){toast('Type a word or two first');return}
-  const s=funAct(L,act,D,txt);KIT.funSel=s>=0?s:null;if(act.startsWith('Add')||act==='Phr')KIT.dragWords='f';
-  kitSetPo(b.id,{fun:L.length?L:''});socPaint()});
-const kitFunSet=(patch)=>{const b=bookById(KIT.book);if(!b||KIT.funSel==null)return;const L=funClone(kitPo(b.id).fun),f=L[KIT.funSel];if(!f)return;Object.assign(f,patch);kitSetPo(b.id,{fun:L});clearTimeout(kitFunT);kitFunT=setTimeout(()=>kitPics(b),200)};
-app.addEventListener('input',e=>{const t=e.target;if(!t.dataset)return;if(t.dataset.kfunTxt!==undefined){kitFunSet({txt:t.value.slice(0,60)});return}const k=t.dataset.kfunRng;if(k)kitFunSet({[k]:k==='s'?(+t.value)/100:+t.value})});
-// dragging a fun item on any picture size (before the drawing/words drag)
-app.addEventListener('pointerdown',e=>{const im=e.target.closest&&e.target.closest('img[data-kit-pic]');if(!im)return;const b=bookById(KIT.book);if(!b)return;const P=kitPo(b.id);if(KIT.dragWords!=='f'&&!P.src&&kitDrawn(b.id))return;e.stopImmediatePropagation();
-  const L=P.fun;if(!Array.isArray(L)||!L.length)return;const k=im.dataset.kitPic,Z=KIT_SIZES[k],r=im.getBoundingClientRect(),fx=(e.clientX-r.left)/r.width*Z.w,fy=(e.clientY-r.top)/r.height*Z.h;
-  const hit=((KIT.funBoxes||{})[b.id+'/'+k]||[]).slice().reverse().find(q=>fx>=q.x0&&fx<=q.x1&&fy>=q.y0&&fy<=q.y1),i=hit?hit.i:(KIT.funSel!=null&&L[KIT.funSel]?KIT.funSel:-1);if(i<0)return;
-  e.preventDefault();try{im.setPointerCapture(e.pointerId)}catch(_){}if(KIT.funSel!==i){KIT.funSel=i;const P=document.querySelector('#soc .kit-fun');if(P)P.outerHTML=kitFunPanel(b)}
-  kitFunDrag={b,k,im,id:e.pointerId,i,ox:fx/Z.w-L[i].x,oy:fy/Z.h-L[i].y}},true);
-app.addEventListener('pointermove',e=>{const D=kitFunDrag;if(!D||e.pointerId!==D.id)return;const r=D.im.getBoundingClientRect(),L=funClone(kitPo(D.b.id).fun),f=L[D.i];if(!f)return;
-  f.x=+Math.max(0,Math.min(1,(e.clientX-r.left)/r.width-D.ox)).toFixed(4);f.y=+Math.max(0,Math.min(1,(e.clientY-r.top)/r.height-D.oy)).toFixed(4);kitSetPo(D.b.id,{fun:L});kitPic1(D.b,D.k)});
-const kitFunEnd=e=>{if(kitFunDrag&&e.pointerId===kitFunDrag.id){const b=kitFunDrag.b;kitFunDrag=null;kitPics(b)}};app.addEventListener('pointerup',kitFunEnd);app.addEventListener('pointercancel',kitFunEnd);
+    <div class="kit-frow"><span class="hint">Stickers</span>${Object.entries(FUN_STICKERS).map(([k,d])=>`<button type="button" class="kit-fic kit-fst" data-kfun="AddK" data-k="${k}" title="${esc(d.n)}" aria-label="Add a sticker: ${esc(d.n)}"><img src="${funStickerIcon(k,cols[0],fam)}" alt=""></button>`).join('')}</div>
+    ${L.length?`<div class="kit-flist">${L.map(row).join('')}</div>`:''}
+    ${own?`<p style="margin:0"><button class="linkbtn" type="button" data-kfun="Reset">Start again from the template’s set</button></p>`:''}</div>`}
+app.addEventListener('click',async e=>{const t=e.target.closest&&e.target.closest('[data-kfun]');if(!t||!t.closest('#soc'))return;const P=t.closest('.kit-fun');if(!P)return;const tgt=P.dataset.tgt||'post',b=tgt==='tpl'?kitTplBook():bookById(KIT.book);if(!b)return;
+  const D=Object.assign({},t.dataset),act=D.kfun,selK=tgt==='tpl'?'funSelT':'funSel';
+  if(act==='Sugg'){KIT.funBusy=1;kitFunRepaint(tgt,b);try{const dr=KIT.drafts[b.id]||{},ctx=[b.title,b.subtitle,kitPo(b.id).wTitle,Object.values(dr).find(Boolean)].filter(Boolean).join('\n');const r=await api('socialfunwords',{context:ctx});KIT.funSugg={tgt,list:r.phrases||[]};if(!(r.phrases||[]).length)toast('No suggestions came back. Try again.')}catch(err){toast(err.message)}KIT.funBusy=0;kitFunRepaint(tgt,b);return}
+  if(act==='Reset'){KIT[selK]=null;kitFunPut(tgt,b,'');return}
+  const L=funClone(kitFunGet(tgt,b)),txt=(P.querySelector('.kit-ftxt')||{}).value;
+  if(act==='AddS'&&!String(txt||'').trim()){toast('Type a word or two first');return}
+  if(act==='W'){const f=L[+D.i];if(!f)return;f.w=+D.w;KIT[selK]=+D.i}else{const k=funAct(L,act,D,txt);KIT[selK]=k>=0?k:null}
+  if(tgt==='post')KIT.dragWords='f';kitFunPut(tgt,b,L)});
+app.addEventListener('input',e=>{const t=e.target;if(!t||!t.dataset)return;const P=t.closest&&t.closest('#soc .kit-fun');if(!P)return;const tgt=P.dataset.tgt||'post',b=tgt==='tpl'?kitTplBook():bookById(KIT.book);if(!b)return;
+  let i=null,patch=null;if(t.dataset.kfunTxt!==undefined){i=+t.dataset.kfunTxt;patch={txt:t.value.slice(0,60)}}else if(t.dataset.kfunRng){i=+t.dataset.i;const k=t.dataset.kfunRng;patch={[k]:k==='s'?(+t.value)/100:+t.value}}if(!patch)return;
+  const L=funClone(kitFunGet(tgt,b));if(!L[i])return;Object.assign(L[i],patch);KIT[tgt==='tpl'?'funSelT':'funSel']=i;kitFunPut(tgt,b,L,true)});
+app.addEventListener('toggle',e=>{const d=e.target;if(d&&d.matches&&d.matches('[data-kt-fund]'))KIT.funTplOpen=d.open},true);
+// dragging: a fun element on any post picture or template preview (topmost first); otherwise the drawing's own drag runs
+app.addEventListener('pointerdown',e=>{const im=e.target.closest&&e.target.closest('img[data-kit-pic],img[data-kt-pic]');if(!im)return;const tpl=!!im.dataset.ktPic,tgt=tpl?'tpl':'post',b=tpl?kitTplBook():bookById(KIT.book);if(!b)return;
+  const k=tpl?im.dataset.ktPic:im.dataset.kitPic,Z=KIT_SIZES[k];if(!Z)return;const L=kitFunGet(tgt,b),fmode=!tpl&&KIT.dragWords==='f';
+  if(!tpl){const P=kitPo(b.id);if(!fmode&&!P.src&&kitDrawn(b.id))return}
+  const r=im.getBoundingClientRect(),fx=(e.clientX-r.left)/r.width*Z.w,fy=(e.clientY-r.top)/r.height*Z.h,selK=tpl?'funSelT':'funSel';
+  const hit=((KIT.funBoxes||{})[(tpl?'tpl':b.id)+'/'+k]||[]).slice().reverse().find(q=>fx>=q.x0&&fx<=q.x1&&fy>=q.y0&&fy<=q.y1),i=hit?hit.i:(fmode&&KIT[selK]!=null&&L[KIT[selK]]?KIT[selK]:-1);
+  if(i<0||!L[i]){if(fmode)e.stopImmediatePropagation();return}
+  e.stopImmediatePropagation();e.preventDefault();try{im.setPointerCapture(e.pointerId)}catch(_){}
+  if(KIT[selK]!==i){KIT[selK]=i;kitFunRepaint(tgt,b)}
+  kitFunDrag={tgt,b,k,im,id:e.pointerId,i,ox:fx/Z.w-L[i].x,oy:fy/Z.h-L[i].y}},true);
+app.addEventListener('pointermove',e=>{const D=kitFunDrag;if(!D||e.pointerId!==D.id)return;const r=D.im.getBoundingClientRect(),L=funClone(kitFunGet(D.tgt,D.b)),f=L[D.i];if(!f)return;
+  f.x=+Math.max(0,Math.min(1,(e.clientX-r.left)/r.width-D.ox)).toFixed(4);f.y=+Math.max(0,Math.min(1,(e.clientY-r.top)/r.height-D.oy)).toFixed(4);
+  if(D.tgt==='tpl'){ktSet('funDefault',L);if(!kitFunLiveBusy){kitFunLiveBusy=1;kitRender(D.b,D.k,kitT(),KIT.tplKind==='over'?{mode:'over'}:{}).then(cv=>{D.im.src=cv.toDataURL('image/jpeg',.85)}).catch(()=>{}).finally(()=>{kitFunLiveBusy=0})}}
+  else{kitSetPo(D.b.id,{fun:L});kitPic1(D.b,D.k)}});
+const kitFunEnd=e=>{const D=kitFunDrag;if(D&&e.pointerId===D.id){kitFunDrag=null;if(D.tgt==='tpl'){ktBadge();ktPreview();kitFunRepaint('tpl',D.b)}else kitPics(D.b)}};app.addEventListener('pointerup',kitFunEnd);app.addEventListener('pointercancel',kitFunEnd);
+// palette icons drawn before their font arrived are drawn again once it has
+try{document.fonts.addEventListener('loadingdone',()=>{if(!FUN_STALE)return;FUN_STALE=false;Object.keys(FUN_ICONS).forEach(k=>{if(k[0]==='k')delete FUN_ICONS[k]});['post','tpl'].forEach(tg=>{const b=tg==='tpl'?kitTplBook():bookById(KIT.book);if(b&&document.querySelector(`#soc .kit-fun[data-tgt="${tg}"]`))kitFunRepaint(tg,b)})})}catch(_){}
 app.addEventListener('pointerdown',e=>{const im=e.target.closest&&e.target.closest('img[data-kit-pic]');if(!im)return;const b=bookById(KIT.book);if(!b||kitPo(b.id).src||!kitDrawn(b.id))return;e.preventDefault();try{im.setPointerCapture(e.pointerId)}catch(_){}const kk=im.dataset.kitPic,wo=((kitPo(b.id).toff)||{})[kk]||[0,0];kitDrag={b,k:kk,im,x:e.clientX,y:e.clientY,id:e.pointerId,words:!!KIT.dragWords,d:KIT.dragWords?wo.slice():kitDp(b,kk).slice()}});
 app.addEventListener('pointermove',e=>{const D=kitDrag;if(!D||e.pointerId!==D.id)return;D.d[0]+=(e.clientX-D.x)/Math.max(1,D.im.clientWidth);D.d[1]+=(e.clientY-D.y)/Math.max(1,D.im.clientHeight);D.x=e.clientX;D.y=e.clientY;D.d[0]=Math.max(-.8,Math.min(.8,D.d[0]));D.d[1]=Math.max(-.8,Math.min(.8,D.d[1]));
   if(D.words){const o=Object.assign({},kitPo(D.b.id).toff||{});o[D.k]=[+D.d[0].toFixed(4),+D.d[1].toFixed(4)];kitSetPo(D.b.id,{toff:o})}else kitSetDp(D.b,D.k,[+D.d[0].toFixed(4),+D.d[1].toFixed(4),D.d[2]]);kitPic1(D.b,D.k)});
@@ -1136,7 +1166,7 @@ function kitBookView(){
     <span class="kit-ur" id="kitUR">${kitURHtml()}</span>${nAll?`<button class="btn solid small kit-saveall" type="button" data-kit-saveall>${saveL}</button>`:''}<button class="linkbtn kit-over" type="button" data-kit-revert title="Back to the original suggestion">Start over</button></div></div>`;
   setTimeout(kitHeadH);
   const nav=`<div class="kit-nav">${step>1?`<button class="btn" type="button" data-kit-step="${step-1}">← ${ST[step-2][1]}</button>`:''}${step<4?`<button class="btn solid" type="button" data-kit-step="${step+1}">Next: ${ST[step][1]} →</button>`:''}</div>`;
-  const hasFun=Array.isArray(P0.fun)&&P0.fun.length,dmode=hasFun&&(KIT.dragWords==='f'||!(!P0.src&&dv))?'f':KIT.dragWords?'w':'';
+  const hasFun=kitFunOf(b).length>0,dmode=hasFun&&(KIT.dragWords==='f'||!(!P0.src&&dv))?'f':KIT.dragWords?'w':'';
   const dragOpts=[...(!P0.src&&dv?[['','The drawing'],['w','The words']]:[]),...(hasFun?[['f','Fun items']]:[])];
   const dragSeg=dragOpts.length>1||hasFun?'<div class="so-row" style="gap:8px;margin:0"><span class="hint">Drag moves</span><div class="em-seg" role="group" aria-label="What dragging moves">'+dragOpts.map(([v,l])=>`<button type="button" data-kit-dragw="${v}" aria-pressed="${dmode===v}">${l}</button>`).join('')+'</div></div>':'';
   const WHERE=`<div class="em-card kit-where"><b>Where to post</b><div class="cms-filters" style="margin:0">${kitOrdered().map(p=>`<button type="button" class="cms-chip" data-kit-where="${p.k}" aria-pressed="${kitWhere().includes(p.k)}">${p.n}</button>`).join('')}</div>${kitWhere().join()!==kitWhereDefault().join()&&kitWhere().length?'<label class="kit-wdef"><input type="checkbox" data-kit-wdef> Make this my default</label>':''}</div>`;

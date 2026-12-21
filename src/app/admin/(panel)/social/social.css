@@ -677,3 +677,21 @@
 #soc .kit-pbar .kit-wf{flex:1 1 100px;min-width:100px}
 @container kitpics (max-width:1100px){#soc .kit-pbar{flex-wrap:wrap}#soc .kit-pbar .kit-wf{flex:1 1 150px}}
 #soc .kit-dragbar{display:flex;justify-content:flex-end;margin:10px 0 -4px}
+
+/* 21 Dec (handover §7): the Fun layer panel, one row per element */
+#soc .kit-flist{display:grid;gap:8px}
+#soc .kit-fitem{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+#soc .kit-fitem.on{border-color:var(--brand)}
+#soc .kit-fwho{display:inline-flex;align-items:center;gap:8px;min-width:180px}
+#soc .kit-fwho img{width:32px;height:32px;background:#1D2126;border-radius:6px;padding:3px;box-sizing:border-box;object-fit:contain}
+#soc .kit-fwho img.kit-fst{width:44px}
+#soc .kit-fwho input{width:170px}
+#soc .kit-frng{display:inline-flex;align-items:center;gap:6px}
+#soc .kit-frng input{width:90px}
+#soc .kit-fline button{min-height:30px}
+#soc .kit-fbtns{display:inline-flex;gap:6px;margin-left:auto}
+#soc .kit-frow .kit-ftxt{width:200px}
+#soc .kit-fsample{margin:8px 0 0;font-size:26px;line-height:1.2}
+#soc .kt-fund{margin-top:8px}
+#soc .kt-fund summary{cursor:pointer;font-weight:600;color:var(--brand);padding:4px 0}
+#soc .kt-fund .kit-fun{margin-top:8px}

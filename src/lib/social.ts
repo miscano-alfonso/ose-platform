@@ -397,6 +397,31 @@ export async function savePlan(b: Record<string, unknown>, by: string) {
 }
 export const deletePlan = (id: string) => withSchool((q) => q(`delete from social_plan where id::text = $1`, [id]));
 
+// ---------- the fun layer (21 Dec, post builder handover §7) ----------
+const FUN_D = ["oval", "underline", "curly", "arrow", "rays", "sparkle", "burst", "bang", "squiggle", "wave", "heart", "tick", "star", "bubble", "flower", "swirl"];
+const FUN_K = ["burst", "pill", "circle", "tag", "rosette", "ribbon", "stamp", "note"];
+function cleanFun(L: unknown) {
+  const n = (v: unknown, lo: number, hi: number, d: number) => { const x = Number(v); return Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : d; };
+  return (Array.isArray(L) ? L : []).slice(0, 12).flatMap((v) => {
+    const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>, ty = String(o.t);
+    if (!["s", "d", "k"].includes(ty)) return [];
+    const it: Record<string, unknown> = { t: ty, c: ["0", "1", "2", "w", "k"].includes(String(o.c)) ? String(o.c) : "0", x: n(o.x, 0, 1, .5), y: n(o.y, 0, 1, .5), s: n(o.s, .02, .8, .2), r: n(o.r, -180, 180, 0) };
+    if (ty === "d") { if (!FUN_D.includes(String(o.k))) return []; it.k = String(o.k); if ([.6, 1, 1.8].includes(Number(o.w))) it.w = Number(o.w); }
+    if (ty === "k") { if (!FUN_K.includes(String(o.k))) return []; it.k = String(o.k); }
+    if (ty !== "d") it.txt = String(o.txt ?? "").replace(/[\x00-\x1F]/g, "").slice(0, 60);
+    return [it];
+  });
+}
+/** Six short phrases to hand-write on a post picture, in OH-SO ED's voice (Suggest words in the Fun layer panel). */
+export async function funWords(context: string): Promise<string[]> {
+  const c = await aiCfg(); if (!c.key) fail("Add the Anthropic API key first (Social › Connect to Social › AI searches).");
+  const task = `Suggest 6 short phrases to hand-write over a social media picture for this post by OH-SO ED, a UK online school. Each 1 to 4 words and at most 22 characters, warm and encouraging, British English, no hashtags or emojis.\n\nThe post:\n${context.slice(0, 1500)}\n\nReply with JSON only: {"phrases": ["...", "..."]}`;
+  const res = await callClaude({ model: c.model || "claude-sonnet-5-5", max_tokens: 400, system: "You write short, friendly copy for a school's social media and reply with JSON only.", messages: [{ role: "user", content: task }] }, c.key!);
+  let txt = ""; for (const blk of res.content ?? []) if (blk.type === "text") txt += blk.text;
+  let j: { phrases?: unknown } = {}; try { j = JSON.parse((txt.match(/\{[\s\S]*\}/) ?? ["{}"])[0]); } catch { /* none */ }
+  return (Array.isArray(j.phrases) ? j.phrases : []).map((p) => String(p).replace(/[\x00-\x1F]/g, "").trim()).filter((p) => p && p.length <= 22 && p.split(/\s+/).length <= 4).slice(0, 6);
+}
+
 // ---------- picture template, handles ----------
 export async function getTemplate() { return kvGet<Record<string, unknown>>("template"); }
 export async function saveTemplate(inp: Record<string, unknown>) {
@@ -409,8 +434,9 @@ export async function saveTemplate(inp: Record<string, unknown>) {
   t.hang = inp.hang === undefined ? true : !!inp.hang && inp.hang !== "false";
   t.urlText = String(inp.urlText ?? "").replace(/[\x00-\x1F]/g, "").trim().slice(0, 60);
   // 21 Dec: the fun layer's font and three colours
-  t.funFont = ["Caveat Brush", "Permanent Marker", "Kalam", "Yellowtail", "Pacifico", "Rock Salt", "Shadows Into Light"].includes(String(inp.funFont)) ? inp.funFont : "Caveat Brush";
-  for (const [k, d] of [["fun1", "#E3CD4B"], ["fun2", "#CF65A6"], ["fun3", "#09A6FF"]] as const) t[k] = /^#[0-9a-f]{6}$/i.test(String(inp[k] ?? "")) ? inp[k] : d;
+  t.funFont = ["Caveat Brush", "Permanent Marker", "Kalam", "Yellowtail", "Pacifico", "Rock Salt", "Shadows Into Light", "@head"].includes(String(inp.funFont)) ? inp.funFont : "Caveat Brush";
+  for (const [k, d] of [["fun1", "#CF65A6"], ["fun2", "#E3CD4B"], ["fun3", "#09A6FF"]] as const) t[k] = /^#[0-9a-f]{6}$/i.test(String(inp[k] ?? "")) ? inp[k] : d;
+  t.funDefault = cleanFun(inp.funDefault); // the starting set for every new post: at most 12 elements, every value in range
   // 20 Dec (Social upgrade §1, §3): sizes for each format, and the "Title on the picture" template
   const FMTS = ["square", "portrait", "story", "landscape"];
   const num = (v: unknown, lo: number, hi: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : undefined; };

@@ -118,6 +118,7 @@ export async function POST(req: NextRequest) {
       case "socialhandle": await S.saveHandle(String(b.partner ?? ""), String(b.handles ?? "")); return out({ ok: true });
       case "socialplansave": return out({ item: await S.savePlan(b, me.email) });
       case "socialplanweek": return out(await S.planWeek(b.platforms)); // 20 Dec: Plan my week
+      case "socialfunwords": return out({ phrases: await S.funWords(String(b.context ?? "")) }); // 21 Dec: Suggest words (Fun layer)
       case "socialdraftset": return out({ drafts: await S.setDraft(String(b.id ?? ""), String(b.status ?? "")) });
       case "socialplandelete": await S.deletePlan(String(b.id ?? "")); return out({ ok: true });
       default: return out({ error: "Unknown action." }, 404);
