@@ -520,16 +520,18 @@ const FUN_DEF = {funFont: 'Caveat Brush', fun1: '#E3CD4B', fun2: '#CF65A6', fun3
 let RICH_FX = null; // {hl, ul}: colours for ==highlight== and __underline__ in titles, while a picture is drawn
 const funCols = T => [T.fun1 || FUN_DEF.fun1, T.fun2 || FUN_DEF.fun2, T.fun3 || FUN_DEF.fun3];
 const funCol = (c, cols, ink) => c === 'w' ? '#FFFFFF' : c === 'k' ? (ink || '#1D2126') : cols[+c || 0] || cols[0];
+let funCss = null;
 function funFontsLink() {
-  if (document.getElementById('funFonts')) return;
+  if (funCss) return funCss;
   const l = document.createElement('link'); l.id = 'funFonts'; l.rel = 'stylesheet';
+  funCss = new Promise(ok => { l.onload = l.onerror = () => ok(); setTimeout(ok, 4000) });
   l.href = 'https://fonts.googleapis.com/css2?' + FUN_FONTS.map(f => 'family=' + f.replace(/ /g, '+') ).join('&') + '&display=block';
-  document.head.appendChild(l);
+  document.head.appendChild(l); return funCss;
 }
 const funFam = f => /[",]/.test(f || '') ? f : `"${f || FUN_DEF.funFont}"`;
 const funFontOK = fam => { const n = String(funFam(fam)).split(',')[0].replace(/["']/g, '').trim(); return [...document.fonts].some(f => f.family.replace(/["']/g, '') === n && f.status === 'loaded') };
 async function funFontsReady(fam) {
-  funFontsLink();
+  await funFontsLink();
   try { await Promise.race([document.fonts.load(`80px ${funFam(fam)}`, 'Abc'), new Promise(r => setTimeout(r, 3000))]) } catch (_) {}
 }
 function funRnd(seed) { let s = 0; for (const ch of String(seed)) s = (s * 31 + ch.charCodeAt(0)) >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 } }
@@ -976,7 +978,7 @@ app.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[da
 /* 21 Dec: the Fun panel: words, doodles and stickers on the picture, one selected at a time (colour, size, turn, words) */
 let kitFunDrag=null,kitFunT=0;
 function kitFunPanel(b){const P=kitPo(b.id),L=Array.isArray(P.fun)?P.fun:[],T=Object.assign({},KIT_TPL_DEF,kitSaved()),cols=funCols(T),sel=KIT.funSel!=null&&L[KIT.funSel]?KIT.funSel:-1,f=sel>=0?L[sel]:null;funFontsLink();
-  if(!funFontOK(T.funFont))funFontsReady(T.funFont).then(()=>{if(FUN_STALE){FUN_STALE=false;Object.keys(FUN_ICONS).forEach(k=>{if(k[0]==='k')delete FUN_ICONS[k]});if(KIT.book===b.id&&(KIT.fold||{}).fun)socPaint()}});
+  const FW=KIT.funWait=KIT.funWait||{};if(!funFontOK(T.funFont)&&!FW[T.funFont+'_on']&&(FW[T.funFont]||0)<2){FW[T.funFont]=(FW[T.funFont]||0)+1;FW[T.funFont+'_on']=1;funFontsReady(T.funFont).then(()=>setTimeout(()=>{FW[T.funFont+'_on']=0;if(FUN_STALE&&funFontOK(T.funFont)){FUN_STALE=false;Object.keys(FUN_ICONS).forEach(k=>{if(k[0]==='k')delete FUN_ICONS[k]});if(KIT.book===b.id&&(KIT.fold||{}).fun)socPaint()}},60))}
   const sw=(c,lab)=>`<button type="button" class="kit-fsw${f&&String(f.c)===c?' on':''}" data-kfun="Col" data-c="${c}" data-i="${sel}" title="${lab}" aria-label="${lab}" aria-pressed="${!!(f&&String(f.c)===c)}" style="background:${funCol(c,cols,'#1D2126')}"></button>`;
   const name=it=>it.t==='s'?'“'+it.txt+'”':it.t==='k'?((FUN_STICKERS[it.k]||{}).n||'Sticker')+(it.txt?': '+it.txt:''):((FUN_DOODLES[it.k]||{}).n||'Doodle');
   const phr=['New!','Spaces left!','Starts soon','Don’t miss it','Join us!','Free taster'];
