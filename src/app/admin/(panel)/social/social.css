@@ -695,3 +695,8 @@
 #soc .kt-fund{margin-top:8px}
 #soc .kt-fund summary{cursor:pointer;font-weight:600;color:var(--brand);padding:4px 0}
 #soc .kt-fund .kit-fun{margin-top:8px}
+
+/* 21 Dec: the phrase chips in the fun font (the site's button font rule would otherwise win) */
+#soc .kit-fun .kit-fph{font-family:var(--funf),cursive!important;font-size:18px}
+#soc .kit-fsample{font-family:inherit}
+#soc .kit-fsample.kit-fph{font-family:var(--funf),cursive!important;font-size:26px}
