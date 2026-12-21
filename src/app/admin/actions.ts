@@ -1930,7 +1930,7 @@ export async function saveDashLayoutAction(page: string, layout: { id: string; s
   const known = DASH_MODULES[page] ?? PAGE_MODULES[page]; if (!known) return;
   const { saveLayout } = await import("@/lib/dashboard-layout");
   await saveLayout(me.id, page, layout as never, known);
-  revalidatePath(page === "admin-home" ? "/admin" : `/admin/${page.slice(6)}`);
+  revalidatePath(page === "admin-home" ? "/admin" : `/admin/${page.slice(6).replace(/-v\d+$/, "")}`);
 }
 // ---------- dashboard menus (Admin → Menus) ----------
 export async function saveMenuAction(area: string, cfg: { groups: { title: string; items: string[] }[]; hidden: string[] } | null): Promise<{ ok: boolean; error?: string }> {
