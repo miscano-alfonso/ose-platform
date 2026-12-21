@@ -76,7 +76,7 @@ export default async function Marketing() {
           <div className="track"><i style={{ width: `${(h.n / hmax) * 100}%` }} /></div><span className="num">{h.n}</span></div>)}</div>}</section> },
   ];
   return <>
-    <div className="top"><div><h1>{hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening"}{first ? `, ${first}` : ""}</h1><div className="sub">Marketing · find new families, bring back the ones you’ve met, and keep Social and email going · since {new Date(m.start + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</div></div>
+    <div className="top"><div><h1>{hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening"}{first ? `, ${first}` : ""}</h1></div>
       <span className="grow" /><Link className="abtn" href="/admin/newsletter">Newsletter</Link><Link className="abtn" href="/admin/social">Social</Link></div>
     <BentoBoard page={PAGE} modules={modules} layout={saved ?? PAGE_DEFAULTS[PAGE]} defaults={PAGE_DEFAULTS[PAGE]} saved={!!saved} locked={!!mirror} />
   </>;

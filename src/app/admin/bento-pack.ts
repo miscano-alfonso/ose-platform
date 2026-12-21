@@ -94,5 +94,7 @@ export function spanOf(size: string, boardWidth: number): number {
   const wide: Record<string, number> = { s: 2, q: 3, m: 4, l: 6, xl: 8, full: 12 };
   const mid: Record<string, number> = { s: 4, q: 6, m: 6, l: 12, xl: 12, full: 12 };
   const small: Record<string, number> = { s: 6, q: 6, m: 12, l: 12, xl: 12, full: 12 };
+  // 21 Dec (Alfonso): a row of four small tiles (S+) stays together down to a 720px-wide board, instead of 1000px
+  if (size === "q" && boardWidth >= 720) return 3;
   return (boardWidth >= 1000 ? wide : boardWidth >= 620 ? mid : small)[size] ?? 4;
 }
