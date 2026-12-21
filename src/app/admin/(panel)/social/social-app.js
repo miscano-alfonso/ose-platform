@@ -7,7 +7,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const state={books:BOOT.items||[]};
 /* 20 Dec (Social upgrade §4, house rule): *asterisks* in words set on a picture are drawn in the font's real italic;
    in post text for Facebook, Instagram, LinkedIn, X, Threads and Bluesky the asterisks are taken out (they can't show italics) */
-const unStar=t=>String(t==null?'':t).replace(/\*([^*\n]+)\*/g,'$1');
+const unStar=t=>String(t==null?'':t).replace(/\*([^*\n]+)\*/g,'$1').replace(/==([^=\n]+)==/g,'$1').replace(/__([^_\n]+)__/g,'$1');
 let kitItalP=null;function kitItal(){if(!kitItalP)kitItalP=new Promise(ok=>{let l=document.getElementById('ose-jost-ital');if(l){ok();return}l=document.createElement('link');l.id='ose-jost-ital';l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Jost:ital,wght@1,400;1,500;1,600&display=swap';l.onload=()=>ok();l.onerror=()=>ok();document.head.appendChild(l);setTimeout(ok,4000)});return kitItalP}
 const bookById=id=>state.books.find(b=>b.id===id)||null;
 const emSiteBase=()=>BOOT.base+'/';
@@ -155,7 +155,7 @@ function kitSetDrawn(id,c){if(c&&kitPo(id).src)kitSetPo(id,{src:'',srcName:'',cr
 function kitSrcRow(b){const ov=kitDrawn(b.id),usual=b.status==='workshop'?'the workshop picture':'the teacher’s photo',S=KIT.studio&&KIT.studio.book===b.id?KIT.studio:null;
   return `<div class="so-row kit-src"><span class="hint">Picture: ${ov?`the Sketch Studio drawing “${esc(ov.title||'Drawing')}”`:esc(usual)}</span><button class="btn small${S?' solid':''}" type="button" data-studio-act="open" data-where="kit">${ov?'Choose another drawing':'Use a Sketch Studio drawing'}</button><button class="btn small" type="button" data-studio-act="draw" data-where="kit" title="Sketch Studio draws a picture from this post's details, its draft and the link for more details">Draw one in Sketch Studio</button>${ov?`<button class="linkbtn" type="button" data-studio-act="reset" data-where="kit">Back to ${esc(usual)}</button>`:''}</div>${S?studioPanel(S,'kit'):''}`}
 const KIT_MODES=[['cover','Picture + text'],['over','Title on the picture'],['image','Image only']];
-const kitPicBtns=()=>{const F=KIT.fold||{};return `<button class="btn small${F.src?' solid':''}" type="button" data-kit-fold="src" aria-expanded="${!!F.src}">Change picture</button><button class="btn small${F.style?' solid':''}" type="button" data-kit-fold="style" aria-expanded="${!!F.style}">All-sizes style</button>`};
+const kitPicBtns=()=>{const F=KIT.fold||{};return `<button class="btn small${F.src?' solid':''}" type="button" data-kit-fold="src" aria-expanded="${!!F.src}">Change picture</button><button class="btn small${F.style?' solid':''}" type="button" data-kit-fold="style" aria-expanded="${!!F.style}">All-sizes style</button><button class="btn small${F.fun?' solid':''}" type="button" data-kit-fold="fun" aria-expanded="${!!F.fun}">Fun</button>`};
 function kitPicTools(b){const P=kitPo(b.id),mode=P.mode||'cover',ov=kitDrawn(b.id),usual=b.status==='workshop'?'the workshop picture':'the teacher’s photo',S=KIT.studio&&KIT.studio.book===b.id?KIT.studio:null,G=KIT.sugg&&KIT.sugg.book===b.id&&KIT.sugg.slide==null?KIT.sugg:null;
   const now=P.src?(P.srcName?`“${esc(P.srcName)}”`:'a picture you added'):ov?`the Sketch Studio drawing “${esc(ov.title||'Drawing')}”`:esc(usual);
   const sel=(k,l,opts)=>`<label class="kit-po"><span>${l}</span><select data-kpo="${k}">${opts.map(([v,t])=>`<option value="${v}"${String(P[k]||'')===v?' selected':''}>${t}</option>`).join('')}</select></label>`;
@@ -169,7 +169,7 @@ function kitPicTools(b){const P=kitPo(b.id),mode=P.mode||'cover',ov=kitDrawn(b.i
     ${mode==='over'?`<div class="kit-poro">${sel('opos','Text',[['','Default'],['bottom','At the bottom'],['top','At the top']])}${sel('oal','Alignment',[['','Default'],['auto','Opposite the logo'],['left','Left'],['center','Centre'],['right','Right']])}<label class="kit-po kit-porng"><span>Title size</span><input type="range" min="40" max="300" step="5" value="${P.ots||100}" data-kpo-rng="ots"><output>${P.ots?P.ots+'%':'Default'}</output></label></div>`:''}
     <div class="kit-poro">${mode==='image'?'':sel('tcase','Title letters',[['','As in the template'],['typed','As typed'],['sentence','Sentence case'],['caps','FULL CAPS']])+sel('tone','Text colour',[['','As in the template'],['auto','Automatic'],['dark','Dark'],['light','White']])}${sel('corner','In the corner',[['','Default'],['logo','Logo'],['icon','Social media icon'],['none','Nothing']])}${P.corner==='none'?'':sel('cpos','Position',mode==='cover'?[['','Default'],['br','Right'],['bl','Left']]:[['','Default'],['br','Bottom right'],['bl','Bottom left'],['tr','Top right'],['tl','Top left']])}${P.corner==='none'||P.corner==='icon'?'':sel('lcol','Logo colour',[['','Default'],['auto','Same as the text'],['white','White'],['black','Black'],['brand','OH-SO ED colours'],['uploaded','Your uploaded logos']])}</div>
     <p class="hint" style="margin:0">${mode==='image'?'':(kh?'An empty title box uses the post title and the course name. ':'An empty title box uses the course’s own words. ')+'Use *asterisks* for italics. '}${Object.keys(P).length?'<button class="linkbtn" type="button" data-kpo-act="clear" title="Back to the course’s own words and the template’s settings">Reset this post’s picture</button>':''}</p></div>`:'';
-  return bar+src+style+`${P.credit?`<p class="hint kit-credit">Credit to add to the post: ${esc(P.credit)} <button class="linkbtn" type="button" data-kpo-act="credit">Copy</button></p>`:''}${S?studioPanel(S,'kit'):''}${G?kitSuggPanel(G):''}`}
+  return bar+src+style+(F.fun?kitFunPanel(b):'')+`${P.credit?`<p class="hint kit-credit">Credit to add to the post: ${esc(P.credit)} <button class="linkbtn" type="button" data-kpo-act="credit">Copy</button></p>`:''}${S?studioPanel(S,'kit'):''}${G?kitSuggPanel(G):''}`}
 function kitSuggPanel(G){return `<div class="sb-canva kit-sugg"><form class="so-row" data-kpo-sform><input type="search" name="q" value="${esc(G.q||'')}" placeholder="Search for pictures" aria-label="Search for pictures"><button class="btn small" type="submit">Search</button><label class="check"><input type="checkbox" data-kpo-cred${G.cred?' checked':''}> Include pictures that need a credit</label></form>
   ${G.err?`<p class="hint">${esc(G.err)}</p>`:G.loading?'<p class="hint"><span class="spin"></span>Looking for pictures…</p>':G.list&&G.list.length?`<div class="sb-cgrid">${G.list.map((r,i)=>`<button type="button" data-kpo-use="${i}" title="${esc(r.title+(r.credit?' · '+r.credit:''))}"${G.busy?' disabled':''}><img src="${esc(r.thumb)}" alt="" loading="lazy"><span>${G.busy===i+1?'Adding…':r.credit?'Needs a credit':'Free to use'}</span></button>`).join('')}</div>`:G.list?'<p class="hint">Nothing found. Try other words.</p>':''}
   <p class="hint" style="margin:6px 0 0">From Wikimedia Commons: public domain or CC0 pictures, plus ones that need a credit if you tick the box.</p></div>`}
@@ -185,7 +185,7 @@ let kitPoT=0;
 app.addEventListener('click',async e=>{const t=e.target.closest&&e.target.closest('[data-kpo-mode],[data-kpo-act],[data-kpo-use],[data-kpo-words]');if(!t)return;const b=bookById(KIT.book);if(!b)return;const D=t.dataset;
   if(D.kpoWords!==undefined){const d=t.closest('details');KIT.wordsShut=!!(d&&d.open);return}
   if(D.kpoMode){kitSetPo(b.id,{mode:D.kpoMode==='cover'?'':D.kpoMode});socPaint();return}
-  if(D.kpoAct==='clear'){kitSetPo(b.id,{mode:'',corner:'',cpos:'',lcol:'',wTitle:'',wSub:'',wLabel:'',tcase:'',tone:'',opos:'',oal:'',ots:''});socPaint();return}
+  if(D.kpoAct==='clear'){kitSetPo(b.id,{mode:'',corner:'',cpos:'',lcol:'',wTitle:'',wSub:'',wLabel:'',tcase:'',tone:'',fun:'',opos:'',oal:'',ots:''});socPaint();return}
   if(D.kpoAct==='credit'){copyText(kitPo(b.id).credit||'','Credit copied');return}
   if(D.kpoAct==='paste'){try{const items=await navigator.clipboard.read();for(const ci of items){const ty=ci.types.find(x=>x.startsWith('image/'));if(ty){await kitAddFile(b,new File([await ci.getType(ty)],'pasted.'+ty.split('/')[1],{type:ty}),'a pasted picture');return}}toast('There’s no picture on the clipboard. Copy one first.')}catch(_){toast('Press ⌘V (Ctrl+V on Windows) to paste the picture here.')}return}
   if(D.kpoAct==='sugg'){if(KIT.sugg&&KIT.sugg.book===b.id&&KIT.sugg.slide==null){KIT.sugg=null;socPaint();return}KIT.sugg={book:b.id,q:b.subject||b.title,cred:false};kitSuggRun();return}
@@ -508,18 +508,151 @@ function kitHex(h){const m=/^#?([0-9a-f]{6})$/i.exec(h||'');return m?[0,2,4].map
 function kitLum([r,g,b]){const f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(r)+.7152*f(g)+.0722*f(b)}
 function kitWrap(ctx,text,maxW){const words=String(text).split(/\s+/).filter(Boolean),lines=[];let cur='';for(const w of words){const t=cur?cur+' '+w:w;if(ctx.measureText(t).width<=maxW||!cur)cur=t;else{lines.push(cur);cur=w}}if(cur)lines.push(cur);return lines}
 // lay text blocks into a box, shrinking the title until everything fits; returns the drawing plan
-const KIT_TPL_DEF={titleCase:'typed',sizes:null,over:null,bg:'book',bgColor:'#F3F4FA',tone:'auto',coverAlign:'left',textAlign:'top',coverSize:100,titleSize:120,shadow:true,eyebrow:true,subtitle:true,partner:true,url:false,urlText:'',logo:'auto',logoSize:150,v:2,pos:'top',side:'left',logoSide:'right',hang:true};
+/* ---------- 21 Dec: Fun layer (from Attimo's fun-layer.js): script words, hand-drawn doodles and stickers over a post picture,
+   and ==highlight== / __underline__ in titles. Everything is drawn on the canvas, placed as a share of the frame so one placement
+   works for every picture size: x and y from 0 to 1, s as a share of the shorter side, r in degrees.
+   Items: {t:'s', txt, c, x, y, s, r}  a script word
+          {t:'d', k, c, x, y, s, r}    a doodle (k is a key of FUN_DOODLES)
+          {t:'k', k, txt, c, x, y, s, r}   a sticker (k is a key of FUN_STICKERS)
+   c is a colour: 0, 1 or 2 (the template's fun colours), 'w' white or 'k' ink. Kept per post as po.fun. */
+const FUN_FONTS = ['Caveat Brush', 'Permanent Marker', 'Kalam', 'Yellowtail', 'Pacifico', 'Rock Salt', 'Shadows Into Light'];
+const FUN_DEF = {funFont: 'Caveat Brush', fun1: '#E3CD4B', fun2: '#CF65A6', fun3: '#09A6FF'}; // OH-SO ED: mustard, Media pink, English blue
+let RICH_FX = null; // {hl, ul}: colours for ==highlight== and __underline__ in titles, while a picture is drawn
+const funCols = T => [T.fun1 || FUN_DEF.fun1, T.fun2 || FUN_DEF.fun2, T.fun3 || FUN_DEF.fun3];
+const funCol = (c, cols, ink) => c === 'w' ? '#FFFFFF' : c === 'k' ? (ink || '#1D2126') : cols[+c || 0] || cols[0];
+function funFontsLink() {
+  if (document.getElementById('funFonts')) return;
+  const l = document.createElement('link'); l.id = 'funFonts'; l.rel = 'stylesheet';
+  l.href = 'https://fonts.googleapis.com/css2?' + FUN_FONTS.map(f => 'family=' + f.replace(/ /g, '+') ).join('&') + '&display=block';
+  document.head.appendChild(l);
+}
+const funFam = f => /[",]/.test(f || '') ? f : `"${f || FUN_DEF.funFont}"`;
+const funFontOK = fam => { const n = String(funFam(fam)).split(',')[0].replace(/["']/g, '').trim(); return [...document.fonts].some(f => f.family.replace(/["']/g, '') === n && f.status === 'loaded') };
+async function funFontsReady(fam) {
+  funFontsLink();
+  try { await Promise.race([document.fonts.load(`80px ${funFam(fam)}`, 'Abc'), new Promise(r => setTimeout(r, 3000))]) } catch (_) {}
+}
+function funRnd(seed) { let s = 0; for (const ch of String(seed)) s = (s * 31 + ch.charCodeAt(0)) >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 } }
+function funPath(x, pts) { x.beginPath(); pts.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)) }
+function funSmooth(x, pts) {
+  x.beginPath(); x.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length - 1; i++) { const mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2; x.quadraticCurveTo(pts[i][0], pts[i][1], mx, my) }
+  const L = pts[pts.length - 1]; x.lineTo(L[0], L[1]);
+}
+function funHead(x, from, to, s) {
+  const a = Math.atan2(to[1] - from[1], to[0] - from[0]), h = s * .16;
+  funPath(x, [[to[0] - h * Math.cos(a - .5), to[1] - h * Math.sin(a - .5)], to, [to[0] - h * Math.cos(a + .5), to[1] - h * Math.sin(a + .5)]]); x.stroke();
+}
+const FUN_DOODLES = {
+  oval: {n: 'Circle around', w: 1.25, h: .75, d(x, s, R) { const p = []; for (let i = 0; i <= 70; i++) { const a = -2.2 + i / 70 * Math.PI * 2.25, r = 1 + (R() - .5) * .04 + i / 70 * .06; p.push([Math.cos(a) * s * .6 * r, Math.sin(a) * s * .34 * r]) } funSmooth(x, p); x.stroke() }},
+  underline: {n: 'Underline', w: 1.2, h: .3, d(x, s) { funSmooth(x, [[-s * .58, s * .04], [-s * .1, -s * .05], [s * .3, -s * .02], [s * .58, -s * .08]]); x.stroke(); funSmooth(x, [[-s * .4, s * .12], [0, s * .06], [s * .45, s * .07]]); x.stroke() }},
+  curly: {n: 'Curly arrow', w: 1.1, h: .9, d(x, s) { const p = [[-s * .5, -s * .3], [-s * .2, -s * .38], [s * .05, -s * .2], [-s * .05, 0], [-s * .22, -s * .08], [-s * .1, s * .14], [s * .2, s * .26], [s * .48, s * .28]]; funSmooth(x, p); x.stroke(); funHead(x, p[6], p[7], s) }},
+  arrow: {n: 'Arrow', w: 1.15, h: .5, d(x, s) { const p = [[-s * .55, s * .14], [-s * .1, -s * .04], [s * .2, -s * .08], [s * .52, -s * .02]]; funSmooth(x, p); x.stroke(); funHead(x, p[2], p[3], s * 1.2) }},
+  rays: {n: 'Sparkle lines', w: .9, h: .8, d(x, s) { [[-.62, .5], [0, .62], [.62, .5]].forEach(([dx, dy], i) => { const a = Math.atan2(-dy, dx); funPath(x, [[Math.cos(a) * s * .14, -Math.sin(a) * s * .14 + s * .2], [Math.cos(a) * s * (.42 + (i === 1 ? .06 : 0)), -Math.sin(a) * s * (.42 + (i === 1 ? .06 : 0)) + s * .2]]); x.stroke() }) }},
+  sparkle: {n: 'Sparkle', w: .9, h: .9, fill: true, d(x, s) { const r = s * .45, q = s * .09; x.beginPath(); x.moveTo(0, -r); x.quadraticCurveTo(q, -q, r, 0); x.quadraticCurveTo(q, q, 0, r); x.quadraticCurveTo(-q, q, -r, 0); x.quadraticCurveTo(-q, -q, 0, -r); x.fill(); x.beginPath(); const r2 = r * .38, o = [r * .78, -r * .72]; x.moveTo(o[0], o[1] - r2); x.quadraticCurveTo(o[0] + q * .4, o[1] - q * .4, o[0] + r2, o[1]); x.quadraticCurveTo(o[0] + q * .4, o[1] + q * .4, o[0], o[1] + r2); x.quadraticCurveTo(o[0] - q * .4, o[1] + q * .4, o[0] - r2, o[1]); x.quadraticCurveTo(o[0] - q * .4, o[1] - q * .4, o[0], o[1] - r2); x.fill() }},
+  burst: {n: 'Burst', w: 1, h: 1, d(x, s, R) { for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + R() * .1, r0 = s * .18, r1 = s * (.4 + (i % 2) * .08); funPath(x, [[Math.cos(a) * r0, Math.sin(a) * r0], [Math.cos(a) * r1, Math.sin(a) * r1]]); x.stroke() } }},
+  bang: {n: '!!', w: .6, h: 1, d(x, s) { [-.13, .13].forEach((dx, i) => { funPath(x, [[s * (dx + .04 * (i ? 1 : -1) * .5), -s * .42], [s * dx, s * .16]]); x.stroke(); x.beginPath(); x.arc(s * dx, s * .34, s * .045, 0, Math.PI * 2); x.fill() }) }},
+  squiggle: {n: 'Squiggle', w: 1.2, h: .35, d(x, s) { const p = []; for (let i = 0; i <= 48; i++) p.push([-s * .58 + i / 48 * s * 1.16, Math.sin(i / 48 * Math.PI * 6) * s * .1]); funSmooth(x, p); x.stroke() }},
+  wave: {n: 'Double wave', w: 1.2, h: .45, d(x, s) { [-.08, .1].forEach(o => { const p = []; for (let i = 0; i <= 40; i++) p.push([-s * .56 + i / 40 * s * 1.12, s * o + Math.sin(i / 40 * Math.PI * 4) * s * .05]); funSmooth(x, p); x.stroke() }) }},
+  heart: {n: 'Heart', w: 1, h: .95, d(x, s) { x.beginPath(); x.moveTo(0, s * .38); x.bezierCurveTo(-s * .62, -s * .02, -s * .34, -s * .52, 0, -s * .18); x.bezierCurveTo(s * .34, -s * .52, s * .64, -s * .02, s * .02, s * .4); x.stroke() }},
+  tick: {n: 'Tick', w: .9, h: .75, d(x, s) { funSmooth(x, [[-s * .4, 0], [-s * .25, s * .12], [-s * .12, s * .26], [s * .1, -s * .05], [s * .42, -s * .32]]); x.stroke() }},
+  star: {n: 'Star', w: 1, h: 1, d(x, s) { const p = []; for (let i = 0; i <= 10; i++) { const a = -Math.PI / 2 + i / 10 * Math.PI * 2, r = i % 2 ? s * .2 : s * .46; p.push([Math.cos(a) * r, Math.sin(a) * r]) } funPath(x, p); x.closePath(); x.stroke() }},
+  bubble: {n: 'Speech bubble', w: 1.2, h: .95, d(x, s) { const w = s * 1.1, h = s * .62, r = s * .2; x.beginPath(); x.moveTo(-w / 2 + r, -h / 2); x.arcTo(w / 2, -h / 2, w / 2, h / 2, r); x.arcTo(w / 2, h / 2, -w / 2, h / 2, r); x.lineTo(-s * .12, h / 2); x.lineTo(-s * .3, h / 2 + s * .22); x.lineTo(-s * .28, h / 2); x.arcTo(-w / 2, h / 2, -w / 2, -h / 2, r); x.arcTo(-w / 2, -h / 2, w / 2, -h / 2, r); x.closePath(); x.stroke() }},
+  flower: {n: 'Asterisk', w: .9, h: .9, d(x, s) { for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI; funPath(x, [[Math.cos(a) * s * .42, Math.sin(a) * s * .42], [-Math.cos(a) * s * .42, -Math.sin(a) * s * .42]]); x.stroke() } }},
+  swirl: {n: 'Swirl', w: 1, h: 1, d(x, s) { const p = []; for (let i = 0; i <= 80; i++) { const a = i / 80 * Math.PI * 5, r = s * .04 + i / 80 * s * .42; p.push([Math.cos(a) * r, Math.sin(a) * r]) } funSmooth(x, p); x.stroke() }},
+};
+function funDraw(x, W, H, items, cols, font, ink) {
+  const u = Math.min(W, H), boxes = [];
+  (items || []).forEach((it, i) => {
+    const cx = (it.x ?? .5) * W, cy = (it.y ?? .5) * H, col = funCol(it.c, cols, ink); x.save(); x.translate(cx, cy); x.rotate((it.r || 0) * Math.PI / 180);
+    x.strokeStyle = col; x.fillStyle = col; x.lineCap = 'round'; x.lineJoin = 'round';
+    let bw, bh;
+    if (it.t === 's') {
+      const fs = (it.s || .1) * u; x.font = `${fs}px ${funFam(font)}`; x.textAlign = 'center'; x.textBaseline = 'middle';
+      const txt = String(it.txt || '').slice(0, 60); x.fillText(txt, 0, 0); bw = Math.max(x.measureText(txt).width, fs); bh = fs * 1.2;
+    } else if (it.t === 'k') {
+      const D = FUN_STICKERS[it.k] || FUN_STICKERS.burst, s = (it.s || .26) * u; D.d(x, s, col, ink, it.txt ?? D.txt, font); bw = s * D.w; bh = s * D.h;
+    } else {
+      const D = FUN_DOODLES[it.k] || FUN_DOODLES.oval, s = (it.s || .22) * u; x.lineWidth = Math.max(2, s * .055 * (it.w || 1)); D.d(x, s, funRnd(it.k + i)); bw = s * D.w; bh = s * D.h;
+    }
+    x.restore(); boxes.push({i, x0: cx - bw / 2, y0: cy - bh / 2, x1: cx + bw / 2, y1: cy + bh / 2});
+  });
+  return boxes;
+}
+const FUN_ICONS = {}; let FUN_STALE = false;
+function funIcon(k, col) {
+  const key = k + (col || ''); if (FUN_ICONS[key]) return FUN_ICONS[key];
+  const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d');
+  x.translate(48, 48); x.strokeStyle = x.fillStyle = col || '#1D2126'; x.lineCap = 'round'; x.lineJoin = 'round';
+  const D = FUN_DOODLES[k], s = 70 / Math.max(D.w, D.h); x.lineWidth = 5; D.d(x, s, funRnd(k + 0));
+  return (FUN_ICONS[key] = c.toDataURL());
+}
+function funMarks(x, segs, lx, y, fs) {
+  if (!RICH_FX) return; let cx = lx; const spans = [];
+  segs.forEach(sg => { const a = cx; cx += sg.ww; ['hl', 'ul'].forEach(k => { if (!sg[k]) return; const L = spans.find(sp => sp.k === k && Math.abs(sp.b - a) < .5); if (L) L.b = cx; else if (!sg.sp) spans.push({k, a, b: cx}) }) });
+  spans.forEach(sp => funSpan(x, sp.k, sp.a, sp.b, y, fs));
+}
+function funSpan(x, k, a, b, y, fs) {
+  if (!RICH_FX) return; x.save();
+  if (k === 'hl') { x.fillStyle = RICH_FX.hl; const p = fs * .12; x.beginPath(); x.moveTo(a - p, y - fs * .78); x.lineTo(b + p, y - fs * .82); x.lineTo(b + p * .6, y + fs * .16); x.lineTo(a - p * .6, y + fs * .2); x.closePath(); x.fill() }
+  else { x.strokeStyle = RICH_FX.ul; x.lineWidth = Math.max(2, fs * .07); x.lineCap = 'round'; const pts = []; for (let i = 0; i <= 24; i++) pts.push([a + (b - a) * i / 24, y + fs * .2 + Math.sin(i / 24 * Math.PI * 3) * fs * .03 - i / 24 * fs * .03]); funSmooth(x, pts); x.stroke() }
+  x.restore();
+}
+const funLum = h => { const m = String(h).replace('#', ''), v = [0, 2, 4].map(i => parseInt(m.substr(i, 2), 16) / 255).map(c => c <= .03928 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4)); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2] };
+const funOn = (fill, ink) => funLum(fill) > .45 ? (ink || '#1D2126') : '#FFFFFF';
+function funWords(x, txt, fam, w, h, col, up) {
+  const t = String(txt || '').slice(0, 40); if (!t) return; const T = up ? t.toUpperCase() : t; const words = T.split(/\s+/);
+  let best = null;
+  for (const lines of [[T], words.length > 1 ? [words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')] : null].filter(Boolean)) {
+    x.font = `100px ${funFam(fam)}`; const mw = Math.max(...lines.map(l => x.measureText(l).width)); const fs = Math.min(100 * w / mw, h / (lines.length * 1.05));
+    if (!best || fs > best.fs) best = {lines, fs};
+  }
+  x.font = `${best.fs}px ${funFam(fam)}`; x.fillStyle = col; x.textAlign = 'center'; x.textBaseline = 'middle';
+  const lh = best.fs * 1.02; best.lines.forEach((l, i) => x.fillText(l, 0, (i - (best.lines.length - 1) / 2) * lh + best.fs * .04));
+}
+const FUN_STICKERS = {
+  burst: {n: 'Starburst', txt: 'New!', w: 1, h: 1, d(x, s, f, ink, txt, fam) { x.beginPath(); for (let i = 0; i <= 32; i++) { const a = -Math.PI / 2 + i / 32 * Math.PI * 2, r = s * (i % 2 ? .41 : .5); i ? x.lineTo(Math.cos(a) * r, Math.sin(a) * r) : x.moveTo(Math.cos(a) * r, Math.sin(a) * r) } x.closePath(); x.fillStyle = f; x.fill(); funWords(x, txt, fam, s * .58, s * .44, funOn(f, ink)) }},
+  pill: {n: 'Pill', txt: 'Spaces left', w: 1.25, h: .46, d(x, s, f, ink, txt, fam) { const w = s * 1.25, h = s * .46; x.beginPath(); x.roundRect(-w / 2, -h / 2, w, h, h / 2); x.fillStyle = f; x.fill(); funWords(x, txt, fam, w * .78, h * .62, funOn(f, ink)) }},
+  circle: {n: 'Round badge', txt: 'Starts soon', w: 1, h: 1, d(x, s, f, ink, txt, fam) { x.beginPath(); x.arc(0, 0, s * .5, 0, Math.PI * 2); x.fillStyle = f; x.fill(); x.strokeStyle = funOn(f, ink); x.globalAlpha = .55; x.lineWidth = s * .018; x.setLineDash([s * .035, s * .03]); x.beginPath(); x.arc(0, 0, s * .43, 0, Math.PI * 2); x.stroke(); x.setLineDash([]); x.globalAlpha = 1; funWords(x, txt, fam, s * .64, s * .46, funOn(f, ink)) }},
+  tag: {n: 'Tag', txt: 'Free taster', w: 1.2, h: .56, d(x, s, f, ink, txt, fam) { const w = s * 1.2, h = s * .56, p = h * .5; x.beginPath(); x.moveTo(-w / 2, 0); x.lineTo(-w / 2 + p, -h / 2); x.lineTo(w / 2, -h / 2); x.lineTo(w / 2, h / 2); x.lineTo(-w / 2 + p, h / 2); x.closePath(); x.fillStyle = f; x.fill(); x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(-w / 2 + p * .72, 0, h * .09, 0, Math.PI * 2); x.fill(); x.globalCompositeOperation = 'source-over'; funWords(x, txt, fam, w * .62, h * .66, funOn(f, ink)) }},
+  rosette: {n: 'Rosette', txt: 'Small groups', w: .9, h: 1.15, d(x, s, f, ink, txt, fam) { const r = s * .4, cy = -s * .1; x.fillStyle = f; [[-1, .62], [1, .62]].forEach(([d]) => { x.beginPath(); x.moveTo(d * r * .15, cy); x.lineTo(d * r * .62, cy + r * 1.6); x.lineTo(d * r * .38, cy + r * 1.42); x.lineTo(d * r * .18, cy + r * 1.66); x.lineTo(d * r * -.25, cy + r * .2); x.closePath(); x.globalAlpha = .82; x.fill(); x.globalAlpha = 1 }); x.beginPath(); for (let i = 0; i <= 48; i++) { const a = i / 48 * Math.PI * 2, rr = r * (1 + (i % 2 ? .07 : 0)); i ? x.lineTo(Math.cos(a) * rr, cy + Math.sin(a) * rr) : x.moveTo(Math.cos(a) * rr, cy + Math.sin(a) * rr) } x.closePath(); x.fill(); x.save(); x.translate(0, cy); funWords(x, txt, fam, r * 1.45, r * 1.05, funOn(f, ink)); x.restore() }},
+  ribbon: {n: 'Ribbon', txt: 'Last few places', w: 1.5, h: .42, d(x, s, f, ink, txt, fam) { const w = s * 1.5, h = s * .36, n = h * .45; x.fillStyle = f; x.beginPath(); x.moveTo(-w / 2, -h / 2); x.lineTo(w / 2, -h / 2); x.lineTo(w / 2 - n, 0); x.lineTo(w / 2, h / 2); x.lineTo(-w / 2, h / 2); x.lineTo(-w / 2 + n, 0); x.closePath(); x.fill(); funWords(x, txt, fam, w * .72, h * .7, funOn(f, ink)) }},
+  stamp: {n: 'Stamp', txt: 'Live lessons', w: 1, h: 1, d(x, s, f, ink, txt, fam) { x.strokeStyle = f; x.lineWidth = s * .045; x.beginPath(); x.arc(0, 0, s * .46, 0, Math.PI * 2); x.stroke(); x.lineWidth = s * .018; x.beginPath(); x.arc(0, 0, s * .39, 0, Math.PI * 2); x.stroke(); funWords(x, txt, fam, s * .6, s * .44, f, true) }},
+  note: {n: 'Sticky note', txt: 'Don’t miss it!', w: .95, h: .95, d(x, s, f, ink, txt, fam) { const w = s * .9; x.save(); x.shadowColor = 'rgba(0,0,0,.25)'; x.shadowBlur = s * .05; x.shadowOffsetY = s * .02; x.fillStyle = f; x.beginPath(); x.moveTo(-w / 2, -w / 2); x.lineTo(w / 2, -w / 2); x.lineTo(w / 2, w / 2 - w * .12); x.lineTo(w / 2 - w * .12, w / 2); x.lineTo(-w / 2, w / 2); x.closePath(); x.fill(); x.restore(); x.fillStyle = 'rgba(255,255,255,.55)'; x.fillRect(-w * .2, -w / 2 - w * .06, w * .4, w * .12); funWords(x, txt, fam, w * .78, w * .62, funOn(f, ink)) }},
+};
+function funStickerIcon(k, col, fam) {
+  const key = 'k' + k + col + fam, done = funFontOK(fam); if (FUN_ICONS[key]) return FUN_ICONS[key];
+  const c = document.createElement('canvas'); c.width = 132; c.height = 96; const x = c.getContext('2d'); x.translate(66, 48);
+  const D = FUN_STICKERS[k], s = Math.min(120 / D.w, 86 / D.h); D.d(x, s, col, '#1D2126', D.txt, fam);
+  const u = c.toDataURL(); if (done) FUN_ICONS[key] = u; else FUN_STALE = true; return u;
+}
+function funAct(L, act, D, txt) {
+  const n = L.length, f = L[+D.i];
+  if (act === 'AddS' || act === 'Phr') { L.push({t: 's', txt: String((act === 'Phr' ? D.p : txt) || 'Hello!').slice(0, 60), c: String(n % 3), x: .5, y: .22 + ((n * .13) % .5), s: .11, r: -6}); return L.length - 1 }
+  if (act === 'AddD') { L.push({t: 'd', k: D.k, c: String(n % 3), x: .5 + ((n % 3) - 1) * .18, y: .45, s: .24, r: 0}); return L.length - 1 }
+  if (act === 'AddK') { const m = L.filter(f => f.t === 'k').length % 4, P = [[.76, .2, -8], [.24, .2, 7], [.76, .72, 6], [.24, .72, -7]][m]; L.push({t: 'k', k: D.k, txt: FUN_STICKERS[D.k].txt, c: String(n % 3), x: P[0], y: P[1], s: .26, r: P[2]}); return L.length - 1 }
+  if (!f) return -1;
+  if (act === 'Col') { f.c = D.c; return +D.i }
+  if (act === 'Del') { L.splice(+D.i, 1); return -1 }
+  if (act === 'Dup') { L.push(Object.assign({}, f, {x: Math.min(.95, f.x + .06), y: Math.min(.95, f.y + .06)})); return L.length - 1 }
+  if (act === 'Flip') { f.w = !f.w || f.w === 1 ? 1.8 : f.w > 1 ? .6 : 1; return +D.i }
+  if (act === 'Front') { L.splice(+D.i, 1); L.push(f); return L.length - 1 }
+  return -1;
+}
+const funClone = L => JSON.parse(JSON.stringify(Array.isArray(L) ? L : []));
+
+const KIT_TPL_DEF={funFont:'Caveat Brush',fun1:'#E3CD4B',fun2:'#CF65A6',fun3:'#09A6FF',titleCase:'typed',sizes:null,over:null,bg:'book',bgColor:'#F3F4FA',tone:'auto',coverAlign:'left',textAlign:'top',coverSize:100,titleSize:120,shadow:true,eyebrow:true,subtitle:true,partner:true,url:false,urlText:'',logo:'auto',logoSize:150,v:2,pos:'top',side:'left',logoSide:'right',hang:true};
 const kitMigrate=t=>!t||t.v>=2?t:Object.assign({},t,{url:false,logoSize:Math.max(150,Number(t.logoSize)||100),titleSize:Math.max(120,Number(t.titleSize)||100),v:2});
 const kitT=()=>Object.assign({},KIT_TPL_DEF,KIT.tpl||{},KIT.tplDraft||{});
 const kitSaved=()=>Object.assign({},KIT_TPL_DEF,KIT.tpl||{});
 function kitEyebrow(b){return (b.status==='next'?'Starts '+(b.pubDate?kitMonth(b.pubDate):'next year'):b.status==='space'?'Space available'+(b.places&&b.places<=3?' · '+b.places+(b.places===1?' place left':' places left'):''):b.status==='workshop'?'Workshop'+(b.pubDate?' · '+fmtDate(b.pubDate,false):''):(b.category||'OH-SO ED'))}
 /** Words into lines, keeping *italic* runs: each line is a list of pieces drawn one after another in the plain or italic face. */
 function kitRich(ctx,txt,maxW,f,fi,ls){let s=String(txt==null?'':txt);if((s.match(/\*/g)||[]).length%2)s=s.replace(/\*(?=[^*]*$)/,'');
-  const toks=[];s.split('*').forEach((part,k)=>part.split(/(\s+)/).forEach(w=>{if(w)toks.push({w,i:k%2===1})}));
+  const toks=[];let tI=false,tH=false,tU=false;s.split(/(==|__|\*)/).forEach(p=>{if(p==='*'){tI=!tI;return}if(p==='=='){tH=!tH;return}if(p==='__'){tU=!tU;return}p.split(/(\s+)/).forEach(w=>{if(w)toks.push({w,i:tI,hl:tH,ul:tU})})}); // 21 Dec: ==highlight==, __underline__
   const LS=ls&&'letterSpacing' in ctx?ls+'px':'';const meas=(w,it)=>{ctx.font=it?fi:f;if(LS)ctx.letterSpacing=LS;const m=ctx.measureText(w).width;if(LS)ctx.letterSpacing='0px';return m};
   const lines=[];let cur=[],cw=0;const end=()=>{while(cur.length&&cur[cur.length-1].sp)cw-=cur.pop().ww;if(cur.length)lines.push({segs:cur,w:cw});cur=[];cw=0};
-  for(const t of toks){if(/^\s+$/.test(t.w)){if(/\n/.test(t.w)){end();continue}if(cur.length){const ww=meas(' ',t.i);cur.push({w:' ',i:t.i,ww,sp:true});cw+=ww}continue}
-    const ww=meas(t.w,t.i);if(cw+ww>maxW&&cur.length)end();cur.push({w:t.w,i:t.i,ww});cw+=ww}
+  for(const t of toks){if(/^\s+$/.test(t.w)){if(/\n/.test(t.w)){end();continue}if(cur.length){const ww=meas(' ',t.i);cur.push({w:' ',i:t.i,ww,sp:true,hl:t.hl,ul:t.ul});cw+=ww}continue}
+    const ww=meas(t.w,t.i);if(cw+ww>maxW&&cur.length)end();cur.push({w:t.w,i:t.i,ww,hl:t.hl,ul:t.ul});cw+=ww}
   end();return lines}
 const kitIt=f=>'italic '+f;
 /* 20 Dec: a title of two or more words, split into two even lines (at the space that makes them closest in width), so it can be set bigger */
@@ -529,7 +662,7 @@ function kitCase(t,m){t=String(t||'');if(m==='caps')return t.toUpperCase();if(m!
   return t.replace(/\S+/g,w=>{const c=w.replace(/[^A-Za-zÀ-ÿ0-9'’-]/g,'').replace(/['’]s$/,'');let o=w;
     if(start)o=w.replace(/[A-Za-zÀ-ÿ]/,x=>x.toUpperCase());else if(!(/\d/.test(c)||/[A-ZÀ-Þ]/.test(c.slice(1))||KIT_KEEP.has(c)))o=w.toLowerCase();
     start=/[.!?]\**$/.test(w);return o})}
-function kitBalance(ctx,t){t=String(t||'').trim();if(/\n/.test(t))return null;const w=t.split(/ +/);if(w.length<2)return null;ctx.font='600 100px Jost, Arial, sans-serif';const m=x=>ctx.measureText(x.replace(/\*/g,'')).width;
+function kitBalance(ctx,t){t=String(t||'').trim();if(/\n/.test(t))return null;const w=t.split(/ +/);if(w.length<2)return null;ctx.font='600 100px Jost, Arial, sans-serif';const m=x=>ctx.measureText(x.replace(/\*|==|__/g,'')).width;
   let best=null,bw=Infinity;for(let i=1;i<w.length;i++){const v=Math.max(m(w.slice(0,i).join(' ')),m(w.slice(i).join(' ')));if(v<bw){bw=v;best=w.slice(0,i).join(' ')+'\n'+w.slice(i).join(' ')}}return best}
 function kitText(ctx,b,box,S,tone,T){
   const eyebrow=(b.eyebrow!=null?b.eyebrow:kitEyebrow(b)).toUpperCase();
@@ -551,7 +684,7 @@ function kitCrop(ctx,img,x,y,w,h,shadow){const s=Math.max(w/img.naturalWidth,h/i
   if(shadow){ctx.save();ctx.shadowColor='rgba(0,0,0,.28)';ctx.shadowBlur=Math.round(w*.08);ctx.shadowOffsetY=Math.round(w*.035);ctx.fillStyle='#fff';ctx.fillRect(x,y,w,h);ctx.restore()}
   ctx.drawImage(img,sx,sy,sw,sh,x,y,w,h);return {x,y,w,h}}
 function kitDrawText(ctx,res,x,y,center){ctx.textAlign='left';res.plan.forEach(p=>{ctx.fillStyle=p.c;const LS=p.ls&&'letterSpacing' in ctx?(p.ls*parseFloat(p.f.match(/(\d+(\.\d+)?)px/)[1]))+'px':'';if(LS)ctx.letterSpacing=LS;
-  let lx=center==='right'?x-p.r.w:center?x-p.r.w/2:x;p.r.segs.forEach(g=>{ctx.font=g.i?p.fi:p.f;ctx.fillText(g.w,lx,y+p.y);lx+=g.ww});if(LS)ctx.letterSpacing='0px'})}
+  let lx=center==='right'?x-p.r.w:center?x-p.r.w/2:x;if(RICH_FX&&p.r.segs.some(g=>g.hl||g.ul))funMarks(ctx,p.r.segs,lx,y+p.y,parseFloat(p.f.match(/(\d+(\.\d+)?)px/)[1]));p.r.segs.forEach(g=>{ctx.font=g.i?p.fi:p.f;ctx.fillText(g.w,lx,y+p.y);lx+=g.ww});if(LS)ctx.letterSpacing='0px'})}
 /* 20 Dec: a Sketch Studio drawing has wide empty margins: find where the drawing actually is (pixels unlike its background), so it can fill its space */
 const kitTrimC=new Map();function kitTrim(img){const k=img.src;if(kitTrimC.has(k))return kitTrimC.get(k);const iw=img.naturalWidth,ih=img.naturalHeight,f=Math.min(1,240/Math.max(iw,ih)),w=Math.max(1,Math.round(iw*f)),h=Math.max(1,Math.round(ih*f));let r={sx:0,sy:0,sw:iw,sh:ih};
   try{const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.drawImage(img,0,0,w,h);const d=g.getImageData(0,0,w,h).data,b0=[d[0],d[1],d[2]];let x0=w,y0=h,x1=-1,y1=-1;const col=new Array(w).fill(0);
@@ -586,7 +719,7 @@ function kitFull(ctx,cv,b,size,T,po,img,tone){const W=cv.width,H=cv.height,u=W/1
     if(O.shade!=='none'){const a=O.shade==='strong'?.82:.62,g=pos==='top'?ctx.createLinearGradient(0,0,0,Math.min(H,y0+th+M*2.6)):ctx.createLinearGradient(0,Math.max(0,y0-M*2.6),0,H);
       (pos==='top'?[[0,a],[.55,a*.6],[1,0]]:[[0,0],[.45,a*.6],[1,a]]).forEach(([o,v])=>g.addColorStop(o,`rgba(0,0,0,${v})`));ctx.fillStyle=g;if(pos==='top')ctx.fillRect(0,0,W,Math.min(H,y0+th+M*2.6));else ctx.fillRect(0,Math.max(0,y0-M*2.6),W,H)}
     let y=y0;const ax=al==='center'?W/2:al==='right'?W-M:M;ctx.textAlign='left';
-    B.forEach((x,n)=>{x.lines.forEach(L=>{y+=x.fs*1.12;ctx.fillStyle=x.k==='label'?'rgba(255,255,255,.86)':'#FFFFFF';if(x.ls&&'letterSpacing' in ctx)ctx.letterSpacing=x.ls+'px';let lx=al==='center'?ax-L.w/2:al==='right'?ax-L.w:ax;L.segs.forEach(g=>{ctx.font=g.i?kitIt(x.f):x.f;ctx.fillText(g.w,lx,y-x.fs*.22);lx+=g.ww});if('letterSpacing' in ctx)ctx.letterSpacing='0px'});if(n<B.length-1)y+=gap(x)})}
+    B.forEach((x,n)=>{x.lines.forEach(L=>{y+=x.fs*1.12;ctx.fillStyle=x.k==='label'?'rgba(255,255,255,.86)':'#FFFFFF';if(x.ls&&'letterSpacing' in ctx)ctx.letterSpacing=x.ls+'px';let lx=al==='center'?ax-L.w/2:al==='right'?ax-L.w:ax;if(RICH_FX&&L.segs.some(g=>g.hl||g.ul))funMarks(ctx,L.segs,lx,y-x.fs*.22,x.fs);L.segs.forEach(g=>{ctx.font=g.i?kitIt(x.f):x.f;ctx.fillText(g.w,lx,y-x.fs*.22);lx+=g.ww});if('letterSpacing' in ctx)ctx.letterSpacing='0px'});if(n<B.length-1)y+=gap(x)})}
   if(LH){const x1=right?W-M:M+mw,yb=top?M+mh:H-M;ctx.save();ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=Math.round(18*u);
     if(icon)ctx.drawImage(kitIconI,x1-mw,yb-mh,mw,mh);else kitLogo(ctx,x1,yb,LH,[0,0,0],lmode,'#FFFFFF');ctx.restore()}
   return cv}
@@ -679,7 +812,10 @@ function kitLogo(ctx,right,bottom,h,bg,mode,ink){ // the site logo, right/bottom
   if(mode==='uploaded'){if(L<.32)col='';else if(kitLogoDarkI){im=kitLogoDarkI;col=''}else col='#0F1747'}
   const ar=(im.naturalWidth||773)/(im.naturalHeight||224),lh=h*.55,w=lh*ar;
   ctx.drawImage(kitTint(im,col),right-w,bottom-lh,w,lh);return w}
-async function kitRender(b,size,tpl,po){
+async function kitRender(b,size,tpl,po){po=po||kitPo(b.id);const T=Object.assign({},KIT_TPL_DEF,tpl||kitSaved()),cols=funCols(T),fun=Array.isArray(po.fun)?po.fun:[];
+  RICH_FX={hl:cols[0],ul:cols[2]};if(fun.some(f=>f.t!=='d'))await funFontsReady(T.funFont);
+  const cv=await kitRender0(b,size,tpl,po);if(fun.length&&cv){(KIT.funBoxes=KIT.funBoxes||{})[b.id+'/'+size]=funDraw(cv.getContext('2d'),cv.width,cv.height,fun,cols,T.funFont,'#1D2126')}return cv}
+async function kitRender0(b,size,tpl,po){
   po=po||kitPo(b.id);const ov=kitDrawn(b.id);if(po.src)b=Object.assign({},b,{cover:po.src});else if(ov)b=Object.assign({},b,{cover:ov.path});
   {const H=kbHeadFor(b);if(H)b=Object.assign({},b,{title:H,subtitle:b.title})}
   if(po.wTitle||po.wSub||po.wLabel)b=Object.assign({},b,po.wTitle?{title:po.wTitle}:{},po.wSub?{subtitle:po.wSub}:{},po.wLabel?{eyebrow:po.wLabel}:{});
@@ -764,6 +900,7 @@ function kitTplCard(){
   const books=[...state.books].sort((a,c)=>String(a.title).localeCompare(String(c.title)));
   const coverCtl=`<div class="field"><span class="em-lbl">Background</span>${seg('bg',[['book','Subject colour'],['custom','One colour']])}${T.bg==='custom'?`<div class="so-row so-bgs">${[['#F3F4FA','Mist'],['#FFFFFF','White'],['#0F1747','Navy'],['#E3CD4B','Mustard'],['#171B2B','Ink']].map(([v,l])=>`<button type="button" class="so-sw" data-kt-set="bgColor" data-v="${v}" title="${l}" aria-pressed="${T.bgColor.toLowerCase()===v.toLowerCase()}" style="background:${v}"></button>`).join('')}<input type="color" data-kt-col="bgColor" value="${esc(T.bgColor)}" aria-label="Other colour"></div>`:''}</div>
       <div class="field"><span class="em-lbl">Text colour</span>${seg('tone',[['auto','Automatic'],['dark','Dark'],['light','White']])}</div>
+      <div class="field"><span class="em-lbl">Fun layer (words, doodles, stickers, title highlights)</span><div class="so-row" style="gap:10px"><select data-kt-txt="funFont" aria-label="Fun font">${FUN_FONTS.map(f=>`<option${(T.funFont||FUN_DEF.funFont)===f?' selected':''}>${f}</option>`).join('')}</select>${['fun1','fun2','fun3'].map((k,i)=>`<input type="color" data-kt-col="${k}" value="${esc(T[k]||FUN_DEF[k])}" aria-label="Fun colour ${i+1}">`).join('')}</div></div>
       <div class="field"><span class="em-lbl">Title letters</span>${seg('titleCase',[['typed','As typed'],['sentence','Sentence case'],['caps','FULL CAPS']])}</div>
       <div class="field"><span class="em-lbl">Layout</span>${seg('pos',[['top','Picture at the top, text below'],['bottom','Text at the top, picture at the bottom']])}${seg('hang',[['true','Fill the space (cropped)'],['false','Whole picture']])}${seg('side',[['left','Text on the left'],['right','Text on the right']])}${seg('logoSide',[['right','Logo on the right'],['left','Logo on the left']])}${seg('coverAlign',[['left','Picture lined up with the text'],['center','Everything centred']])}</div>
       <div class="field"><span class="em-lbl">Text beside the picture (square and landscape)</span>${seg('textAlign',[['top','Level with the top'],['middle','Middle']])}</div>
@@ -828,13 +965,45 @@ app.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.kitZ
 app.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-kit-zr]');if(!t)return;const b=bookById(KIT.book);if(!b)return;const k=t.dataset.kitZr;kitSetDp(b,k,null);
   const po=kitPo(b.id),drop=key=>{const o=Object.assign({},po[key]||{});delete o[k];return Object.keys(o).length?o:''};kitSetPo(b.id,{tsz:drop('tsz'),toff:drop('toff'),tpos:drop('tpos')}); // Reset: the drawing, the words' size and place, all back
   [['kitZ',100],['kitTs',100]].forEach(([a,v])=>{const r=document.querySelector(`[data-${a==='kitZ'?'kit-z':'kit-ts'}="${k}"]`);if(r)r.value=v});const sel=document.querySelector(`[data-kit-tp="${k}"]`);if(sel)sel.value='';kitPic1(b,k)});
-app.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-kit-dragw]');if(!t)return;KIT.dragWords=t.dataset.kitDragw==='w';document.querySelectorAll('[data-kit-dragw]').forEach(x=>x.setAttribute('aria-pressed',String((x.dataset.kitDragw==='w')===KIT.dragWords)))});
+app.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-kit-dragw]');if(!t)return;const v=t.dataset.kitDragw;KIT.dragWords=v==='w'?true:v==='f'?'f':false;document.querySelectorAll('[data-kit-dragw]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.kitDragw===v)))});
 app.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.kitTs;if(!k)return;const b=bookById(KIT.book);if(!b)return;const o=Object.assign({},kitPo(b.id).tsz||{});if(+e.target.value===100)delete o[k];else o[k]=+e.target.value;kitSetPo(b.id,{tsz:Object.keys(o).length?o:''});kitPic1(b,k)});
 let kitDrag=null;
 // 20 Dec: post steps, and the picture's "Change picture" / "All-sizes style" panels
 app.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-kit-step],[data-kit-fold]');if(!t||!t.closest('#soc'))return;
   if(t.dataset.kitStep){KIT.step=+t.dataset.kitStep;try{sessionStorage.setItem('ose-kit-step',KIT.book+'|'+KIT.step)}catch(_){}socPaint();const m=document.querySelector('#soc .kit-shell');if(m&&m.getBoundingClientRect().top<0)m.scrollIntoView({block:'start'});return}
   const k=t.dataset.kitFold;KIT.fold=Object.assign({},KIT.fold||{},{[k]:!(KIT.fold||{})[k]});socPaint()});
+
+/* 21 Dec: the Fun panel: words, doodles and stickers on the picture, one selected at a time (colour, size, turn, words) */
+let kitFunDrag=null,kitFunT=0;
+function kitFunPanel(b){const P=kitPo(b.id),L=Array.isArray(P.fun)?P.fun:[],T=Object.assign({},KIT_TPL_DEF,kitSaved()),cols=funCols(T),sel=KIT.funSel!=null&&L[KIT.funSel]?KIT.funSel:-1,f=sel>=0?L[sel]:null;funFontsLink();
+  if(!funFontOK(T.funFont))funFontsReady(T.funFont).then(()=>{if(FUN_STALE){FUN_STALE=false;Object.keys(FUN_ICONS).forEach(k=>{if(k[0]==='k')delete FUN_ICONS[k]});if(KIT.book===b.id&&(KIT.fold||{}).fun)socPaint()}});
+  const sw=(c,lab)=>`<button type="button" class="kit-fsw${f&&String(f.c)===c?' on':''}" data-kfun="Col" data-c="${c}" data-i="${sel}" title="${lab}" aria-label="${lab}" aria-pressed="${!!(f&&String(f.c)===c)}" style="background:${funCol(c,cols,'#1D2126')}"></button>`;
+  const name=it=>it.t==='s'?'“'+it.txt+'”':it.t==='k'?((FUN_STICKERS[it.k]||{}).n||'Sticker')+(it.txt?': '+it.txt:''):((FUN_DOODLES[it.k]||{}).n||'Doodle');
+  const phr=['New!','Spaces left!','Starts soon','Don’t miss it','Join us!','Free taster'];
+  return `<div class="kit-panel kit-fun"><p class="hint" style="margin:0">Hand-written words, doodles and stickers over the picture, in the same place in every size. Drag them on a picture with “Drag moves: Fun items”. In the title, ==words== get a highlight and __words__ a hand-drawn underline. The font and three colours are in Edit templates.</p>
+    <div class="kit-frow"><span class="hint">Words</span><input type="text" id="kitFunTxt" maxlength="60" placeholder="A word or two" aria-label="Words to add"><button class="btn small" type="button" data-kfun="AddS">Add</button>${phr.map(p=>`<button class="cms-chip kit-fph" type="button" data-kfun="Phr" data-p="${esc(p)}" style="font-family:${esc(funFam(T.funFont))}">${esc(p)}</button>`).join('')}</div>
+    <div class="kit-frow"><span class="hint">Doodles</span>${Object.entries(FUN_DOODLES).map(([k,d])=>`<button type="button" class="kit-fic" data-kfun="AddD" data-k="${k}" title="${esc(d.n)}" aria-label="Add a doodle: ${esc(d.n)}"><img src="${funIcon(k,'#F3F4FA')}" alt=""></button>`).join('')}</div>
+    <div class="kit-frow"><span class="hint">Stickers</span>${Object.entries(FUN_STICKERS).map(([k,d])=>`<button type="button" class="kit-fic kit-fst" data-kfun="AddK" data-k="${k}" title="${esc(d.n)}" aria-label="Add a sticker: ${esc(d.n)}"><img src="${funStickerIcon(k,cols[0],T.funFont)}" alt=""></button>`).join('')}</div>
+    ${L.length?`<div class="kit-frow"><span class="hint">On the picture</span>${L.map((it,i)=>`<button type="button" class="cms-chip" data-kfun="Sel" data-i="${i}" aria-pressed="${i===sel}">${esc(name(it))}</button>`).join('')}</div>`:''}
+    ${f?`<div class="kit-fsel"><b>${esc(name(f))}</b>${f.t!=='d'?`<input type="text" data-kfun-txt value="${esc(f.txt||'')}" maxlength="60" aria-label="Its words">`:''}<span class="kit-fsws" role="group" aria-label="Colour">${sw('0','Fun colour 1')}${sw('1','Fun colour 2')}${sw('2','Fun colour 3')}${sw('w','White')}${sw('k','Ink')}</span>
+      <label class="kit-zrow"><span class="hint">Size</span><input type="range" min="4" max="60" value="${Math.round((f.s||.2)*100)}" data-kfun-rng="s" aria-label="Size"></label><label class="kit-zrow"><span class="hint">Turn</span><input type="range" min="-45" max="45" value="${Math.round(f.r||0)}" data-kfun-rng="r" aria-label="Turn"></label>
+      ${f.t==='d'?`<button class="btn small" type="button" data-kfun="Flip" data-i="${sel}">Line weight</button>`:''}<button class="btn small" type="button" data-kfun="Dup" data-i="${sel}">Duplicate</button><button class="btn small" type="button" data-kfun="Front" data-i="${sel}">To the front</button><button class="btn small" type="button" data-kfun="Del" data-i="${sel}">Remove</button></div>`:''}</div>`}
+app.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-kfun]');if(!t||!t.closest('#soc'))return;const b=bookById(KIT.book);if(!b)return;const D=Object.assign({},t.dataset),act=D.kfun;
+  if(act==='Sel'){KIT.funSel=+D.i;KIT.dragWords='f';socPaint();return}
+  const L=funClone(kitPo(b.id).fun),txt=(document.getElementById('kitFunTxt')||{}).value;if(act==='AddS'&&!String(txt||'').trim()){toast('Type a word or two first');return}
+  const s=funAct(L,act,D,txt);KIT.funSel=s>=0?s:null;if(act.startsWith('Add')||act==='Phr')KIT.dragWords='f';
+  kitSetPo(b.id,{fun:L.length?L:''});socPaint()});
+const kitFunSet=(patch)=>{const b=bookById(KIT.book);if(!b||KIT.funSel==null)return;const L=funClone(kitPo(b.id).fun),f=L[KIT.funSel];if(!f)return;Object.assign(f,patch);kitSetPo(b.id,{fun:L});clearTimeout(kitFunT);kitFunT=setTimeout(()=>kitPics(b),200)};
+app.addEventListener('input',e=>{const t=e.target;if(!t.dataset)return;if(t.dataset.kfunTxt!==undefined){kitFunSet({txt:t.value.slice(0,60)});return}const k=t.dataset.kfunRng;if(k)kitFunSet({[k]:k==='s'?(+t.value)/100:+t.value})});
+// dragging a fun item on any picture size (before the drawing/words drag)
+app.addEventListener('pointerdown',e=>{const im=e.target.closest&&e.target.closest('img[data-kit-pic]');if(!im)return;const b=bookById(KIT.book);if(!b)return;const P=kitPo(b.id);if(KIT.dragWords!=='f'&&!P.src&&kitDrawn(b.id))return;e.stopImmediatePropagation();
+  const L=P.fun;if(!Array.isArray(L)||!L.length)return;const k=im.dataset.kitPic,Z=KIT_SIZES[k],r=im.getBoundingClientRect(),fx=(e.clientX-r.left)/r.width*Z.w,fy=(e.clientY-r.top)/r.height*Z.h;
+  const hit=((KIT.funBoxes||{})[b.id+'/'+k]||[]).slice().reverse().find(q=>fx>=q.x0&&fx<=q.x1&&fy>=q.y0&&fy<=q.y1),i=hit?hit.i:(KIT.funSel!=null&&L[KIT.funSel]?KIT.funSel:-1);if(i<0)return;
+  e.preventDefault();try{im.setPointerCapture(e.pointerId)}catch(_){}if(KIT.funSel!==i){KIT.funSel=i;const P=document.querySelector('#soc .kit-fun');if(P)P.outerHTML=kitFunPanel(b)}
+  kitFunDrag={b,k,im,id:e.pointerId,i,ox:fx/Z.w-L[i].x,oy:fy/Z.h-L[i].y}},true);
+app.addEventListener('pointermove',e=>{const D=kitFunDrag;if(!D||e.pointerId!==D.id)return;const r=D.im.getBoundingClientRect(),L=funClone(kitPo(D.b.id).fun),f=L[D.i];if(!f)return;
+  f.x=+Math.max(0,Math.min(1,(e.clientX-r.left)/r.width-D.ox)).toFixed(4);f.y=+Math.max(0,Math.min(1,(e.clientY-r.top)/r.height-D.oy)).toFixed(4);kitSetPo(D.b.id,{fun:L});kitPic1(D.b,D.k)});
+const kitFunEnd=e=>{if(kitFunDrag&&e.pointerId===kitFunDrag.id){const b=kitFunDrag.b;kitFunDrag=null;kitPics(b)}};app.addEventListener('pointerup',kitFunEnd);app.addEventListener('pointercancel',kitFunEnd);
 app.addEventListener('pointerdown',e=>{const im=e.target.closest&&e.target.closest('img[data-kit-pic]');if(!im)return;const b=bookById(KIT.book);if(!b||kitPo(b.id).src||!kitDrawn(b.id))return;e.preventDefault();try{im.setPointerCapture(e.pointerId)}catch(_){}const kk=im.dataset.kitPic,wo=((kitPo(b.id).toff)||{})[kk]||[0,0];kitDrag={b,k:kk,im,x:e.clientX,y:e.clientY,id:e.pointerId,words:!!KIT.dragWords,d:KIT.dragWords?wo.slice():kitDp(b,kk).slice()}});
 app.addEventListener('pointermove',e=>{const D=kitDrag;if(!D||e.pointerId!==D.id)return;D.d[0]+=(e.clientX-D.x)/Math.max(1,D.im.clientWidth);D.d[1]+=(e.clientY-D.y)/Math.max(1,D.im.clientHeight);D.x=e.clientX;D.y=e.clientY;D.d[0]=Math.max(-.8,Math.min(.8,D.d[0]));D.d[1]=Math.max(-.8,Math.min(.8,D.d[1]));
   if(D.words){const o=Object.assign({},kitPo(D.b.id).toff||{});o[D.k]=[+D.d[0].toFixed(4),+D.d[1].toFixed(4)];kitSetPo(D.b.id,{toff:o})}else kitSetDp(D.b,D.k,[+D.d[0].toFixed(4),+D.d[1].toFixed(4),D.d[2]]);kitPic1(D.b,D.k)});
@@ -938,13 +1107,15 @@ function kitBookView(){
     ${ST.map(([n,t,sub,ok])=>`<button type="button" class="kit-step${n===step?' on':''}" data-kit-step="${n}"${n===step?' aria-current="step"':''}><span class="kit-sdot ${n===step?'cur':ok?'ok':''}" aria-hidden="true">${ok&&n!==step?'✓':n}</span><span><b>${t}</b>${sub?`<small>${sub}</small>`:''}${n===2?wl:''}</span>${ok?'<span class="sr-only">(done)</span>':''}</button>`).join('')}
     <div class="kit-rfoot">${shown.length?`<button class="btn solid" type="button" data-kit-saveall>Save ${shown.length===1?'it':shown.length===2?'both':'all '+shown.length} to the calendar</button>`:''}<button class="linkbtn" type="button" data-kit-revert>Back to the original suggestion</button><p class="hint" style="margin:0">${KIT.restored&&KIT.restored.id===b.id?`Your edits from ${esc(fmtStamp(KIT.restored.at))} were brought back.`:'Your edits are kept in this browser as you work.'}</p></div></nav>`;
   const nav=`<div class="kit-nav">${step>1?`<button class="btn" type="button" data-kit-step="${step-1}">← ${ST[step-2][1]}</button>`:''}${step<4?`<button class="btn solid" type="button" data-kit-step="${step+1}">Next: ${ST[step][1]} →</button>`:''}</div>`;
-  const dragSeg=!P0.src&&dv?'<div class="so-row" style="gap:8px;margin:0"><span class="hint">Drag moves</span><div class="em-seg" role="group" aria-label="What dragging moves">'+[['','The drawing'],['w','The words']].map(([v,l])=>`<button type="button" data-kit-dragw="${v}" aria-pressed="${(KIT.dragWords?'w':'')===v}">${l}</button>`).join('')+'</div></div>':'';
+  const hasFun=Array.isArray(P0.fun)&&P0.fun.length,dmode=hasFun&&(KIT.dragWords==='f'||!(!P0.src&&dv))?'f':KIT.dragWords?'w':'';
+  const dragOpts=[...(!P0.src&&dv?[['','The drawing'],['w','The words']]:[]),...(hasFun?[['f','Fun items']]:[])];
+  const dragSeg=dragOpts.length>1||hasFun?'<div class="so-row" style="gap:8px;margin:0"><span class="hint">Drag moves</span><div class="em-seg" role="group" aria-label="What dragging moves">'+dragOpts.map(([v,l])=>`<button type="button" data-kit-dragw="${v}" aria-pressed="${dmode===v}">${l}</button>`).join('')+'</div></div>':'';
   const WHERE=`<div class="em-card kit-where"><b>Where to post</b><div class="cms-filters" style="margin:0">${kitOrdered().map(p=>`<button type="button" class="cms-chip" data-kit-where="${p.k}" aria-pressed="${kitWhere().includes(p.k)}">${p.n}</button>`).join('')}</div>${kitWhere().join()!==kitWhereDefault().join()&&kitWhere().length?'<label class="kit-wdef"><input type="checkbox" data-kit-wdef> Make this my default</label>':''}</div>`;
   const S1=()=>`<h2 class="em-h" style="margin:0">What and where</h2>${WHERE}${kbCard(b)}`;
   const S2=()=>`<h2 class="em-h" style="margin:0">Words</h2><p class="hint" style="margin:-6px 0 0;max-width:900px">Drafts for each platform, built from step 1. Edit them here (an edited draft stops following step 1 until you rewrite it) and copy them into each app. Every link carries tracking tags (utm_source = the platform), so visits from each platform show up separately in website analytics.</p>
     ${shown.length?`<div class="kit-postbar"><button class="linkbtn" type="button" data-kit-expand="${allOpen?0:1}">${allOpen?'Collapse all':'Expand all'}</button></div><div class="kit-posts">${shown.map(card).join('')}</div>`:'<div class="empty"><b>No platforms chosen.</b>Pick where to post in step 1.</div>'}
     ${shown.some(p=>p.k==='facebook'||p.k==='instagram')?`<h2 class="em-h">Preview</h2><div class="em-card kit-pvcard"><div id="kitPv">${kitPvHtml(b)}</div></div>`:''}`;
-  const pOpen=!!((KIT.fold||{}).src||(KIT.fold||{}).style||(KIT.studio&&KIT.studio.book===b.id)||(KIT.sugg&&KIT.sugg.book===b.id&&KIT.sugg.slide==null));
+  const pOpen=!!((KIT.fold||{}).src||(KIT.fold||{}).style||(KIT.fold||{}).fun||(KIT.studio&&KIT.studio.book===b.id)||(KIT.sugg&&KIT.sugg.book===b.id&&KIT.sugg.slide==null));
   const S3=()=>`<div class="kit-pstick${pOpen?'':' on'}"><div class="kit-shead"><h2 class="em-h" style="margin:0">The picture</h2>${kitPicBtns()}<span style="flex:1"></span>${dragSeg}</div>
     <div class="em-card kit-pics">${kitPicTools(b)}</div></div>
     ${pics?`<div class="kit-picgrid" style="grid-template-columns:${ZS.map(([,z])=>z.w+'fr').join(' ')}">${pics}</div>`:'<p class="hint">Tick where to post in step 1 to see the pictures for those platforms.</p>'}
@@ -1180,6 +1351,7 @@ function kitHLabel(a,c){try{a=JSON.parse(a);c=JSON.parse(c)}catch(_){return 'Cha
   if(J(a.where)!==J(c.where)){const add=c.where.filter(k=>!a.where.includes(k)),rem=a.where.filter(k=>!c.where.includes(k));return add.length?'Platforms: added '+add.map(pn).join(', '):'Platforms: removed '+rem.map(pn).join(', ')}
   if(J(a.cov)!==J(c.cov))return c.cov?'Picture: Sketch Studio drawing'+(c.cov.title?' “'+c.cov.title+'”':''):'Picture: back to the usual picture';
   const A=a.po||{},P=c.po||{},ch=k=>J(A[k])!==J(P[k]),sz=k=>{const x=Object.keys(Object.assign({},A[k]||{},P[k]||{})).find(z=>J((A[k]||{})[z])!==J((P[k]||{})[z]));return x?' ('+(KIT_SZN[x]||x)+')':''};
+  if(ch('fun'))return (P.fun||[]).length>(A.fun||[]).length?'Fun: added '+({s:'words',d:'a doodle',k:'a sticker'}[P.fun[P.fun.length-1].t]||'an item'):(P.fun||[]).length<(A.fun||[]).length?'Fun: removed an item':'Fun: moved or changed an item';
   if(ch('src'))return P.src?'Picture: '+(P.srcName?'“'+P.srcName+'”':'your own picture'):'Picture: back to the usual picture';
   if(ch('mode'))return 'Style: '+((KIT_MODES.find(m=>m[0]===(P.mode||'cover'))||[,''])[1]);
   if(ch('wTitle'))return P.wTitle?'Title on the picture: “'+P.wTitle+'”':'Title on the picture: the usual words';

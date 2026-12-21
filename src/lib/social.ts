@@ -408,6 +408,9 @@ export async function saveTemplate(inp: Record<string, unknown>) {
   for (const k of ["shadow", "eyebrow", "subtitle", "partner", "url"]) t[k] = !!inp[k] && inp[k] !== "false";
   t.hang = inp.hang === undefined ? true : !!inp.hang && inp.hang !== "false";
   t.urlText = String(inp.urlText ?? "").replace(/[\x00-\x1F]/g, "").trim().slice(0, 60);
+  // 21 Dec: the fun layer's font and three colours
+  t.funFont = ["Caveat Brush", "Permanent Marker", "Kalam", "Yellowtail", "Pacifico", "Rock Salt", "Shadows Into Light"].includes(String(inp.funFont)) ? inp.funFont : "Caveat Brush";
+  for (const [k, d] of [["fun1", "#E3CD4B"], ["fun2", "#CF65A6"], ["fun3", "#09A6FF"]] as const) t[k] = /^#[0-9a-f]{6}$/i.test(String(inp[k] ?? "")) ? inp[k] : d;
   // 20 Dec (Social upgrade §1, §3): sizes for each format, and the "Title on the picture" template
   const FMTS = ["square", "portrait", "story", "landscape"];
   const num = (v: unknown, lo: number, hi: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : undefined; };
