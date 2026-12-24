@@ -20,7 +20,7 @@ export function FamilyTodos({ items, names, families, back, compact }: { items: 
   const open = items.filter((t) => t.status !== "done" && !t.id.startsWith("fam:")), done = items.filter((t) => t.status === "done");
   if (compact && !open.length) return null;
   const row = (t: Todo) => <li key={t.id} className={`ft-item${t.status === "help" ? " ft-help" : ""}${t.status === "done" ? " ft-done" : ""}`}>
-    <div className="ft-main"><b>{t.title}</b>{t.status === "help" && <span className="pill info">Assistance asked</span>}{t.status === "done" && <span className="pill good">Resolved {day(t.doneAt)}{t.doneBy ? ` · ${t.doneBy.split(" ")[0]}` : ""}</span>}
+    <div className="ft-main"><b>{!compact && t.family && names[t.family] ? `${names[t.family]}: ` : ""}{t.title}</b>{t.status === "help" && <span className="pill info">Assistance asked</span>}{t.status === "done" && <span className="pill good">Resolved {day(t.doneAt)}{t.doneBy ? ` · ${t.doneBy.split(" ")[0]}` : ""}</span>}
       {t.detail && <p className="ft-detail">{t.detail}</p>}
       {!compact && t.family && <Link className="ft-fam" href={`/admin/families/${t.family}`}>{names[t.family] ?? "Open the family"} →</Link>}</div>
     <div className="ft-btns">{t.status === "done" ? <button type="button" className="abtn sm" disabled={pending} onClick={() => act("open", t.id)}>Reopen</button>
