@@ -286,3 +286,56 @@ export async function addFamily(actorId: string, f: { pFirst: string; pLast: str
     });
   } catch { return { error: "Couldn’t add the family." }; }
 }
+
+/** 24 Dec (Alfonso): edit a family's details on its page: the parent's name, email and phone, and each child's name and
+ *  Google account. The parent signs in with the new email from now on (their sign-in account follows). A child's past
+ *  lessons are recounted from the Meet joins already synced, so a corrected Google account shows in attendance. Nothing is emailed. */
+export type DetailsEdit = { pFirst: string; pLast: string; email: string; phone: string | null; kids: { id: string; first: string; last: string; email: string | null }[] };
+export async function updateFamilyDetails(actorId: string, parentId: string, d: DetailsEdit): Promise<string | null> {
+  if (!/^[0-9a-f-]{36}$/.test(parentId)) return "That family wasn’t found.";
+  if (!d.pFirst || !d.pLast) return "Give the parent’s first and last names.";
+  if (!EMAIL_RE.test(d.email)) return "The parent’s email doesn’t look like an email address.";
+  for (const k of d.kids) {
+    if (!k.first || !k.last) return "Give each child’s first and last names.";
+    if (k.email && !EMAIL_RE.test(k.email)) return `${k.first}’s Google account doesn’t look like an email address.`;
+  }
+  const email = d.email.toLowerCase();
+  try {
+    const recount: string[] = [];
+    const err = await withSchool(async (q) => {
+      const [p] = await q<{ email: string; user_id: string | null; first: string; last: string; phone: string | null }>(`select email::text, user_id, first_name as first, last_name as last, phone from parents where id = $1`, [parentId]);
+      if (!p) return "That family wasn’t found.";
+      if (email !== p.email.toLowerCase() && (await q(`select 1 from parents where email = $1 and id <> $2`, [email, parentId])).length) return "Another family already uses that email.";
+      const changes: Record<string, [unknown, unknown]> = {};
+      if (p.first !== d.pFirst || p.last !== d.pLast) changes.name = [`${p.first} ${p.last}`, `${d.pFirst} ${d.pLast}`];
+      if (p.email.toLowerCase() !== email) changes.email = [p.email, email];
+      if ((p.phone ?? null) !== d.phone) changes.phone = [p.phone, d.phone];
+      await q(`update parents set first_name = $2, last_name = $3, email = $4, phone = $5 where id = $1`, [parentId, d.pFirst, d.pLast, email, d.phone]);
+      if (p.user_id) await q(`update users set email = $2, name = $3 where id = $1 and not exists (select 1 from users u2 where u2.email = $2 and u2.id <> $1 and u2.school_id = users.school_id)`,
+        [p.user_id, email, `${d.pFirst} ${d.pLast}`]);
+      for (const k of d.kids) {
+        const [s0] = await q<{ first: string; last: string; email: string | null }>(`select first_name as first, last_name as last, email::text from students where id = $1 and parent_id = $2`, [k.id, parentId]);
+        if (!s0) continue;
+        const em = k.email ? k.email.toLowerCase() : null;
+        if (em && em !== (s0.email ?? "").toLowerCase() && (await q(`select 1 from students where lower(email::text) = $1 and id <> $2`, [em, k.id])).length) return `${k.first}’s Google account is already used by another child.`;
+        if (s0.first !== k.first || s0.last !== k.last) changes[`child ${k.id}`] = [`${s0.first} ${s0.last}`, `${k.first} ${k.last}`];
+        const emailChanged = (s0.email ?? "").toLowerCase() !== (em ?? "");
+        if (emailChanged) { changes[`child email ${k.id}`] = [s0.email, em]; recount.push(k.id); }
+        await q(`update students set first_name = $2, last_name = $3, email = $4::citext${emailChanged ? ", google_account_confirmed = $4::citext is not null" : ""} where id = $1`, [k.id, k.first, k.last, em]);
+      }
+      if (Object.keys(changes).length) await q(`insert into audit_log (school_id, actor_user_id, action, entity, entity_id, detail) values (current_school(), $1, 'edit_details', 'parent', $2, $3)`,
+        [actorId, parentId, JSON.stringify(changes)]);
+      return null;
+    });
+    if (err) return err;
+    if (recount.length) {
+      const { recountPast } = await import("./payments");
+      await withSchool(async (q) => {
+        const ens = await q<{ id: string }>(`select id from enrolments where student_id = any($1::uuid[]) and status in ('active','pending')`, [recount]);
+        for (const e of ens) await recountPast(q, e.id).catch(() => 0);
+      }).catch(() => null);
+    }
+    return null;
+  } catch { return "Couldn’t save the details."; }
+}
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;

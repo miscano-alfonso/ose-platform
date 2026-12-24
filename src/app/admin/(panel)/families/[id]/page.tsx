@@ -2,7 +2,7 @@ import { sendLabels, NEEDS } from "@/lib/send";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { familyDetail, cancelPreview, swapOptions, addCourseOptions, type Cell } from "@/lib/families";
-import { addCourseAction, repriceFamilyAction, setAgreedPriceAction, cancelCourseAction, waiveNoticeAction, setInstalmentAction, setJoinedAction, swapCourseAction, familyTermAction, familyCheckAction, viewAsFamilyAction, saveStudentSendAction } from "../../../actions";
+import { addCourseAction, repriceFamilyAction, setAgreedPriceAction, familyDetailsAction, cancelCourseAction, waiveNoticeAction, setInstalmentAction, setJoinedAction, swapCourseAction, familyTermAction, familyCheckAction, viewAsFamilyAction, saveStudentSendAction } from "../../../actions";
 import { money } from "@/lib/format";
 import { getTodos } from "@/lib/family-todos";
 import { FamilyTodos } from "../FamilyTodos";
@@ -45,6 +45,20 @@ export default async function Family({ params, searchParams }: { params: Promise
     <div className="top"><div><h1>{f.first} {f.last}</h1><div className="sub"><a href={`mailto:${f.email}`}>{f.email}</a>{f.phone ? ` · ${f.phone}` : ""}{f.heard ? ` · found us by ${f.heard.toLowerCase()}` : ""} · courses booked online by the parent</div></div>
       <span className="grow" /><form action={viewAsFamilyAction}><input type="hidden" name="kind" value="p" /><input type="hidden" name="id" value={f.id} /><button className="abtn sm" type="submit">View as this family</button></form></div>
     {sp.ok && <p className="note msg">{sp.ok}</p>}{sp.err && <p className="note msg bad">{sp.err}</p>}
+    {/* 24 Dec (Alfonso): edit the parent's and children's names and emails */}
+    <details className="send-edit" style={{ marginBottom: 14 }}><summary>Edit details</summary>
+      <form action={familyDetailsAction} className="fam-details" style={{ marginTop: 10 }}><input type="hidden" name="family" value={f.id} />
+        <div className="eform">
+          <label className="fld">Parent’s first name<input name="pfirst" required maxLength={60} defaultValue={f.first} /></label>
+          <label className="fld">Parent’s last name<input name="plast" required maxLength={60} defaultValue={f.last} /></label>
+          <label className="fld">Parent’s email<input name="email" type="email" required maxLength={120} defaultValue={f.email} /><small>They sign in with this</small></label>
+          <label className="fld">Phone<input name="phone" maxLength={30} defaultValue={f.phone ?? ""} /></label></div>
+        {f.children.map((c) => <div className="eform" key={c.id} style={{ marginTop: 10 }}><input type="hidden" name="kid" value={c.id} />
+          <label className="fld">Child’s first name<input name={`kf_${c.id}`} required maxLength={60} defaultValue={c.first} /></label>
+          <label className="fld">Child’s last name<input name={`kl_${c.id}`} required maxLength={60} defaultValue={c.last} /></label>
+          <label className="fld">{c.first}’s Google account<input name={`ke_${c.id}`} type="email" maxLength={120} defaultValue={c.email ?? ""} placeholder="None yet" /><small>Used for Classroom and Meet attendance</small></label></div>)}
+        <p className="muted" style={{ fontSize: 14, margin: "10px 0" }}>Nothing is emailed. Stripe keeps the email it already has for card payments.</p>
+        <button className="abtn pri sm" type="submit">Save details</button></form></details>
     {f.note && <p className="note msg">{f.note}</p>}
     <div className="card" style={{ background: "var(--soft)" }}><b>Invoices and receipts go to:</b> {f.invoiceTo.join(", ")}
       {f.guardian && <> · {f.guardian.name} ({f.guardian.relationship.toLowerCase()}) {f.guardian.reports ? "also gets reports" : "doesn’t get reports"}</>}

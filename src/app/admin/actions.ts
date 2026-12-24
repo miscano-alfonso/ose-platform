@@ -1525,6 +1525,16 @@ export async function repriceFamilyAction(f: FormData): Promise<void> {
   revalidatePath("/admin/payments");
   famBack(fam, r.error ? null : r.changed ? `Re-priced ${r.changed} term${r.changed === 1 ? "" : "s"} with the family discount.` : "Nothing to change: the terms already have the family discount.", r.error);
 }
+export async function familyDetailsAction(f: FormData): Promise<void> {
+  const me = await requireStaff();
+  const { updateFamilyDetails } = await import("@/lib/families");
+  const fam = str(f, "family", 40);
+  const kids = f.getAll("kid").map(String).filter((k) => /^[0-9a-f-]{36}$/.test(k)).slice(0, 12)
+    .map((k) => ({ id: k, first: str(f, `kf_${k}`, 60), last: str(f, `kl_${k}`, 60), email: str(f, `ke_${k}`, 120) || null }));
+  const err = await updateFamilyDetails(me.id, fam, { pFirst: str(f, "pfirst", 60), pLast: str(f, "plast", 60), email: str(f, "email", 120), phone: str(f, "phone", 30) || null, kids });
+  revalidatePath("/admin/families");
+  famBack(fam, "Details saved.", err);
+}
 export async function setAgreedPriceAction(f: FormData): Promise<void> {
   const me = await requireStaff();
   const { setAgreedPrice } = await import("@/lib/payments");
