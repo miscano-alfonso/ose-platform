@@ -39,6 +39,10 @@
     {
       "path": "/api/cron/social-draw",
       "schedule": "15 5 * * 1"
+    },
+    {
+      "path": "/api/cron/attention",
+      "schedule": "40 6 * * *"
     }
   ]
 }

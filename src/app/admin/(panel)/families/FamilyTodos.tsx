@@ -31,7 +31,7 @@ export function FamilyTodos({ items, names, families, back, compact }: { items: 
     {open.length ? <ul className="ft-list">{open.map(row)}</ul> : <p className="muted">Nothing to check.</p>}
     {!compact && done.length > 0 && <details className="ft-donebox"><summary>Resolved ({done.length})</summary><ul className="ft-list">{[...done].reverse().map(row)}</ul></details>}
     {!compact && families && <details className="ft-add"><summary>Add something to check</summary>
-      <form action={familyTodoAction} className="eform" style={{ marginTop: 10 }}><input type="hidden" name="op" value="add" /><input type="hidden" name="back" value={back} />
+      <form className="eform" style={{ marginTop: 10 }} onSubmit={(e) => { e.preventDefault(); const form = e.currentTarget, fd = new FormData(form); fd.set("op", "add"); fd.set("stay", "1"); start(async () => { await familyTodoAction(fd); form.reset(); router.refresh(); }); }}>
         <label className="fld">What to check<input name="title" required maxLength={200} /></label>
         <label className="fld">Family<select name="family" defaultValue=""><option value="">None</option>{families.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
         <label className="fld" style={{ gridColumn: "1 / -1" }}>Details<textarea name="detail" rows={3} maxLength={1500} /></label>

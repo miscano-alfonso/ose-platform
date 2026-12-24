@@ -1478,6 +1478,15 @@ export async function addCourseAction(f: FormData): Promise<void> {
   const nPaid = terms.size;
   famBack(str(f, "family", 40), f.get("paid") === "1" ? "Course added, with every term marked paid." : nPaid ? `Course added: ${nPaid === 1 ? "1 term" : nPaid + " terms"} marked paid, the rest as termly payments.` : "Course added, with its termly payments.", err);
 }
+/** 24 Dec (Alfonso): Dashboard › Needs attention: the morning email on or off for me; "test" sends it now. */
+export async function attentionDigestAction(f: FormData): Promise<void> {
+  const me = await requireStaff();
+  const { setDigest, sendDigests } = await import("@/lib/attention");
+  const op = str(f, "op", 10);
+  if (op === "on" || op === "off") await setDigest(me.id, op === "on");
+  if (op === "on") await sendDigests().catch(() => null);   // the first one straight away, so you see what it looks like
+  revalidatePath("/admin");
+}
 /** 24 Dec (Alfonso): Families › Needs attention › To check: add an item, mark it resolved, ask the Assistant for help, reopen it. */
 export async function familyTodoAction(f: FormData): Promise<void> {
   const me = await requireStaff();
