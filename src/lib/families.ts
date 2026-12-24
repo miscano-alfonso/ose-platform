@@ -149,7 +149,7 @@ export async function addCourseOptions(studentId: string) {
       and not exists (select 1 from enrolments x where x.student_id = $1 and x.group_id = g.id and x.status in ('pending','active'))
     order by l.sort_order, sj.name, g.code`, [studentId]).catch(() => []));
 }
-export async function addCourse(actorId: string, studentId: string, groupId: string, joined: string | null, paidInFull: boolean, note: string | null, paidTerms?: string): Promise<string | null> {
+export async function addCourse(actorId: string, studentId: string, groupId: string, joined: string | null, paidInFull: boolean, note: string | null, paidTerms?: string, fromTerm = 1): Promise<string | null> {
   if (!/^[0-9a-f-]{36}$/.test(studentId) || !/^[0-9a-f-]{36}$/.test(groupId)) return "Choose the class.";
   try {
     const id = await withSchool(async (q) => {
@@ -169,6 +169,8 @@ export async function addCourse(actorId: string, studentId: string, groupId: str
     });
     const { buildSchedules } = await import("./payments");
     await buildSchedules(actorId, id);
+    // 24 Dec: a child who joins part-way through the year isn't charged for the terms before they joined
+    if (fromTerm > 1) await withSchool((q) => q(`update instalments i set status = 'waived' from terms t where t.id = i.term_id and i.enrolment_id = $1 and t.number < $2::int and i.status = 'scheduled'`, [id, fromTerm]));
     return null;
   } catch (e) {
     const m = (e as Error).message;
@@ -255,4 +257,26 @@ export async function saveStudentSend(actorId: string, studentId: string, d: { h
       [actorId, studentId, JSON.stringify({ has: d.has, needs: d.needs, share: d.share })]);
     return null;
   });
+}
+
+/** 24 Dec (Alfonso): the office adds a family that booked outside this site (e.g. in TechSaga): the parent and one child.
+ *  An existing parent with the same email is reused. Nothing is emailed. Courses are then added with "Add a course". */
+export async function addFamily(actorId: string, f: { pFirst: string; pLast: string; email: string; phone: string | null; cFirst: string; cLast: string; cEmail: string | null }): Promise<{ id?: string; error?: string }> {
+  if (!f.pFirst || !f.pLast || !f.cFirst || !f.cLast) return { error: "Give the parent's and the child's first and last names." };
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email)) return { error: "Give the parent's email address." };
+  if (f.cEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.cEmail)) return { error: "The child's Google account doesn't look like an email address." };
+  try {
+    return await withSchool(async (q) => {
+      const p = (await q<{ id: string }>(`insert into parents (school_id, first_name, last_name, email, phone) values (current_school(), $1, $2, $3, $4)
+        on conflict (school_id, email) do update set phone = coalesce(parents.phone, excluded.phone) returning id`, [f.pFirst, f.pLast, f.email.toLowerCase(), f.phone]))[0];
+      let st = (await q<{ id: string }>(`select id from students where parent_id = $1 and lower(first_name) = lower($2) and lower(last_name) = lower($3)`, [p.id, f.cFirst, f.cLast]))[0];
+      if (!st) {
+        const em = f.cEmail && f.cEmail.toLowerCase() !== f.email.toLowerCase() && !(await q(`select 1 from students where lower(email::text) = lower($1)`, [f.cEmail])).length ? f.cEmail.toLowerCase() : null;
+        st = (await q<{ id: string }>(`insert into students (school_id, parent_id, first_name, last_name, email, google_account_confirmed) values (current_school(), $1, $2, $3, $4::citext, $4::citext is not null) returning id`,
+          [p.id, f.cFirst, f.cLast, em]))[0];
+      }
+      await q(`insert into audit_log (school_id, actor_user_id, action, entity, entity_id, detail) values (current_school(), $1, 'add_family', 'parent', $2, $3)`, [actorId, p.id, JSON.stringify({ child: st.id })]);
+      return { id: p.id };
+    });
+  } catch { return { error: "Couldn’t add the family." }; }
 }

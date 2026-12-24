@@ -1,7 +1,7 @@
 import Link from "next/link";
 import LiveSearch from "../../LiveSearch";
 import { familyList, contactLog, type FamState, type FamilyListRow } from "@/lib/families";
-import { stopContactAction } from "../../actions";
+import { stopContactAction, addFamilyAction } from "../../actions";
 import { getTodos } from "@/lib/family-todos";
 import { FamilyTodos } from "./FamilyTodos";
 import { FamRowActions } from "./FamRowActions";
@@ -14,7 +14,7 @@ const STATE: Record<FamState, [string, string]> = { failed: ["bad", "Payment fai
 const CR: Record<string, [string, string]> = { pending: ["info", "Waiting"], accepted: ["good", "Shared"], declined: ["mute", "Declined"], withdrawn: ["mute", "Withdrawn"], expired: ["mute", "Expired"], revoked: ["bad", "Stopped"] };
 const day = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
-export default async function Families({ searchParams }: { searchParams: Promise<{ show?: string; q?: string; ok?: string; sort?: string }> }) {
+export default async function Families({ searchParams }: { searchParams: Promise<{ show?: string; q?: string; ok?: string; err?: string; sort?: string }> }) {
   const sp = await searchParams;
   const [all, log, todos] = await Promise.all([familyList(), contactLog(), getTodos()]);
   const todoN = todos.filter((t) => t.status !== "done" && !t.id.startsWith("fam:")).length;
@@ -39,6 +39,19 @@ export default async function Families({ searchParams }: { searchParams: Promise
     <div className="top"><div><h1>Families</h1><div className="sub">{all.length} families · {kids} students · bookings come from the website</div></div>
       <span className="grow" /><Link className="abtn" href="/admin/import">Import families</Link></div>
     {sp.ok && <p className="note msg">{sp.ok}</p>}
+    {sp.err && <p className="note msg bad">{sp.err}</p>}
+    {/* 24 Dec (Alfonso): a family that booked outside this site (e.g. in TechSaga) */}
+    <details className="send-edit" style={{ marginBottom: 14 }}><summary>Add a family</summary>
+      <form action={addFamilyAction} className="eform" style={{ marginTop: 10 }}>
+        <label className="fld">Parent’s first name<input name="pfirst" required maxLength={60} /></label>
+        <label className="fld">Parent’s last name<input name="plast" required maxLength={60} /></label>
+        <label className="fld">Parent’s email<input name="email" type="email" required maxLength={120} /></label>
+        <label className="fld">Phone<input name="phone" maxLength={30} /></label>
+        <label className="fld">Child’s first name<input name="cfirst" required maxLength={60} /></label>
+        <label className="fld">Child’s last name<input name="clast" required maxLength={60} /></label>
+        <label className="fld">Child’s Google account<input name="cemail" type="email" maxLength={120} placeholder="Optional" /></label>
+        <button className="abtn pri sm" type="submit">Add the family</button></form>
+      <p className="cs" style={{ margin: "8px 0 0" }}>Nothing is emailed. Then add the child’s courses on the family’s page with “Add a course”. For a second child, add the family again with the same parent email.</p></details>
     <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginBottom: 14 }}>
       <LiveSearch placeholder="Search parent, child or email" label="Search families" />
       <div className="segl" role="group" aria-label="Filter">{[["all", "All"], ["latest", "Latest bookings"], ["attention", todoN ? `Needs attention · ${todoN} to check` : "Needs attention"], ["paid", "Paid to date"], ["send", `SEND (${sendN})`]].map(([k, l]) =>

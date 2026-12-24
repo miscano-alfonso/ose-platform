@@ -1473,7 +1473,8 @@ export async function addCourseAction(f: FormData): Promise<void> {
   const { addCourse } = await import("@/lib/families");
   const joined = /^\d{4}-\d{2}-\d{2}$/.test(str(f, "joined", 10)) ? str(f, "joined", 10) : null;
   const terms = new Set(f.getAll("paidterm").map((v) => Number(v))), paidTerms = [1, 2, 3, 4, 5, 6].map((n) => (terms.has(n) ? "1" : "0")).join("");
-  const err = await addCourse(me.id, str(f, "student", 40), str(f, "group", 40), joined, f.get("paid") === "1", str(f, "note", 200) || null, paidTerms);
+  const from = Math.min(6, Math.max(1, parseInt(str(f, "from", 2), 10) || 1));
+  const err = await addCourse(me.id, str(f, "student", 40), str(f, "group", 40), joined, f.get("paid") === "1", str(f, "note", 200) || null, paidTerms, from);
   revalidatePath("/admin/payments"); revalidatePath("/admin/students");
   const nPaid = terms.size;
   famBack(str(f, "family", 40), f.get("paid") === "1" ? "Course added, with every term marked paid." : nPaid ? `Course added: ${nPaid === 1 ? "1 term" : nPaid + " terms"} marked paid, the rest as termly payments.` : "Course added, with its termly payments.", err);
@@ -1514,6 +1515,16 @@ export async function familyTodoAction(f: FormData): Promise<void> {
   if (f.get("stay") === "1") return;
   const back = str(f, "back", 80);
   redirect(/^\/admin\/families(\/[0-9a-f-]{36})?$/.test(back) ? back : "/admin/families?show=attention");
+}
+/** 24 Dec (Alfonso): Families › Add a family (booked outside this site): then its page, to add the courses. */
+export async function addFamilyAction(f: FormData): Promise<void> {
+  const me = await requireStaff();
+  const { addFamily } = await import("@/lib/families");
+  const r = await addFamily(me.id, { pFirst: str(f, "pfirst", 60), pLast: str(f, "plast", 60), email: str(f, "email", 120), phone: str(f, "phone", 30) || null,
+    cFirst: str(f, "cfirst", 60), cLast: str(f, "clast", 60), cEmail: str(f, "cemail", 120) || null });
+  revalidatePath("/admin/families");
+  if (!r.id) redirect(`/admin/families?err=${encodeURIComponent(r.error ?? "Couldn’t add the family.")}`);
+  famBack(r.id!, "Family added. Now add the child’s courses with “Add a course”.");
 }
 export async function setInstalmentAction(f: FormData): Promise<void> {
   const me = await requireStaff();

@@ -102,11 +102,12 @@ export default async function Family({ params, searchParams }: { params: Promise
         <form action={addCourseAction} className="eform" style={{ marginTop: 10 }}><input type="hidden" name="family" value={f.id} /><input type="hidden" name="student" value={st.id} />
           <label className="fld">Class<select name="group" required defaultValue=""><option value="" disabled>Choose a class…</option>{ADD[st.id].map((o) => <option key={o.id} value={o.id}>{o.name}{o.places != null ? ` · ${o.places} place${o.places === 1 ? "" : "s"} left` : ""}</option>)}</select></label>
           <label className="fld">Joined<input type="date" name="joined" /></label>
+          <label className="fld">Joins from<select name="from" defaultValue="1">{f.terms.map((t) => <option key={t.number} value={t.number}>Term {t.number}{t.number > 1 ? ` (Terms 1–${t.number - 1} not charged)` : ""}</option>)}</select></label>
           <fieldset className="fld" style={{ border: 0, padding: 0, margin: 0 }}><legend>Terms already paid</legend><div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
             {f.terms.map((t) => <label key={t.number} style={{ display: "flex", gap: 5, alignItems: "center" }}><input type="checkbox" name="paidterm" value={t.number} /> T{t.number}</label>)}</div></fieldset>
           <label className="fld">Note<input name="note" maxLength={200} placeholder="Optional, e.g. paid by invoice" /></label>
           <button className="abtn pri sm" type="submit">Add the course</button></form>
-        <p className="cs" style={{ margin: "8px 0 0" }}>Ticked terms are marked paid (paid outside the platform). The others become termly payments at the family’s discount, charged on each term’s bill date. Nothing is emailed. Joined is left as today if empty.</p></details>}
+        <p className="cs" style={{ margin: "8px 0 0" }}>Terms before “Joins from” aren’t charged. Ticked terms are marked paid (paid outside the platform). The others become termly payments at the family’s discount, charged on each term’s bill date. Nothing is emailed. Joined is left as today if empty.</p></details>}
       <details className="send-edit"><summary>{st.send === "yes" || st.send === "discuss" ? "Edit SEND details" : "Add SEND details"}</summary>
         <form action={saveStudentSendAction} className="send-form"><input type="hidden" name="family" value={f.id} /><input type="hidden" name="student" value={st.id} />
           <fieldset><legend>Special educational needs or disabilities?</legend><div className="ct-pills">
