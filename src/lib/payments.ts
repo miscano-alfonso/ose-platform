@@ -127,12 +127,21 @@ export async function setInstalment(actorId: string, id: string, to: "paid" | "w
     return null;
   });
 }
+/** 24 Dec (Alfonso: Mia had attended History all term before she was added): the class's lessons already taught are
+ *  worked out again from their Meet joins, so a child added late gets the attendance they actually had. */
+export async function recountPast(q: Parameters<Parameters<typeof withSchool>[0]>[0], enrolmentId: string) {
+  const { recompute } = await import("./meet");
+  const evs = await q<{ id: string }>(`select e.id from lesson_events e join enrolments x on x.group_id = e.group_id where x.id = $1 and e.lesson_date >= x.enrolled_at::date and e.lesson_date <= current_date order by e.lesson_date`, [enrolmentId]);
+  for (const e of evs) await recompute(q as never, e.id).catch(() => null);
+  return evs.length;
+}
 /** 26 Nov: correct when a child joined a course (e.g. the old system had the wrong start). */
 export async function setJoined(actorId: string, enrolmentId: string, on: string): Promise<string | null> {
   if (!/^[0-9a-f-]{36}$/.test(enrolmentId) || !/^\d{4}-\d{2}-\d{2}$/.test(on)) return "Give a date.";
   return withSchool(async (q) => {
     const r = await q<{ id: string }>(`update enrolments set enrolled_at = $2::date where id = $1 returning id`, [enrolmentId, on]);
     if (!r.length) return "That course wasn’t found.";
+    await recountPast(q, enrolmentId);
     await q(`insert into audit_log (school_id, actor_user_id, action, entity, entity_id, detail) values (current_school(), $1, 'set_joined', 'enrolment', $2, $3)`, [actorId, enrolmentId, JSON.stringify({ on })]);
     return null;
   });

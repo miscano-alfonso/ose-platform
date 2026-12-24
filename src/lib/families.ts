@@ -171,6 +171,9 @@ export async function addCourse(actorId: string, studentId: string, groupId: str
     await buildSchedules(actorId, id);
     // 24 Dec: a child who joins part-way through the year isn't charged for the terms before they joined
     if (fromTerm > 1) await withSchool((q) => q(`update instalments i set status = 'waived' from terms t where t.id = i.term_id and i.enrolment_id = $1 and t.number < $2::int and i.status = 'scheduled'`, [id, fromTerm]));
+    // lessons the child already attended (Meet joins) count once they're on the class
+    const { recountPast } = await import("./payments");
+    await withSchool((q) => recountPast(q, id)).catch(() => null);
     return null;
   } catch (e) {
     const m = (e as Error).message;
