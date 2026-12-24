@@ -1525,6 +1525,14 @@ export async function repriceFamilyAction(f: FormData): Promise<void> {
   revalidatePath("/admin/payments");
   famBack(fam, r.error ? null : r.changed ? `Re-priced ${r.changed} term${r.changed === 1 ? "" : "s"} with the family discount.` : "Nothing to change: the terms already have the family discount.", r.error);
 }
+export async function setAgreedPriceAction(f: FormData): Promise<void> {
+  const me = await requireStaff();
+  const { setAgreedPrice } = await import("@/lib/payments");
+  const pounds = Number(str(f, "price", 12).replace(/[£,\s]/g, ""));
+  const r = await setAgreedPrice(me.id, str(f, "id", 40), Math.round(pounds * 100));
+  revalidatePath("/admin/payments");
+  famBack(str(f, "family", 40), r.error ? null : `Course price saved${r.changed ? `; ${r.changed} term${r.changed === 1 ? "" : "s"} re-priced` : ""}.`, r.error);
+}
 /** 24 Dec (Alfonso): Families › Add a family (booked outside this site): then its page, to add the courses. */
 export async function addFamilyAction(f: FormData): Promise<void> {
   const me = await requireStaff();

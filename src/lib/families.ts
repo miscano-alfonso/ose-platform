@@ -44,7 +44,7 @@ export async function familyList(): Promise<FamilyListRow[]> {
 
 export type Cell = { id: string; status: string; amount: number; refunded: number; due_on: string; paid_on?: string | null } | null;
 export type Course = { id: string; group_id: string; subject: string; level: string; code: string; colour: string; status: string; needs_check: boolean; note: string | null;
-  enrolled_on: string; notice_terms: number | null; notice_given_on: string | null; end_reason: string | null; list: number; discount: number; net: number; cpl: number | null; year_of?: number | null; years_of?: number | null; later_list?: number; cells: Cell[] };
+  enrolled_on: string; notice_terms: number | null; notice_given_on: string | null; end_reason: string | null; list: number; discount: number; net: number; agreed?: number | null; cpl: number | null; year_of?: number | null; years_of?: number | null; later_list?: number; cells: Cell[] };
 export type Child = { id: string; first: string; last: string; email: string | null; dob: string | null; year_group: number | null; level: string;
   send: string | null; send_details: string | null; adjustments: string | null; share: boolean | null; att: number | null; files?: { id: string; name: string }[]; needs?: string[] | null; ehcp?: boolean | null; courses: Course[] };
 export type FamilyDetail = {
@@ -82,7 +82,7 @@ export async function familyDetail(id: string): Promise<FamilyDetail | null> {
       from students s left join student_support ss on ss.student_id = s.id where s.parent_id = $1 order by s.first_name`, [id]);
     const courses = await q<Omit<Course, "cells"> & { student_id: string; cells: Record<string, NonNullable<Cell>> }>(`select e.id, e.student_id, g.id as group_id, coalesce(sj.short_name, sj.name) as subject, l.name as level, g.code,
         coalesce(sj.colour, '#8494c2') as colour, e.status::text, e.needs_check, e.admin_note as note, e.enrolled_at::date::text as enrolled_on,
-        coalesce(e.notice_terms, l.notice_terms) as notice_terms, e.notice_given_on::text, e.end_reason, e.list_price_pence as list, e.discount_pence as discount,
+        coalesce(e.notice_terms, l.notice_terms) as notice_terms, e.notice_given_on::text, e.end_reason, e.list_price_pence as list, e.discount_pence as discount, e.course_total_pence as agreed,
         (select pp.cost_per_lesson_pence from price_plans pp where pp.id = g.price_plan_id) as cpl,
         (select pp.year_of_course from price_plans pp where pp.id = g.price_plan_id) as year_of, (select pp.course_years from price_plans pp where pp.id = g.price_plan_id) as years_of,
         -- 27 Nov (Alfonso): a 2-year course's later year(s), at their own plan's price with this year's discount, for the whole-course total
@@ -160,7 +160,10 @@ export async function addCourse(actorId: string, studentId: string, groupId: str
       const some = !paidInFull && paidTerms && /^[01]{6}$/.test(paidTerms) && paidTerms.includes("1") ? paidTerms : null;
       const memo = [note, "Added by the office", paidInFull ? "TechSaga terms paid: 111111" : some ? `TechSaga terms paid: ${some}` : null].filter(Boolean).join(" · ");
       const [e] = await q<{ id: string }>(`insert into enrolments (school_id, student_id, group_id, status, list_price_pence, allow_clash, enrolled_at, admin_note, source, course_total_pence)
-        select current_school(), $1, g.id, 'active', pp.total_pence, true, coalesce($2::date, now()), $3, 'office', (select total_pence from course_price(pp.id))
+        select current_school(), $1, g.id, 'active', pp.total_pence, true, coalesce($2::date, now()), $3, 'office',
+          -- 24 Dec: the price the rest of the class agreed (e.g. imported from TechSaga), else today's price
+          coalesce((select x.course_total_pence from enrolments x where x.group_id = g.id and x.status in ('active','pending') and x.course_total_pence is not null
+            group by x.course_total_pence order by count(*) desc, x.course_total_pence desc limit 1), (select total_pence from course_price(pp.id)))
         from course_groups g join price_plans pp on pp.id = g.price_plan_id where g.id = $4 returning id`, [studentId, joined, memo, groupId]);
       if (!e) throw new Error("nogroup");
       await q(`insert into audit_log (school_id, actor_user_id, action, entity, entity_id, detail) values (current_school(), $1, 'add_course', 'enrolment', $2, $3)`,

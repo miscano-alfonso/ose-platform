@@ -231,14 +231,14 @@ export async function applyFamilyDiscount(actorId: string, parentId: string): Pr
 /** 24 Dec (Alfonso): re-price a family's courses for the course-count discount they have now (e.g. after a course was added,
  *  or courses added one by one priced before the discount applied). Changes the terms from `fromTerm` on: those still to
  *  pay, and with `includePaid` also terms marked paid here (never ones taken through Stripe). Nothing is charged or emailed. */
-export async function repriceFamily(actorId: string, parentId: string, fromTerm: number, includePaid: boolean): Promise<{ changed: number; error?: string }> {
+export async function repriceFamily(actorId: string, parentId: string, fromTerm: number, includePaid: boolean, onlyEnrolment?: string): Promise<{ changed: number; error?: string }> {
   if (!/^[0-9a-f-]{36}$/.test(parentId)) return { changed: 0, error: "That family wasn’t found." };
   return withSchool(async (q) => {
     const rows = await q<{ id: string; year_id: string; plan_id: string; term_count: number; level_id: string; agreed: number | null }>(`
       select e.id, g.academic_year_id as year_id, pp.id as plan_id, pp.term_count, pp.level_id, e.course_total_pence as agreed
       from enrolments e join students s on s.id = e.student_id join course_groups g on g.id = e.group_id join price_plans pp on pp.id = g.price_plan_id
       join academic_years y on y.id = g.academic_year_id
-      where s.parent_id = $1 and e.status = 'active' and not e.is_taster and y.ends_on >= current_date`, [parentId]);
+      where s.parent_id = $1 and e.status = 'active' and not e.is_taster and y.ends_on >= current_date and ($2::uuid is null or e.id = $2::uuid)`, [parentId, onlyEnrolment ?? null]);
     let changed = 0;
     for (const e of rows) {
       const count = (await q<{ n: number }>(`select count(*)::int as n from enrolments x join course_groups g on g.id = x.group_id join students s2 on s2.id = x.student_id
@@ -254,10 +254,27 @@ export async function repriceFamily(actorId: string, parentId: string, fromTerm:
           and (i.status = 'scheduled' or ($4::boolean and i.status in ('paid', 'waived'))) returning i.id`, [e.id, perTerm, fromTerm, includePaid]);
       changed += r.length;
       const list = Math.round(((e.agreed ?? course.total) * e.term_count) / course.terms);
-      await q(`update enrolments set discount_pence = greatest(0, $2::int - $3::int) where id = $1`, [e.id, list, perTerm * e.term_count]);
+      await q(`update enrolments set list_price_pence = $2::int, discount_pence = greatest(0, $2::int - $3::int) where id = $1`, [e.id, list, perTerm * e.term_count]);
     }
     await q(`insert into audit_log (school_id, actor_user_id, action, entity, entity_id, detail) values (current_school(), $1, 'reprice_family', 'parent', $2, $3)`,
-      [actorId, parentId, JSON.stringify({ fromTerm, includePaid, changed })]);
+      [actorId, parentId, JSON.stringify({ fromTerm, includePaid, changed, onlyEnrolment })]);
     return { changed };
   });
+}
+
+/** 24 Dec (Alfonso): set the whole-course price a family agreed for one course (before the family discount), then
+ *  re-price all its terms from Term 1, including terms marked paid here (never ones taken through Stripe). Nothing is charged or emailed. */
+export async function setAgreedPrice(actorId: string, enrolmentId: string, pence: number): Promise<{ changed: number; error?: string; family?: string }> {
+  if (!/^[0-9a-f-]{36}$/.test(enrolmentId)) return { changed: 0, error: "That course wasn’t found." };
+  if (!Number.isInteger(pence) || pence < 100 || pence > 1000000) return { changed: 0, error: "Enter the course price in pounds, e.g. 977.45." };
+  const fam = await withSchool(async (q) => {
+    const [r] = await q<{ parent_id: string; was: number | null }>(`update enrolments e set course_total_pence = $2::int from students s where s.id = e.student_id and e.id = $1
+      returning s.parent_id, (select course_total_pence from enrolments where id = $1) as was`, [enrolmentId, pence]);
+    if (r) await q(`insert into audit_log (school_id, actor_user_id, action, entity, entity_id, detail) values (current_school(), $1, 'agreed_price', 'enrolment', $2, $3)`,
+      [actorId, enrolmentId, JSON.stringify({ was: r.was, now: pence })]);
+    return r?.parent_id ?? null;
+  });
+  if (!fam) return { changed: 0, error: "That course wasn’t found." };
+  const r = await repriceFamily(actorId, fam, 1, true, enrolmentId);
+  return { ...r, family: fam };
 }

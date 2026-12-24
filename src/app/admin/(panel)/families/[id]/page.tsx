@@ -2,7 +2,7 @@ import { sendLabels, NEEDS } from "@/lib/send";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { familyDetail, cancelPreview, swapOptions, addCourseOptions, type Cell } from "@/lib/families";
-import { addCourseAction, repriceFamilyAction, cancelCourseAction, waiveNoticeAction, setInstalmentAction, setJoinedAction, swapCourseAction, familyTermAction, familyCheckAction, viewAsFamilyAction, saveStudentSendAction } from "../../../actions";
+import { addCourseAction, repriceFamilyAction, setAgreedPriceAction, cancelCourseAction, waiveNoticeAction, setInstalmentAction, setJoinedAction, swapCourseAction, familyTermAction, familyCheckAction, viewAsFamilyAction, saveStudentSendAction } from "../../../actions";
 import { money } from "@/lib/format";
 import { getTodos } from "@/lib/family-todos";
 import { FamilyTodos } from "../FamilyTodos";
@@ -75,7 +75,10 @@ export default async function Family({ params, searchParams }: { params: Promise
             {c.needs_check && <> <span className="pill warn">Needs a check</span></>}
             <div className="muted" style={{ fontSize: 14 }}><details className="joined-edit"><summary className="lnk" title="Change the join date">joined {day(c.enrolled_on)}</summary>
               <form action={setJoinedAction} className="joined-form"><input type="hidden" name="id" value={c.id} /><input type="hidden" name="family" value={f.id} />
-                <input type="date" name="on" className="mini" defaultValue={c.enrolled_on.slice(0, 10)} required /><button className="abtn sm" type="submit">Save</button></form></details> · {c.notice_terms ?? 1} term{(c.notice_terms ?? 1) > 1 ? "s’" : "’s"} notice{c.discount ? ` · was ${money(c.list)}` : ""}{c.end_reason ? ` · ${c.end_reason}` : ""}{c.note ? ` · ${c.note}` : ""}</div>
+                <input type="date" name="on" className="mini" defaultValue={c.enrolled_on.slice(0, 10)} required /><button className="abtn sm" type="submit">Save</button></form></details> · {c.notice_terms ?? 1} term{(c.notice_terms ?? 1) > 1 ? "s’" : "’s"} notice{" · "}<details className="joined-edit"><summary className="lnk" title="Change the price agreed for this course">{c.discount ? `was ${money(c.list)}` : `price ${money(c.list)}`}</summary>
+                <form action={setAgreedPriceAction} className="joined-form"><input type="hidden" name="id" value={c.id} /><input type="hidden" name="family" value={f.id} />
+                  <label className="muted">Whole course, before the family discount £<input name="price" className="mini" inputMode="decimal" style={{ width: 90 }} defaultValue={((c.agreed ?? c.list) / 100).toFixed(2)} required /></label>
+                  <button className="abtn sm" type="submit" title="Re-prices every term of this course at the family discount, including terms marked paid here (not Stripe payments). Nothing is charged or emailed">Save and re-price</button></form></details>{c.end_reason ? ` · ${c.end_reason}` : ""}{c.note ? ` · ${c.note}` : ""}</div>
             {x && <details className="edit" style={{ marginTop: 6 }}><summary className="abtn sm">Cancel or swap</summary>
               <div style={{ display: "grid", gap: 10, background: "var(--soft)", borderRadius: 10, padding: 12, marginTop: 8, maxWidth: 560 }}>
                 {x.pre && <form action={cancelCourseAction} style={{ display: "grid", gap: 8 }}><input type="hidden" name="id" value={c.id} /><input type="hidden" name="family" value={f.id} />
