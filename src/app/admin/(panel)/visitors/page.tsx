@@ -44,7 +44,7 @@ export default async function Visitors({ searchParams }: { searchParams: Promise
         {rows.map((r: PersonRow) => <tr key={r.id}>
           <td><b>{r.name}</b><span className="muted">{role.k === "parent" ? (r.detail ? `Parent of ${r.detail}` : "") : r.detail}</span>
             {/* 27 Nov: teachers sign in with an emailed one-time link (update 476), so there's no invite or password to wait for */}</td>
-          <td>{r.pages?.length ? <><span className="pill good">Seen</span><span className="muted">{when(r.seen_first)}{r.seen_last && r.seen_last !== r.seen_first ? ` · last ${when(r.seen_last)}` : ""}</span>
+          <td>{r.pages?.length ? <><span className="pill good">Seen</span><span className="muted">last {when(r.seen_last || r.seen_first)}</span>{/* 24 Dec (Alfonso): no "from" date */}
               {r.pages.some((p) => p !== role.k) && <span className="muted">also the {r.pages.filter((p) => p !== role.k).join(" and ")} page</span>}</>
             : <span className="pill mute">Not seen</span>}</td>
           <td>{r.days ? <><span className="pill good">Signed in</span><span className="muted">first {when(r.dash_first)} · last {when(r.dash_last)}</span></> : <span className="pill mute">Not yet</span>}</td>
