@@ -40,14 +40,12 @@ export default async function Visitors({ searchParams }: { searchParams: Promise
       <div className="vs-bar"><div className="segl" role="group" aria-label="Who">{ROLES.map((r) => <Link key={r.k} href={q({ role: r.k })} aria-current={r.k === role.k ? "true" : undefined}>{r.label}</Link>)}</div>
         <div className="segl" role="group" aria-label="Show">{SHOW.map(([k, l]) => <Link key={k} href={q({ show: k })} aria-current={k === show ? "true" : undefined}>{l}</Link>)}</div></div>
       {rows.length === 0 ? <p className="empty">Nobody here.</p> : <div className="tw"><table className="vs-table"><thead><tr>
-        <th>{role.label.slice(0, -1)}</th><th>Introduction page</th><th>Dashboard</th><th>Days used</th></tr></thead><tbody>
+        <th>{role.label.slice(0, -1)}</th><th>Last seen</th><th>Days used</th></tr></thead><tbody>
         {rows.map((r: PersonRow) => <tr key={r.id}>
           <td><b>{r.name}</b><span className="muted">{role.k === "parent" ? (r.detail ? `Parent of ${r.detail}` : "") : r.detail}</span>
             {/* 27 Nov: teachers sign in with an emailed one-time link (update 476), so there's no invite or password to wait for */}</td>
-          <td>{r.pages?.length ? <><span className="pill good">Seen</span><span className="muted">last {when(r.seen_last || r.seen_first)}</span>{/* 24 Dec (Alfonso): no "from" date */}
-              {r.pages.some((p) => p !== role.k) && <span className="muted">also the {r.pages.filter((p) => p !== role.k).join(" and ")} page</span>}</>
-            : <span className="pill mute">Not seen</span>}</td>
-          <td>{r.days ? <><span className="pill good">Signed in</span><span className="muted">first {when(r.dash_first)} · last {when(r.dash_last)}</span></> : <span className="pill mute">Not yet</span>}</td>
+          {/* 24 Dec (Alfonso): one "Last seen" (the dashboard or the introduction page, whichever was later) instead of two columns */}
+          <td>{(() => { const last = [r.dash_last, r.seen_last || r.seen_first].filter(Boolean).sort().pop(); return last ? <span>{when(last)}<span className="muted">{last === r.dash_last ? " · dashboard" : " · introduction page"}</span></span> : <span className="pill mute">Not yet</span>; })()}</td>
           <td className="num">{r.days || "–"}</td></tr>)}</tbody></table></div>}
       <p className="note">{st.views.reduce((a, v) => a + v.unknown, 0)} browser{st.views.reduce((a, v) => a + v.unknown, 0) === 1 ? "" : "s"} looked at an introduction page but haven’t signed in on that browser yet, so we don’t know who they are. Teachers are matched the next time they open their dashboard on the same browser; parents and students as soon as they’re signed in. Admins “Viewing as” someone aren’t counted.</p>
     </section>
