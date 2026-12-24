@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { assessTermsAction, cycleDatesAction } from "../../../actions";
 import { notFound } from "next/navigation";
-import { getCycle, getCycles, gradeBands, cycleStudents, byTeacher, approvedEntries } from "@/lib/reports";
+import { getCycle, getCycles, gradeBands, cycleStudents, byTeacher, approvedEntries, teacherEntries } from "@/lib/reports";
 import { requireStaff } from "@/lib/auth";
 import { createEntriesAction, deleteCycleAction, reviewEntryAction, approveAllAction, publishCycleAction, saveBandAction, remindTeachersAction, emailReportsAction } from "../../../actions";
 import { reportEmailStatus, reportEmailPreview } from "@/lib/report-email";
@@ -11,7 +11,7 @@ export const maxDuration = 60;   // emailing a whole round of reports
 const day = (d: string) => new Date(d.slice(0, 10) + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 const Score = ({ n }: { n: number | null }) => <span className={`pill ${n == null ? "mute" : n >= 4 ? "good" : n === 3 ? "info" : "warn"}`}>{n ?? "–"}</span>;
 
-export default async function Cycle({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string; tab?: string }> }) {
+export default async function Cycle({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ t?: string; ok?: string; err?: string; tab?: string }> }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const data = await getCycle(id);
@@ -22,6 +22,10 @@ export default async function Cycle({ params, searchParams }: { params: Promise<
   // 28 Nov (Alfonso): the approved reports, and the email parents get
   const [approved, preview] = await Promise.all([tab === "approved" ? approvedEntries(id) : Promise.resolve([]),
     tab === "email" ? requireStaff().then((me) => reportEmailPreview(id, me.name.split(" ")[0] || "OH-SO ED")) : Promise.resolve(null)]);
+  // 24 Dec (Alfonso): By teacher › a teacher's students, in a side panel
+  const tsel = tab === "teachers" && sp.t ? teachers.find((t) => t.tid === sp.t) ?? null : null;
+  const tlist = tsel ? await teacherEntries(id, tsel.tid) : [];
+  const ST_L: Record<string, [string, string]> = { todo: ["Not started", "warn"], draft: ["In draft", "info"], returned: ["Sent back", "bad"], submitted: ["Waiting for review", "info"], approved: ["Approved", "good"] };
   const done = c.submitted + c.approved;
   const st = c.status === "published" ? await reportEmailStatus(id) : null;
   const TABS: [string, string][] = [["review", `To review (${c.submitted})`], ["approved", `Approved (${c.approved})`], ["teachers", "By teacher"], ["email", "Parent email"], ["classes", "Classes and teachers"], ["students", "Preview reports"], ["key", "Grading key"], ["past", "All reports"]];
@@ -109,16 +113,22 @@ export default async function Cycle({ params, searchParams }: { params: Promise<
     </section>}
 
     {/* 24 Dec (Alfonso): how many reports each teacher has done and has left to do */}
-    {tab === "teachers" && <section className="card"><h2>By teacher</h2><p className="cs">Done means submitted or approved; left to do is not started, in draft or sent back. Teachers submit by {day(c.comments_due)}. Most left to do first.</p>
+    {tab === "teachers" && <div className={tsel ? "rp-split" : undefined}><section className="card" style={tsel ? { margin: 0 } : undefined}><h2>By teacher</h2><p className="cs">Done means submitted or approved; left to do is not started, in draft or sent back. Teachers submit by {day(c.comments_due)}. Most left to do first.</p>
       {teachers.length === 0 ? <p className="muted">No reports created yet. Press “Start”.</p> : <div className="tw" style={{ margin: 0 }}><table><thead><tr><th>Teacher</th><th className="n">Classes</th><th className="n">Done</th><th className="n">Left to do</th><th className="n">Not started</th><th className="n">In draft</th><th className="n">Sent back</th><th className="n">Waiting for review</th><th className="n">Approved</th><th>Progress</th></tr></thead><tbody>
-        {teachers.map((t) => <tr key={t.teacher}><td><b>{t.teacher}</b></td><td className="n">{t.classes}</td><td className="n">{t.done}/{t.total}</td>
+        {teachers.map((t) => <tr key={t.teacher} className={tsel?.tid === t.tid ? "rp-on" : undefined}><td><Link className="rp-tlink" href={`/admin/reports/${id}?tab=teachers&t=${t.tid}`} aria-current={tsel?.tid === t.tid ? "true" : undefined} title={`See ${t.teacher}’s students`}><b>{t.teacher}</b> <span aria-hidden="true">›</span></Link></td><td className="n">{t.classes}</td><td className="n"><Link href={`/admin/reports/${id}?tab=teachers&t=${t.tid}`}>{t.done}/{t.total}</Link></td>
           <td className="n">{t.left ? <b>{t.left}</b> : <span className="pill good">All done</span>}</td><td className="n">{t.todo || "—"}</td><td className="n">{t.draft || "—"}</td><td className="n">{t.returned || "—"}</td>
           <td className="n">{t.submitted || "—"}</td><td className="n">{t.approved || "—"}</td>
           <td><div className="track" style={{ minWidth: 90 }} role="img" aria-label={`${t.total ? Math.round(t.done / t.total * 100) : 0}% done`}><i style={{ width: `${t.total ? t.done / t.total * 100 : 0}%` }} /></div></td></tr>)}
         <tr><td><b>All teachers</b></td><td className="n">{teachers.reduce((a, t) => a + t.classes, 0)}</td><td className="n"><b>{done}/{c.total}</b></td><td className="n"><b>{teachers.reduce((a, t) => a + t.left, 0)}</b></td>
           <td className="n">{c.todo}</td><td className="n">{c.draft}</td><td className="n">{c.returned}</td><td className="n">{c.submitted}</td><td className="n">{c.approved}</td><td /></tr></tbody></table></div>}
       {c.status !== "published" && teachers.some((t) => t.left) && <form action={remindTeachersAction} style={{ marginTop: 12 }}><input type="hidden" name="cycle" value={c.id} /><button className="abtn sm" type="submit">Remind teachers with reports left to do</button></form>}
-    </section>}
+    </section>
+    {tsel && <aside className="card rp-side" aria-label={`${tsel.teacher}’s students`}><div className="rp-shead"><h2 style={{ margin: 0 }}>{tsel.teacher}</h2><Link className="abtn sm" href={`/admin/reports/${id}?tab=teachers`} aria-label="Close">✕</Link></div>
+      <p className="cs">{tsel.left ? `${tsel.left} left to do` : "All done"} · {tsel.done} of {tsel.total} done</p>
+      {[["Left to do", tlist.filter((e) => ["returned", "todo", "draft"].includes(e.status))], ["Done", tlist.filter((e) => ["submitted", "approved"].includes(e.status))]].map(([h, L]) => (L as typeof tlist).length > 0 && <div key={h as string} className="rp-grp"><h3>{h as string} ({(L as typeof tlist).length})</h3>
+        <ul className="rp-list">{(L as typeof tlist).map((e, i) => <li key={i}><span><b>{e.student}</b><span className="muted"> · {e.class} <span className="mono">{e.code}</span></span></span><span className={`pill ${(ST_L[e.status] ?? ["", "mute"])[1]}`}>{(ST_L[e.status] ?? [e.status])[0]}</span></li>)}</ul></div>)}
+      {[...new Map(tlist.map((e) => [e.group_id, e])).values()].length > 0 && <p style={{ margin: "10px 0 0", display: "flex", gap: 6, flexWrap: "wrap" }}>{[...new Map(tlist.map((e) => [e.group_id, e])).values()].map((e) => <Link key={e.group_id} className="abtn sm" href={`/admin/write/${c.id}/${e.group_id}`}>Open {e.code}</Link>)}</p>}
+    </aside>}</div>}
 
     {tab === "classes" && <div className="pgrid2" style={{ marginTop: 0 }}>
       <div className="tw" style={{ marginBottom: 0 }}><table><thead><tr><th>Class</th><th>Teacher</th><th className="n">Written</th><th className="n">Approved</th><th>Progress</th><th /></tr></thead><tbody>

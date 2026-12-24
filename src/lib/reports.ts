@@ -232,17 +232,26 @@ export async function cycleStudents(cycleId: string) {
       string_agg(distinct rl.level, ', ') as level, count(*)::int as subjects, count(*) filter (where rl.status = 'approved')::int as approved
     from report_lines rl join students s on s.id = rl.student_id where rl.cycle_id = $1 group by s.id order by s.first_name, s.last_name`, [cycleId]));
 }
-export type TeacherTally = { teacher: string; classes: number; total: number; done: number; approved: number; submitted: number; draft: number; todo: number; returned: number; left: number };
+export type TeacherTally = { tid: string; teacher: string; classes: number; total: number; done: number; approved: number; submitted: number; draft: number; todo: number; returned: number; left: number };
 /** Each teacher's reports in a round: done (submitted or approved) and left to do (not started, in draft or sent back).
  *  24 Dec (Alfonso): shown on Reports › By teacher. */
 export async function byTeacher(cycleId: string) {
-  return withSchool((q) => q<TeacherTally>(`select coalesce(u.name, 'No teacher') as teacher, count(distinct e.group_id)::int as classes, count(*)::int as total,
+  return withSchool((q) => q<TeacherTally>(`select coalesce(t.id::text, 'none') as tid, coalesce(u.name, 'No teacher') as teacher, count(distinct e.group_id)::int as classes, count(*)::int as total,
       count(*) filter (where e.status in ('submitted','approved'))::int as done,
       count(*) filter (where e.status = 'approved')::int as approved, count(*) filter (where e.status = 'submitted')::int as submitted,
       count(*) filter (where e.status = 'draft')::int as draft, count(*) filter (where e.status = 'todo')::int as todo,
       count(*) filter (where e.status = 'returned')::int as returned, count(*) filter (where e.status in ('todo','draft','returned'))::int as left
     from report_entries e left join teachers t on t.id = e.teacher_id left join users u on u.id = t.user_id where e.cycle_id = $1
-    group by u.name order by count(*) filter (where e.status in ('todo','draft','returned')) desc, u.name`, [cycleId]));
+    group by t.id, u.name order by count(*) filter (where e.status in ('todo','draft','returned')) desc, u.name`, [cycleId]));
+}
+export type TeacherEntry = { student: string; class: string; code: string; group_id: string; status: string };
+/** One teacher's reports in a round, student by student (Reports › By teacher › the side panel, 24 Dec). tid "none" = no teacher. */
+export async function teacherEntries(cycleId: string, tid: string) {
+  if (tid !== "none" && !/^[0-9a-f-]{36}$/.test(tid)) return [];
+  return withSchool((q) => q<TeacherEntry>(`select s.first_name || ' ' || s.last_name as student, l.name || ' ' || coalesce(sj.short_name, sj.name) as class, g.code, g.id as group_id, e.status::text as status
+    from report_entries e join students s on s.id = e.student_id join course_groups g on g.id = e.group_id join levels l on l.id = g.level_id join subjects sj on sj.id = g.subject_id
+    where e.cycle_id = $1 and (case when $2 = 'none' then e.teacher_id is null else e.teacher_id::text = $2 end)
+    order by case e.status::text when 'returned' then 0 when 'todo' then 1 when 'draft' then 2 when 'submitted' then 3 else 4 end, g.code, s.first_name, s.last_name`, [cycleId, tid]));
 }
 export type ReportLine = { subject: string; level: string; teacher: string | null; progress: number | null; effort: number | null; working_grade: number | null; predicted_grade: number | null; comment: string | null; status: string };
 export async function studentReport(cycleId: string, studentId: string) {
