@@ -20,7 +20,7 @@ import { LiveMessages } from "../LiveMessages";
 import { messagesStamp } from "@/lib/live-stamp";
 import { markingOverview } from "@/lib/marking";
 import { moreAttention, digestUsers } from "@/lib/attention";
-import { attentionDigestAction } from "../../actions";
+import { attentionDigestAction } from "../actions";
 
 const PILL: Record<string, [string, string]> = { failed: ["bad", "Payment failed"], full: ["warn", "Class full"], almost: ["warn", "Almost full"], enquiry: ["info", "New enquiry"], waitlist: ["mute", "Waiting list"],
   clash: ["bad", "Timetable clash"], lesson: ["warn", "Lesson change"], access: ["bad", "Lesson access"], low: ["warn", "Low attendance"], chat: ["bad", "Chat alert"],
