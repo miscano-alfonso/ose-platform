@@ -218,3 +218,37 @@ export async function applyFamilyDiscount(actorId: string, parentId: string): Pr
     return n;
   });
 }
+
+/** 24 Dec (Alfonso): re-price a family's courses for the course-count discount they have now (e.g. after a course was added,
+ *  or courses added one by one priced before the discount applied). Changes the terms from `fromTerm` on: those still to
+ *  pay, and with `includePaid` also terms marked paid here (never ones taken through Stripe). Nothing is charged or emailed. */
+export async function repriceFamily(actorId: string, parentId: string, fromTerm: number, includePaid: boolean): Promise<{ changed: number; error?: string }> {
+  if (!/^[0-9a-f-]{36}$/.test(parentId)) return { changed: 0, error: "That family wasn’t found." };
+  return withSchool(async (q) => {
+    const rows = await q<{ id: string; year_id: string; plan_id: string; term_count: number; level_id: string; agreed: number | null }>(`
+      select e.id, g.academic_year_id as year_id, pp.id as plan_id, pp.term_count, pp.level_id, e.course_total_pence as agreed
+      from enrolments e join students s on s.id = e.student_id join course_groups g on g.id = e.group_id join price_plans pp on pp.id = g.price_plan_id
+      join academic_years y on y.id = g.academic_year_id
+      where s.parent_id = $1 and e.status = 'active' and not e.is_taster and y.ends_on >= current_date`, [parentId]);
+    let changed = 0;
+    for (const e of rows) {
+      const count = (await q<{ n: number }>(`select count(*)::int as n from enrolments x join course_groups g on g.id = x.group_id join students s2 on s2.id = x.student_id
+        where s2.parent_id = $1 and g.academic_year_id = $2 and x.status in ('pending','active') and not x.is_taster`, [parentId, e.year_id]))[0].n;
+      const pct = Number((await q<{ p: string | null }>(`select max(percent_off)::text as p from bundle_discounts
+        where academic_year_id = $1 and (level_id is null or level_id = $2) and min_courses <= $3::int`, [e.year_id, e.level_id, count]))[0].p ?? 0);
+      const first = (await q<{ id: string }>(`select coalesce((select p1.id from price_plans p1 join price_plans pp on pp.id = $1 where p1.academic_year_id = pp.academic_year_id
+          and p1.level_id = pp.level_id and p1.course_years = pp.course_years and p1.year_of_course = 1 and p1.lessons_per_week = pp.lessons_per_week limit 1), $1) as id`, [e.plan_id]))[0].id;
+      const course = (await q<{ total: number; terms: number }>(`select total_pence as total, terms from course_price($1)`, [first]))[0];
+      const perTerm = Math.round(((e.agreed ?? course.total) * (1 - pct / 100)) / course.terms);
+      const r = await q<{ id: string }>(`update instalments i set amount_pence = $2::int from terms t where t.id = i.term_id and i.enrolment_id = $1 and t.number >= $3::int
+          and i.amount_pence <> $2::int and i.refunded_pence = 0 and i.stripe_payment_intent_id is null
+          and (i.status = 'scheduled' or ($4::boolean and i.status in ('paid', 'waived'))) returning i.id`, [e.id, perTerm, fromTerm, includePaid]);
+      changed += r.length;
+      const list = Math.round(((e.agreed ?? course.total) * e.term_count) / course.terms);
+      await q(`update enrolments set discount_pence = greatest(0, $2::int - $3::int) where id = $1`, [e.id, list, perTerm * e.term_count]);
+    }
+    await q(`insert into audit_log (school_id, actor_user_id, action, entity, entity_id, detail) values (current_school(), $1, 'reprice_family', 'parent', $2, $3)`,
+      [actorId, parentId, JSON.stringify({ fromTerm, includePaid, changed })]);
+    return { changed };
+  });
+}

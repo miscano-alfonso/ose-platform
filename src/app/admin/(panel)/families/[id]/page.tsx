@@ -2,7 +2,7 @@ import { sendLabels, NEEDS } from "@/lib/send";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { familyDetail, cancelPreview, swapOptions, addCourseOptions, type Cell } from "@/lib/families";
-import { addCourseAction, cancelCourseAction, waiveNoticeAction, setInstalmentAction, setJoinedAction, swapCourseAction, familyTermAction, familyCheckAction, viewAsFamilyAction, saveStudentSendAction } from "../../../actions";
+import { addCourseAction, repriceFamilyAction, cancelCourseAction, waiveNoticeAction, setInstalmentAction, setJoinedAction, swapCourseAction, familyTermAction, familyCheckAction, viewAsFamilyAction, saveStudentSendAction } from "../../../actions";
 import { money } from "@/lib/format";
 import { getTodos } from "@/lib/family-todos";
 import { FamilyTodos } from "../FamilyTodos";
@@ -124,6 +124,13 @@ export default async function Family({ params, searchParams }: { params: Promise
 
     <div className="card" style={{ background: "var(--soft)" }}>{f.agreed ? <><b>Terms & Conditions</b> (version {f.agreed.version}) agreed at checkout by {f.first} {f.last} on {day(f.agreed.at)}, including the notice period for each course. <span className="muted">Stored with the order: version, time and browser.</span></>
       : <><b>Terms & Conditions:</b> agreed with TechSaga before the move; new bookings record the version, time and browser.</>}</div>
+    {/* 24 Dec (Alfonso): re-price after a course is added, so every course has the family's course-count discount */}
+    <details className="send-edit" style={{ margin: "0 0 12px" }}><summary>Re-price with the family discount</summary>
+      <form action={repriceFamilyAction} className="eform" style={{ marginTop: 10 }}><input type="hidden" name="family" value={f.id} />
+        <label className="fld">From<select name="from" defaultValue="1">{f.terms.map((t) => <option key={t.number} value={t.number}>Term {t.number}</option>)}</select></label>
+        <label style={{ display: "flex", gap: 6, alignItems: "center" }}><input type="checkbox" name="paid" value="1" /> Also correct terms marked paid here (not ones taken through Stripe)</label>
+        <button className="abtn sm" type="submit">Re-price</button></form>
+      <p className="cs" style={{ margin: "8px 0 0" }}>Each course’s terms from the chosen term get the discount for the family’s number of courses now. Nothing is charged or emailed.</p></details>
     <p className="note">Each course’s yearly price is split into equal termly instalments, charged on each term’s bill date. Paid instalments are never changed when a course is cancelled. When a course is swapped in the current term, the difference is charged or refunded; swapping from next term costs nothing now. “Mark paid” marks that term paid for the whole family (for example, paid to TechSaga).</p>
   </>;
 }
