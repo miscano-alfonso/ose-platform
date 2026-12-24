@@ -1472,9 +1472,11 @@ export async function addCourseAction(f: FormData): Promise<void> {
   const me = await requireStaff();
   const { addCourse } = await import("@/lib/families");
   const joined = /^\d{4}-\d{2}-\d{2}$/.test(str(f, "joined", 10)) ? str(f, "joined", 10) : null;
-  const err = await addCourse(me.id, str(f, "student", 40), str(f, "group", 40), joined, f.get("paid") === "1", str(f, "note", 200) || null);
+  const terms = new Set(f.getAll("paidterm").map((v) => Number(v))), paidTerms = [1, 2, 3, 4, 5, 6].map((n) => (terms.has(n) ? "1" : "0")).join("");
+  const err = await addCourse(me.id, str(f, "student", 40), str(f, "group", 40), joined, f.get("paid") === "1", str(f, "note", 200) || null, paidTerms);
   revalidatePath("/admin/payments"); revalidatePath("/admin/students");
-  famBack(str(f, "family", 40), f.get("paid") === "1" ? "Course added, with every term marked paid." : "Course added, with its termly payments.", err);
+  const nPaid = terms.size;
+  famBack(str(f, "family", 40), f.get("paid") === "1" ? "Course added, with every term marked paid." : nPaid ? `Course added: ${nPaid === 1 ? "1 term" : nPaid + " terms"} marked paid, the rest as termly payments.` : "Course added, with its termly payments.", err);
 }
 export async function setInstalmentAction(f: FormData): Promise<void> {
   const me = await requireStaff();

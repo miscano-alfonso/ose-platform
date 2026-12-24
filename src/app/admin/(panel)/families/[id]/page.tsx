@@ -1,8 +1,8 @@
 import { sendLabels, NEEDS } from "@/lib/send";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { familyDetail, cancelPreview, swapOptions, type Cell } from "@/lib/families";
-import { cancelCourseAction, waiveNoticeAction, setInstalmentAction, setJoinedAction, swapCourseAction, familyTermAction, familyCheckAction, viewAsFamilyAction, saveStudentSendAction } from "../../../actions";
+import { familyDetail, cancelPreview, swapOptions, addCourseOptions, type Cell } from "@/lib/families";
+import { addCourseAction, cancelCourseAction, waiveNoticeAction, setInstalmentAction, setJoinedAction, swapCourseAction, familyTermAction, familyCheckAction, viewAsFamilyAction, saveStudentSendAction } from "../../../actions";
 import { money } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -35,6 +35,8 @@ export default async function Family({ params, searchParams }: { params: Promise
   const live = f.children.flatMap((c) => c.courses).filter((c) => c.status === "active" && !c.notice_given_on);
   const [previews, swaps] = await Promise.all([Promise.all(live.map((c) => cancelPreview(c.id))), Promise.all(live.map((c) => swapOptions(c.id, true)))]);
   const P = Object.fromEntries(live.map((c, i) => [c.id, { pre: previews[i], swaps: swaps[i] }]));
+  // 24 Dec: the classes each child could be added to (the office's "Add a course")
+  const ADD = Object.fromEntries(await Promise.all(f.children.map(async (ch) => [ch.id, await addCourseOptions(ch.id)] as const)));
   return <>
     <p className="backlink"><Link className="abtn sm" href="/admin/families">← Families</Link></p>
     <div className="top"><div><h1>{f.first} {f.last}</h1><div className="sub"><a href={`mailto:${f.email}`}>{f.email}</a>{f.phone ? ` · ${f.phone}` : ""}{f.heard ? ` · found us by ${f.heard.toLowerCase()}` : ""} · courses booked online by the parent</div></div>
@@ -91,6 +93,16 @@ export default async function Family({ params, searchParams }: { params: Promise
           {c.cells.map((cell, i) => <td key={i} className="n"><CellView c={cell} term={f.terms[i].number} family={f.id} /></td>)}<td /></tr>; })}
       </tbody></table></div>
       {st.send === "yes" && <p className="note" style={{ margin: "8px 0 0" }}><b>Support needs:</b> {st.send_details}{st.adjustments ? ` · What helps: ${st.adjustments}` : ""}{st.share ? " · shared with teachers" : " · not shared with teachers"}</p>}
+      {/* 24 Dec (Alfonso): add a course the child is booked on that isn't here yet, with any terms already paid */}
+      {(ADD[st.id] ?? []).length > 0 && <details className="send-edit"><summary>Add a course</summary>
+        <form action={addCourseAction} className="eform" style={{ marginTop: 10 }}><input type="hidden" name="family" value={f.id} /><input type="hidden" name="student" value={st.id} />
+          <label className="fld">Class<select name="group" required defaultValue=""><option value="" disabled>Choose a class…</option>{ADD[st.id].map((o) => <option key={o.id} value={o.id}>{o.name}{o.places != null ? ` · ${o.places} place${o.places === 1 ? "" : "s"} left` : ""}</option>)}</select></label>
+          <label className="fld">Joined<input type="date" name="joined" /></label>
+          <fieldset className="fld" style={{ border: 0, padding: 0, margin: 0 }}><legend>Terms already paid</legend><div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+            {f.terms.map((t) => <label key={t.number} style={{ display: "flex", gap: 5, alignItems: "center" }}><input type="checkbox" name="paidterm" value={t.number} /> T{t.number}</label>)}</div></fieldset>
+          <label className="fld">Note<input name="note" maxLength={200} placeholder="Optional, e.g. paid by invoice" /></label>
+          <button className="abtn pri sm" type="submit">Add the course</button></form>
+        <p className="cs" style={{ margin: "8px 0 0" }}>Ticked terms are marked paid (paid outside the platform). The others become termly payments at the family’s discount, charged on each term’s bill date. Nothing is emailed. Joined is left as today if empty.</p></details>}
       <details className="send-edit"><summary>{st.send === "yes" || st.send === "discuss" ? "Edit SEND details" : "Add SEND details"}</summary>
         <form action={saveStudentSendAction} className="send-form"><input type="hidden" name="family" value={f.id} /><input type="hidden" name="student" value={st.id} />
           <fieldset><legend>Special educational needs or disabilities?</legend><div className="ct-pills">

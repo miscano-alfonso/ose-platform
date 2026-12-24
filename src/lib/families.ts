@@ -149,14 +149,16 @@ export async function addCourseOptions(studentId: string) {
       and not exists (select 1 from enrolments x where x.student_id = $1 and x.group_id = g.id and x.status in ('pending','active'))
     order by l.sort_order, sj.name, g.code`, [studentId]).catch(() => []));
 }
-export async function addCourse(actorId: string, studentId: string, groupId: string, joined: string | null, paidInFull: boolean, note: string | null): Promise<string | null> {
+export async function addCourse(actorId: string, studentId: string, groupId: string, joined: string | null, paidInFull: boolean, note: string | null, paidTerms?: string): Promise<string | null> {
   if (!/^[0-9a-f-]{36}$/.test(studentId) || !/^[0-9a-f-]{36}$/.test(groupId)) return "Choose the class.";
   try {
     const id = await withSchool(async (q) => {
       if ((await q(`select 1 from enrolments where student_id = $1 and group_id = $2 and status in ('pending','active')`, [studentId, groupId])).length) throw new Error("already");
       // a class whose capacity is worked out automatically grows by one rather than refusing a child who is already in it
       if ((await q<{ full: boolean }>(`select group_is_full($1) as full`, [groupId]))[0]?.full) await q(`update course_groups set capacity = coalesce(capacity, 0) + 1 where id = $1 and capacity_mode = 'auto'`, [groupId]);
-      const memo = [note, "Added by the office", paidInFull ? "TechSaga terms paid: 111111" : null].filter(Boolean).join(" · ");
+      // 24 Dec: or only some terms already paid (e.g. paid outside the platform): "111000" = terms 1 to 3
+      const some = !paidInFull && paidTerms && /^[01]{6}$/.test(paidTerms) && paidTerms.includes("1") ? paidTerms : null;
+      const memo = [note, "Added by the office", paidInFull ? "TechSaga terms paid: 111111" : some ? `TechSaga terms paid: ${some}` : null].filter(Boolean).join(" · ");
       const [e] = await q<{ id: string }>(`insert into enrolments (school_id, student_id, group_id, status, list_price_pence, allow_clash, enrolled_at, admin_note, source, course_total_pence)
         select current_school(), $1, g.id, 'active', pp.total_pence, true, coalesce($2::date, now()), $3, 'office', (select total_pence from course_price(pp.id))
         from course_groups g join price_plans pp on pp.id = g.price_plan_id where g.id = $4 returning id`, [studentId, joined, memo, groupId]);
