@@ -15,6 +15,10 @@ export default async function Payments({ searchParams }: { searchParams: Promise
   const [sp, f] = await Promise.all([searchParams, requireParent()]);
   const [d, hist] = await Promise.all([familyDetail(f.id), paymentHistory(f.id)]);
   if (!d) return null;
+  // 24 Dec (Alfonso): cancelled, swapped and finished courses move to "Past courses" under each child, out of the term table
+  const ARCH = ["cancelled", "swapped", "completed"];
+  const past = new Map(d.children.map((c) => [c.id, c.courses.filter((x) => ARCH.includes(x.status))]));
+  for (const c of d.children) c.courses = c.courses.filter((x) => !ARCH.includes(x.status));
   const live = d.children.flatMap((c) => c.courses).filter((c) => c.status === "active" && !c.notice_given_on);
   const [pre, sw] = await Promise.all([Promise.all(live.map((c) => cancelPreview(c.id))), Promise.all(live.map((c) => swapOptions(c.id)))]);
   const X = Object.fromEntries(live.map((c, i) => [c.id, { pre: pre[i], sw: sw[i] }]));
@@ -79,7 +83,12 @@ export default async function Payments({ searchParams }: { searchParams: Promise
       {/* 27 Nov (Alfonso): what each term comes to, for this child */}
       {st.courses.length > 1 && <tfoot><tr className="pay-tot"><td><b>Totals</b></td><td className="n"><b>{gbp(st.courses.reduce((a, c) => a + courseTotal(c), 0))}</b></td>
         {d.terms.map((t, i) => { const v = termSum(st.courses, i); return <td key={t.id} className="n">{v ? <b>{gbp(v)}</b> : <span className="muted">—</span>}</td>; })}</tr></tfoot>}
-      </table></div></section>)}
+      </table></div>
+      {(past.get(st.id) ?? []).length > 0 && <details className="send-edit arch-courses"><summary>Past courses ({past.get(st.id)!.length})</summary>
+        <ul className="arch-list">{past.get(st.id)!.map((c) => <li key={c.id}><span className="dot" style={{ background: c.colour }} /> <b>{c.subject}</b> <span className="muted">{c.level}</span>
+          <span className="pill mute">{c.status === "swapped" ? "Swapped" : c.status === "completed" ? "Finished" : "Cancelled"}</span>
+          <span className="muted">{c.net > 0 ? `${gbp(c.net)} charged` : "nothing charged"}</span></li>)}</ul></details>}
+      </section>)}
     {d.children.filter((c) => c.courses.length).length > 1 && <div className="tw"><table className="pay-tbl pay-all">{payCols(d.terms.length)}<tbody><tr className="pay-tot"><td><b>All children: totals</b></td><td className="n"><b>{gbp(allCourses.reduce((a, c) => a + courseTotal(c), 0))}</b></td>
       {d.terms.map((t, i) => { const v = termSum(allCourses, i); return <td key={t.id} className="n">{v ? <b>{gbp(v)}</b> : <span className="muted">—</span>}</td>; })}</tr></tbody></table></div>}
     <section className="card pay-hist" id="history"><div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}><h2 style={{ margin: 0 }}>Payment history</h2><span className="grow" style={{ flex: 1 }} /><PrintButton /></div>

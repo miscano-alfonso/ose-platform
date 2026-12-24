@@ -29,6 +29,8 @@ function CellView({ c, term, family }: { c: Cell; term: number; family: string }
           <button className="lnk" type="submit">{l}</button></form>)}</div></details>}</div>;
 }
 
+const ARCHIVED = (c: { status: string }) => ["cancelled", "swapped", "completed"].includes(c.status);
+
 export default async function Family({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
@@ -76,11 +78,11 @@ export default async function Family({ params, searchParams }: { params: Promise
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 8 }}>
         <h2 style={{ margin: 0 }}>{st.first} {st.last}</h2>{st.level && <span className="pill mute">{st.level}</span>}{age(st.dob) && <span className="pill mute">{age(st.dob)}</span>}
         {st.send === "yes" && sendLabels(st.needs, st.send_details).map((n) => <span key={n} className="pill warn" style={{ marginLeft: 4 }} title={`${st.send_details ?? ""}${st.adjustments ? ` · What helps: ${st.adjustments}` : ""}`}>{n}</span>)}
-        {disc && disc.list > 0 && <span className="pill info">{Math.round(disc.discount / disc.list * 100)}% bundle discount</span>}
+        {disc && disc.list > 0 && Math.round(disc.discount / disc.list * 100) >= 1 && <span className="pill info">{Math.round(disc.discount / disc.list * 100)}% bundle discount</span>}
         {st.att != null && <span className={`pill ${st.att < 50 ? "bad" : st.att < 80 ? "warn" : "good"}`}>Attendance {st.att}%</span>}
         {st.email && <span className="muted" style={{ fontSize: 14.5 }}>{st.email}</span>}</div>
-      <div className="tw" style={{ marginBottom: 0 }}><table><thead><tr><th>Course</th><th className="n">Year</th>{f.terms.map((t) => <th key={t.id} className="n">T{t.number}</th>)}<th /></tr></thead><tbody>
-        {st.courses.length === 0 ? <tr><td colSpan={f.terms.length + 3} className="muted">No courses this year.</td></tr> : st.courses.map((c) => { const x = P[c.id]; return <tr key={c.id}>
+      {(() => { const cur = st.courses.filter((c) => !ARCHIVED(c)), old = st.courses.filter(ARCHIVED);
+        const rowOf = (c: (typeof st.courses)[number]) => { const x = P[c.id]; return <tr key={c.id}>
           <td><span className="dot" style={{ background: c.colour }} /> <b>{c.subject}</b> <span className="muted">{c.level} · {c.code}</span>
             {c.status !== "active" && <> <span className="pill mute">{c.status === "cancelled" ? "Cancelled" : c.status === "swapped" ? "Swapped" : c.status}</span></>}
             {c.notice_given_on && c.status === "active" && <> <span className="pill warn">Notice given {day(c.notice_given_on)}</span>
@@ -111,8 +113,13 @@ export default async function Family({ params, searchParams }: { params: Promise
             {c.needs_check && <form action={familyCheckAction} style={{ marginTop: 6 }}><input type="hidden" name="id" value={c.id} /><input type="hidden" name="family" value={f.id} /><button className="abtn sm" type="submit">Mark checked</button></form>}
           </td>
           <td className="n">{money(c.net)}</td>
-          {c.cells.map((cell, i) => <td key={i} className="n"><CellView c={cell} term={f.terms[i].number} family={f.id} /></td>)}<td /></tr>; })}
+          {c.cells.map((cell, i) => <td key={i} className="n"><CellView c={cell} term={f.terms[i].number} family={f.id} /></td>)}<td /></tr>; };
+        return <><div className="tw" style={{ marginBottom: 0 }}><table><thead><tr><th>Course</th><th className="n">Year</th>{f.terms.map((t) => <th key={t.id} className="n">T{t.number}</th>)}<th /></tr></thead><tbody>
+        {cur.length === 0 ? <tr><td colSpan={f.terms.length + 3} className="muted">{old.length ? "No current courses." : "No courses this year."}</td></tr> : cur.map(rowOf)}
       </tbody></table></div>
+      {/* 24 Dec (Alfonso): cancelled, swapped and finished courses fold away here */}
+      {old.length > 0 && <details className="send-edit arch-courses"><summary>Archived courses ({old.length})</summary>
+        <div className="tw" style={{ marginBottom: 0, marginTop: 8 }}><table><thead><tr><th>Course</th><th className="n">Year</th>{f.terms.map((t) => <th key={t.id} className="n">T{t.number}</th>)}<th /></tr></thead><tbody>{old.map(rowOf)}</tbody></table></div></details>}</>; })()}
       {st.send === "yes" && <p className="note" style={{ margin: "8px 0 0" }}><b>Support needs:</b> {st.send_details}{st.adjustments ? ` · What helps: ${st.adjustments}` : ""}{st.share ? " · shared with teachers" : " · not shared with teachers"}</p>}
       {/* 24 Dec (Alfonso): add a course the child is booked on that isn't here yet, with any terms already paid */}
       {(ADD[st.id] ?? []).length > 0 && <details className="send-edit"><summary>Add a course</summary>
