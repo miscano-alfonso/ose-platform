@@ -17,14 +17,14 @@ export default async function Cycle({ params, searchParams }: { params: Promise<
   const data = await getCycle(id);
   if (!data) notFound();
   const { cycle: c, classes, review } = data;
-  const tab = ["review", "approved", "email", "classes", "students", "key", "past"].includes(sp.tab ?? "") ? sp.tab! : "review";
-  const [bands, students, teachers, all] = await Promise.all([gradeBands(), tab === "students" ? cycleStudents(id) : Promise.resolve([]), tab === "classes" ? byTeacher(id) : Promise.resolve([]), getCycles()]);
+  const tab = ["review", "approved", "teachers", "email", "classes", "students", "key", "past"].includes(sp.tab ?? "") ? sp.tab! : "review";
+  const [bands, students, teachers, all] = await Promise.all([gradeBands(), tab === "students" ? cycleStudents(id) : Promise.resolve([]), tab === "classes" || tab === "teachers" ? byTeacher(id) : Promise.resolve([]), getCycles()]);
   // 28 Nov (Alfonso): the approved reports, and the email parents get
   const [approved, preview] = await Promise.all([tab === "approved" ? approvedEntries(id) : Promise.resolve([]),
     tab === "email" ? requireStaff().then((me) => reportEmailPreview(id, me.name.split(" ")[0] || "OH-SO ED")) : Promise.resolve(null)]);
   const done = c.submitted + c.approved;
   const st = c.status === "published" ? await reportEmailStatus(id) : null;
-  const TABS: [string, string][] = [["review", `To review (${c.submitted})`], ["approved", `Approved (${c.approved})`], ["email", "Parent email"], ["classes", "Classes and teachers"], ["students", "Preview reports"], ["key", "Grading key"], ["past", "All reports"]];
+  const TABS: [string, string][] = [["review", `To review (${c.submitted})`], ["approved", `Approved (${c.approved})`], ["teachers", "By teacher"], ["email", "Parent email"], ["classes", "Classes and teachers"], ["students", "Preview reports"], ["key", "Grading key"], ["past", "All reports"]];
   return <>
     <div className="top"><div><h1>Reports</h1><div className="sub">{c.name} · teachers submit {day(c.opens_on ?? c.comments_due)} – {day(c.comments_due)} · reports go to parents {day(c.publish_on)}</div></div></div>
     {sp.ok && <p className="note msg">{sp.ok}</p>}{sp.err && <p className="note msg bad">{sp.err}</p>}
@@ -47,7 +47,7 @@ export default async function Cycle({ params, searchParams }: { params: Promise<
       </form>
       <p className="muted" style={{ fontSize: 14, margin: "8px 0 0" }}>Marks from / to: the Classroom work that counts towards Progress. Teachers can write drafts any time and press Submit from the day submitting opens.</p></details>}
     <div className="tiles">
-      <div className="tile"><span className="k">Comments written</span><span className="v">{done}/{c.total}</span><span className="h">{c.draft} in draft · {c.todo} not started</span></div>
+      <Link className="tile tile-link" href={`/admin/reports/${id}?tab=teachers`}><span className="k">Comments written</span><span className="v">{done}/{c.total}</span><span className="h">{c.draft} in draft · {c.todo} not started · by teacher →</span></Link>
       <div className={`tile${c.submitted ? " alert" : ""}`}><span className="k">Waiting for review</span><span className="v">{c.submitted}</span><span className="h">{c.returned} sent back to teachers</span></div>
       <Link className="tile tile-link" href={`/admin/reports/${id}?tab=approved`}><span className="k">Approved</span><span className="v">{c.approved}</span><span className="h">ready to publish · see them →</span></Link>
       <Link className="tile tile-link" href={`/admin/reports/${id}?tab=email`}><span className="k">Reports to parents</span><span className="v" style={{ fontSize: 20 }}>{c.status === "published" ? "Published" : day(c.publish_on)}</span><span className="h">on the Parent dashboard + email · preview →</span></Link>
@@ -106,6 +106,18 @@ export default async function Cycle({ params, searchParams }: { params: Promise<
           <Link className="abtn sm" href={`/admin/reports/${id}/student/${preview.studentId}`}>See it as the parent sees it on the dashboard</Link></div>
       </div>}
       <p className="note">To see it in your own inbox, publish the reports, then press “Send me a test first” here. Only you receive the test.</p>
+    </section>}
+
+    {/* 24 Dec (Alfonso): how many reports each teacher has done and has left to do */}
+    {tab === "teachers" && <section className="card"><h2>By teacher</h2><p className="cs">Done means submitted or approved; left to do is not started, in draft or sent back. Teachers submit by {day(c.comments_due)}. Most left to do first.</p>
+      {teachers.length === 0 ? <p className="muted">No reports created yet. Press “Start”.</p> : <div className="tw" style={{ margin: 0 }}><table><thead><tr><th>Teacher</th><th className="n">Classes</th><th className="n">Done</th><th className="n">Left to do</th><th className="n">Not started</th><th className="n">In draft</th><th className="n">Sent back</th><th className="n">Waiting for review</th><th className="n">Approved</th><th>Progress</th></tr></thead><tbody>
+        {teachers.map((t) => <tr key={t.teacher}><td><b>{t.teacher}</b></td><td className="n">{t.classes}</td><td className="n">{t.done}/{t.total}</td>
+          <td className="n">{t.left ? <b>{t.left}</b> : <span className="pill good">All done</span>}</td><td className="n">{t.todo || "—"}</td><td className="n">{t.draft || "—"}</td><td className="n">{t.returned || "—"}</td>
+          <td className="n">{t.submitted || "—"}</td><td className="n">{t.approved || "—"}</td>
+          <td><div className="track" style={{ minWidth: 90 }} role="img" aria-label={`${t.total ? Math.round(t.done / t.total * 100) : 0}% done`}><i style={{ width: `${t.total ? t.done / t.total * 100 : 0}%` }} /></div></td></tr>)}
+        <tr><td><b>All teachers</b></td><td className="n">{teachers.reduce((a, t) => a + t.classes, 0)}</td><td className="n"><b>{done}/{c.total}</b></td><td className="n"><b>{teachers.reduce((a, t) => a + t.left, 0)}</b></td>
+          <td className="n">{c.todo}</td><td className="n">{c.draft}</td><td className="n">{c.returned}</td><td className="n">{c.submitted}</td><td className="n">{c.approved}</td><td /></tr></tbody></table></div>}
+      {c.status !== "published" && teachers.some((t) => t.left) && <form action={remindTeachersAction} style={{ marginTop: 12 }}><input type="hidden" name="cycle" value={c.id} /><button className="abtn sm" type="submit">Remind teachers with reports left to do</button></form>}
     </section>}
 
     {tab === "classes" && <div className="pgrid2" style={{ marginTop: 0 }}>

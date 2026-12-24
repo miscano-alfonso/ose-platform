@@ -232,10 +232,17 @@ export async function cycleStudents(cycleId: string) {
       string_agg(distinct rl.level, ', ') as level, count(*)::int as subjects, count(*) filter (where rl.status = 'approved')::int as approved
     from report_lines rl join students s on s.id = rl.student_id where rl.cycle_id = $1 group by s.id order by s.first_name, s.last_name`, [cycleId]));
 }
+export type TeacherTally = { teacher: string; classes: number; total: number; done: number; approved: number; submitted: number; draft: number; todo: number; returned: number; left: number };
+/** Each teacher's reports in a round: done (submitted or approved) and left to do (not started, in draft or sent back).
+ *  24 Dec (Alfonso): shown on Reports › By teacher. */
 export async function byTeacher(cycleId: string) {
-  return withSchool((q) => q<{ teacher: string; total: number; done: number }>(`select coalesce(u.name, 'No teacher') as teacher, count(*)::int as total,
-      count(*) filter (where e.status in ('submitted','approved'))::int as done
-    from report_entries e left join teachers t on t.id = e.teacher_id left join users u on u.id = t.user_id where e.cycle_id = $1 group by u.name order by u.name`, [cycleId]));
+  return withSchool((q) => q<TeacherTally>(`select coalesce(u.name, 'No teacher') as teacher, count(distinct e.group_id)::int as classes, count(*)::int as total,
+      count(*) filter (where e.status in ('submitted','approved'))::int as done,
+      count(*) filter (where e.status = 'approved')::int as approved, count(*) filter (where e.status = 'submitted')::int as submitted,
+      count(*) filter (where e.status = 'draft')::int as draft, count(*) filter (where e.status = 'todo')::int as todo,
+      count(*) filter (where e.status = 'returned')::int as returned, count(*) filter (where e.status in ('todo','draft','returned'))::int as left
+    from report_entries e left join teachers t on t.id = e.teacher_id left join users u on u.id = t.user_id where e.cycle_id = $1
+    group by u.name order by count(*) filter (where e.status in ('todo','draft','returned')) desc, u.name`, [cycleId]));
 }
 export type ReportLine = { subject: string; level: string; teacher: string | null; progress: number | null; effort: number | null; working_grade: number | null; predicted_grade: number | null; comment: string | null; status: string };
 export async function studentReport(cycleId: string, studentId: string) {
