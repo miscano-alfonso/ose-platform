@@ -20,6 +20,7 @@ import { LiveMessages } from "../LiveMessages";
 import { messagesStamp } from "@/lib/live-stamp";
 import { markingOverview } from "@/lib/marking";
 import { moreAttention, digestUsers } from "@/lib/attention";
+import { AttentionList } from "./AttentionList";
 import { attentionDigestAction } from "../actions";
 
 const PILL: Record<string, [string, string]> = { failed: ["bad", "Payment failed"], full: ["warn", "Class full"], almost: ["warn", "Almost full"], enquiry: ["info", "New enquiry"], waitlist: ["mute", "Waiting list"],
@@ -179,10 +180,8 @@ export async function adminModules(me: Staff, plan: PlanId | null): Promise<Boar
     { id: "attention", title: "Needs attention", node: <section className="dx-card">
       <header><h2>Needs attention</h2>{items.length > 0 && <span className="dx-count">{items.length}</span>}
         <form action={attentionDigestAction} style={{ marginLeft: "auto" }}><input type="hidden" name="op" value={digestOn ? "off" : "on"} /><button type="submit" className="dx-more lnk" title={digestOn ? "You get this list by email every morning" : "Get this list by email every morning (the first one comes now)"}>{digestOn ? "✓ Morning email · stop" : "Email me this every morning"}</button></form></header>
-      {items.length > 0 && <div className="dx-chips">{Object.entries(counts).map(([k, n]) => <span key={k} className={`pill ${PILL[k][0]}`}>{n} · {PILL[k][1].toLowerCase()}</span>)}</div>}
       {items.length === 0 ? <div className="dx-clear"><Ico d={I.check} /><b>All clear</b><span>Nothing needs you right now.</span></div> :
-        <MoreList className="dx-list" limit={4}>{items.map((a, i) => <Link className={`dx-item ${PILL[a.kind][0]}`} key={i} href={a.href}>
-          <span className="t"><span className={`pill ${PILL[a.kind][0]}`}>{PILL[a.kind][1]}</span><b>{a.title}</b><span>{a.detail}</span></span><span className="go" aria-hidden="true">→</span></Link>)}</MoreList>}
+        <AttentionList items={items.map((a) => ({ kind: a.kind, title: a.title, detail: a.detail, href: a.href }))} pill={PILL} />}
     </section> },
     { id: "collections", title: "Collections by term", node: <section className="dx-card">
       <header><h2>Collections by term</h2><Link className="dx-more" href="/admin/payments">Payments →</Link></header>

@@ -2501,3 +2501,9 @@ html:has(.adm[data-theme=dark]),html:has(.adm[data-theme=dark]) body{background:
 .adm .ft-donebox,.adm .ft-add{margin-top:12px}
 .adm .ft-donebox summary,.adm .ft-add summary{cursor:pointer;font-weight:600}
 .adm .fr-acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px;position:relative;z-index:2}
+
+/* 24 Dec (Alfonso): the Needs attention chips filter its list */
+.adm .dx-chips .dx-chip{border:1px solid transparent;cursor:pointer;font:inherit;font-size:13px}
+.adm .dx-chips .dx-chip:hover{filter:brightness(1.15)}
+.adm .dx-chips .dx-chip.on{border-color:currentColor;box-shadow:0 0 0 1px currentColor}
+.adm .dx-chips .dx-chip:focus-visible{outline:2px solid var(--brand-accent);outline-offset:2px}
