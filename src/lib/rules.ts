@@ -19,8 +19,8 @@ export async function getRules(yearId: string | null) {
       from subject_rules s join levels l on l.id = s.level_id join subjects sj on sj.id = s.subject_id where s.academic_year_id = $1 order by l.sort_order, sj.name`, [year.id]);
     const allSubjects = await q<{ id: string; name: string }>(`select id, name from subjects order by name`);
     const preview = await q<PreviewRow>(`select l.name as level, sj.name as subject, yoc, s.course_years as years, s.lessons_per_week as lpw,
-        x.tc as terms, teaching_weeks($1, x.tc) as weeks, greatest(teaching_weeks($1, x.tc) * s.lessons_per_week, 1) as lessons, r.cost_per_lesson_pence as cost,
-        greatest(teaching_weeks($1, x.tc) * s.lessons_per_week, 1) * r.cost_per_lesson_pence as total,
+        x.tc as terms, course_weeks($1, x.tc, yoc) as weeks, greatest(course_weeks($1, x.tc, yoc) * s.lessons_per_week, 1) as lessons, r.cost_per_lesson_pence as cost,
+        greatest(course_weeks($1, x.tc, yoc) * s.lessons_per_week, 1) * r.cost_per_lesson_pence as total,
         (select max(pp.total_pence) from course_groups g join price_plans pp on pp.id = g.price_plan_id where g.academic_year_id = $1 and g.level_id = s.level_id
            and g.subject_id = s.subject_id and least(pp.year_of_course, s.course_years) = yoc)
          as class_now,
