@@ -5,21 +5,34 @@ import { saveRulesAction, applyRulesAction, saveBundlesAction, copyRulesAction, 
 
 const p2 = (n: number | null) => (n == null ? "" : (n / 100).toFixed(2));
 const LV = (l: string) => (l === "iGCSE" ? "GCSE" : l);
-type Kind = { name: string; level: string; lpw: number; terms: number; lessons: number; cost: number; total: number; perTerm: number; subjects: string[]; check: boolean };
-/** The kinds of course (like the prototype's table): one row per level × lessons a week × course length × year of the course. */
+type Kind = { name: string; level: string; lpw: number; terms: number; weeks: number; lessons: number; cost: number; total: number; perTerm: number; subjects: string[]; check: boolean;
+  years: { terms: number; weeks: number; lessons: number; total: number }[] };
+/** The kinds of course: one row per level × lessons a week × course length. A course of more than one year is one row:
+ *  its years' weeks, lessons and prices added up, and the termly payment is the whole course ÷ all its terms (as billed).
+ *  24 Dec (Alfonso): every figure follows from price per lesson × lessons a week × weeks in the terms. */
 function kinds(rows: PreviewRow[]): Kind[] {
+  // each subject's whole course first
+  const courses = new Map<string, { r: PreviewRow; years: Kind["years"] }>();
+  for (const r of [...rows].sort((x, y) => x.yoc - y.yoc)) {
+    const k = [r.level, r.subject, r.lpw, r.years].join("|");
+    const c = courses.get(k) ?? { r, years: [] };
+    c.years.push({ terms: r.terms, weeks: r.weeks, lessons: r.lessons, total: r.total });
+    courses.set(k, c);
+  }
   const out = new Map<string, Kind>();
-  for (const r of rows) {
-    const k = [r.level, r.lpw, r.years, r.yoc, r.total].join("|");
+  for (const { r, years } of courses.values()) {
+    const terms = years.reduce((n, y) => n + y.terms, 0), weeks = years.reduce((n, y) => n + y.weeks, 0);
+    const lessons = years.reduce((n, y) => n + y.lessons, 0), total = years.reduce((n, y) => n + y.total, 0);
+    const k = [r.level, r.lpw, r.years, r.cost, years.map((y) => `${y.terms}/${y.lessons}`).join(",")].join("|");
     const sameLevel = rows.filter((x) => x.level === r.level);
     let name = LV(r.level);
-    if (r.years > 1) name += ` ${r.years}-year · year ${r.yoc}`;
+    if (r.years > 1) name += ` ${r.years}-year`;
     else if (sameLevel.some((x) => x.years > 1)) name += " 1-year";
     else if (r.level === "Pre-GCSE" && r.lpw > 1) name += " core";
     else if (r.level !== "Pre-GCSE" && new Set(sameLevel.filter((x) => x.years === r.years).map((x) => x.lpw)).size > 1) name += ` · ${r.lpw} a week`;
     const cur = out.get(k);
-    if (cur) cur.subjects.push(r.subject);
-    else out.set(k, { name, level: r.level, lpw: r.lpw, terms: r.terms, lessons: r.lessons, cost: r.cost, total: r.total, perTerm: Math.ceil(r.total / Math.max(1, r.terms)), subjects: [r.subject], check: false });
+    if (cur) { if (!cur.subjects.includes(r.subject)) cur.subjects.push(r.subject); }
+    else out.set(k, { name, level: r.level, lpw: r.lpw, terms, weeks, lessons, cost: r.cost, total, perTerm: Math.round(total / Math.max(1, terms)), subjects: [r.subject], check: false, years });
   }
   return [...out.values()];
 }
@@ -39,12 +52,14 @@ export default async function PricesAdmin({ searchParams }: { searchParams: Prom
       <p className="cs">{yearLabel(year.label)} has no rules yet.</p><button className="abtn pri" type="submit">Copy the {yearLabel(other.label)} rules to start from</button></form>}
 
     {(() => { const K = kinds(preview); const ex = K[0]; return <>
-    <section className="card"><h2>Courses and prices · {yearLabel(year.label)}</h2><p className="cs">How each kind of course runs, and what one subject costs for the year. One payment per term the course runs.</p>
+    <section className="card"><h2>Courses and prices · {yearLabel(year.label)}</h2><p className="cs">What one subject costs for the whole course: price per lesson × lessons a week × teaching weeks in its terms (from Term dates). Paid in equal parts, one per term the course runs.</p>
       {K.length === 0 ? <p className="empty">No prices yet: set the rules below, then Apply.</p> :
-      <div className="tw" style={{ margin: 0 }}><table><thead><tr><th>Course</th><th>Level</th><th className="n">Lessons a week</th><th className="n">Terms</th><th className="n">Lessons in the year</th><th className="n">Per lesson</th><th className="n">Year total</th><th className="n">Per term</th></tr></thead>
-        <tbody>{K.map((k, i) => <tr key={i}><td><b>{k.name}</b><div className="muted" style={{ fontSize: 13.5 }}>{k.subjects.join(", ")}</div></td><td>{k.level}</td><td className="n">{k.lpw}</td><td className="n">{k.terms}</td>
-          <td className="n">{k.lessons}</td><td className="n">{money(k.cost)}</td><td className="n"><b>{money(k.total)}</b></td><td className="n">{money(k.perTerm)}</td></tr>)}</tbody></table></div>}
-      <p className="cs" style={{ marginTop: 8 }}>A 2-year GCSE is two plans: year 1 runs {levels.find((l) => l.level === "iGCSE")?.terms_per_year ?? 6} terms and year 2 runs {levels.find((l) => l.level === "iGCSE")?.final_year_terms ?? 5}. Each year is enrolled and billed separately. Year 2 is taught next academic year, so its weeks come from that year’s term dates (6 weeks a term until they’re added). Registration fee: {money(levels.find((l) => l.fee != null)?.fee ?? 2500)} per student per year. To change a price, edit the rules further down and press Apply.</p></section>
+      <div className="tw" style={{ margin: 0 }}><table><thead><tr><th>Course</th><th>Level</th><th className="n">Lessons a week</th><th className="n">Terms</th><th className="n">Weeks</th><th className="n">Lessons</th><th className="n">Per lesson</th><th className="n">Course price</th><th className="n">Per term</th></tr></thead>
+        <tbody>{K.map((k, i) => <tr key={i}><td><b>{k.name}</b><div className="muted" style={{ fontSize: 13.5 }}>{k.subjects.join(", ")}</div></td><td>{k.level}</td><td className="n">{k.lpw}</td><td className="n">{k.terms}{k.years.length > 1 && <div className="muted" style={{ fontSize: 13 }}>{k.years.map((y) => y.terms).join(" + ")}</div>}</td>
+          <td className="n">{k.weeks}{k.years.length > 1 && <div className="muted" style={{ fontSize: 13 }}>{k.years.map((y) => y.weeks).join(" + ")}</div>}</td>
+          <td className="n">{k.lessons}{k.years.length > 1 && <div className="muted" style={{ fontSize: 13 }}>{k.years.map((y) => y.lessons).join(" + ")}</div>}</td><td className="n">{money(k.cost)}</td>
+          <td className="n"><b>{money(k.total)}</b>{k.years.length > 1 && <div className="muted" style={{ fontSize: 13 }}>{k.years.map((y) => money(y.total)).join(" + ")}</div>}</td><td className="n">{money(k.perTerm)}</td></tr>)}</tbody></table></div>}
+      <p className="cs" style={{ marginTop: 8 }}>A 2-year GCSE is two plans: year 1 runs {levels.find((l) => l.level === "iGCSE")?.terms_per_year ?? 6} terms and year 2 runs {levels.find((l) => l.level === "iGCSE")?.final_year_terms ?? 5}. The course price is both years together, paid in equal parts over all its terms. Year 2 is taught next academic year, so its weeks come from that year’s term dates (6 weeks a term until they’re added). Registration fee: {money(levels.find((l) => l.fee != null)?.fee ?? 2500)} per student per year. To change a price, edit the rules further down and press Apply.</p></section>
 
     <div className="pgrid">
       <section className="card"><h2>Bundle discounts</h2><p className="cs">For one student taking several courses in the same year.</p>
