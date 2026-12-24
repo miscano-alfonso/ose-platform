@@ -39,6 +39,11 @@ export function Assistant({ who = "admin" }: { who?: "admin" | "teacher" }) {
   useEffect(() => { try { const s = JSON.parse(sessionStorage.getItem(key) || "null"); if (s) { setMsgs(s.msgs || []); setProps(s.props || []); setChatId(s.chatId ?? null); } } catch { /* fresh */ } }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { try { sessionStorage.setItem(key, JSON.stringify({ msgs: msgs.slice(-40), props: props.slice(-20), chatId })); } catch { /* private mode */ } body.current?.scrollTo(0, 1e6); }, [msgs, props, open, chatId, key]);
 
+  // 24 Dec: other parts of admin can ask the Assistant something (Families › To check › Ask for assistance)
+  useEffect(() => {
+    const f = (e: Event) => { const q = (e as CustomEvent<{ q?: string }>).detail?.q; if (!q) return; setOpen(true); setView("chat"); setTimeout(() => ask(q), 60); };
+    window.addEventListener("ose-assistant-ask", f); return () => window.removeEventListener("ose-assistant-ask", f);
+  });
   async function ask(q: string) {
     if (busy || !q.trim()) return;
     const hist: Msg[] = [...msgs, { role: "user", text: q }];

@@ -1478,6 +1478,34 @@ export async function addCourseAction(f: FormData): Promise<void> {
   const nPaid = terms.size;
   famBack(str(f, "family", 40), f.get("paid") === "1" ? "Course added, with every term marked paid." : nPaid ? `Course added: ${nPaid === 1 ? "1 term" : nPaid + " terms"} marked paid, the rest as termly payments.` : "Course added, with its termly payments.", err);
 }
+/** 24 Dec (Alfonso): Families › Needs attention › To check: add an item, mark it resolved, ask the Assistant for help, reopen it. */
+export async function familyTodoAction(f: FormData): Promise<void> {
+  const me = await requireStaff();
+  const { changeTodos } = await import("@/lib/family-todos");
+  const op = str(f, "op", 10), id = str(f, "id", 40), now = new Date().toISOString();
+  if (!["add", "done", "help", "open", "del", "famdone", "famhelp"].includes(op)) return;
+  // a family row in Needs attention: resolved (hidden from the list until its state changes) or assistance asked
+  const fid = str(f, "fid", 40), fstate = str(f, "fstate", 20);
+  if ((op === "famdone" || op === "famhelp") && (!/^[0-9a-f-]{36}$/.test(fid) || !["failed", "overdue", "unscheduled", "check"].includes(fstate))) return;
+  await changeTodos(me.id, op, (L) => {
+    if (op === "famdone" || op === "famhelp") {
+      const key = `fam:${fid}:${fstate}`, rest = L.filter((x) => x.id !== key);
+      return [...rest, { id: key, title: `${str(f, "name", 120)}: ${str(f, "label", 120)}`, detail: "", family: fid, status: op === "famdone" ? "done" as const : "help" as const, at: now, by: me.name,
+        ...(op === "famdone" ? { doneAt: now, doneBy: me.name } : { helpAt: now }) }];
+    }
+    if (op === "add") {
+      const title = str(f, "title", 200), fam = str(f, "family", 40);
+      return title ? [...L, { id: globalThis.crypto.randomUUID(), title, detail: str(f, "detail", 1500), family: /^[0-9a-f-]{36}$/.test(fam) ? fam : null, status: "open" as const, at: now, by: me.name }] : L;
+    }
+    if (op === "del") return L.filter((x) => x.id !== id);
+    return L.map((x) => x.id !== id ? x : op === "done" ? { ...x, status: "done" as const, doneAt: now, doneBy: me.name }
+      : op === "help" ? { ...x, status: "help" as const, helpAt: now } : { ...x, status: "open" as const, doneAt: undefined, doneBy: undefined });
+  });
+  revalidatePath("/admin/families", "layout");
+  if (f.get("stay") === "1") return;
+  const back = str(f, "back", 80);
+  redirect(/^\/admin\/families(\/[0-9a-f-]{36})?$/.test(back) ? back : "/admin/families?show=attention");
+}
 export async function setInstalmentAction(f: FormData): Promise<void> {
   const me = await requireStaff();
   const to = str(f, "to", 10);

@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { familyDetail, cancelPreview, swapOptions, addCourseOptions, type Cell } from "@/lib/families";
 import { addCourseAction, cancelCourseAction, waiveNoticeAction, setInstalmentAction, setJoinedAction, swapCourseAction, familyTermAction, familyCheckAction, viewAsFamilyAction, saveStudentSendAction } from "../../../actions";
 import { money } from "@/lib/format";
+import { getTodos } from "@/lib/family-todos";
+import { FamilyTodos } from "../FamilyTodos";
 
 export const dynamic = "force-dynamic";
 const day = (d: string) => new Date(d.slice(0, 10) + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -35,6 +37,7 @@ export default async function Family({ params, searchParams }: { params: Promise
   const live = f.children.flatMap((c) => c.courses).filter((c) => c.status === "active" && !c.notice_given_on);
   const [previews, swaps] = await Promise.all([Promise.all(live.map((c) => cancelPreview(c.id))), Promise.all(live.map((c) => swapOptions(c.id, true)))]);
   const P = Object.fromEntries(live.map((c, i) => [c.id, { pre: previews[i], swaps: swaps[i] }]));
+  const todos = (await getTodos()).filter((t) => t.family === f.id);
   // 24 Dec: the classes each child could be added to (the office's "Add a course")
   const ADD = Object.fromEntries(await Promise.all(f.children.map(async (ch) => [ch.id, await addCourseOptions(ch.id)] as const)));
   return <>
@@ -54,6 +57,7 @@ export default async function Family({ params, searchParams }: { params: Promise
       <div className="tile"><span className="k">Customer since</span><span className="v" style={{ fontSize: 22 }}>{day(f.since)}</span></div>
     </div>
 
+    <FamilyTodos items={todos} names={{}} back={`/admin/families/${f.id}`} compact />
     {f.children.map((st) => { const disc = st.courses.find((c) => c.status === "active" && c.discount > 0); return <section className="card" key={st.id}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 8 }}>
         <h2 style={{ margin: 0 }}>{st.first} {st.last}</h2>{st.level && <span className="pill mute">{st.level}</span>}{age(st.dob) && <span className="pill mute">{age(st.dob)}</span>}
