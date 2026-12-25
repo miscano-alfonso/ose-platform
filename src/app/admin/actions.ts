@@ -1489,6 +1489,27 @@ export async function attentionDigestAction(f: FormData): Promise<void> {
   revalidatePath("/admin");
 }
 /** 24 Dec (Alfonso): Families › Needs attention › To check: add an item, mark it resolved, ask the Assistant for help, reopen it. */
+/** 24 Dec (Alfonso): Countdown to the move from TechSaga: resolve / reopen / ask for assistance, the office's own items, the date. */
+export async function goLiveAction(f: FormData): Promise<void> {
+  const me = await requireStaff();
+  const { changeGoLive, PHASES } = await import("@/lib/golive");
+  const op = str(f, "op", 10), id = str(f, "id", 40), now = new Date().toISOString();
+  if (!["done", "open", "help", "add", "del", "date"].includes(op)) return;
+  await changeGoLive(me.id, op, (s) => {
+    if (op === "date") { const d = str(f, "date", 10); return /^\d{4}-\d{2}-\d{2}$/.test(d) ? { ...s, date: d } : s; }
+    if (op === "add") {
+      const title = str(f, "title", 200), phase = str(f, "phase", 20);
+      if (!title) return s;
+      return { ...s, custom: [...s.custom, { id: `c-${globalThis.crypto.randomUUID().slice(0, 8)}`, phase: PHASES.some((p) => p.id === phase) ? phase : "data", title, detail: str(f, "detail", 1500), who: "Alfonso" as const, custom: true }].slice(-60) };
+    }
+    if (op === "del") { const { [id]: _d, ...done } = s.done; const { [id]: _h, ...help } = s.help; void _d; void _h; return { ...s, done, help, custom: s.custom.filter((c) => c.id !== id) }; }
+    if (op === "done") { const { [id]: _h, ...help } = s.help; void _h; return { ...s, help, done: { ...s.done, [id]: { at: now, by: me.name } } }; }
+    if (op === "help") return { ...s, help: { ...s.help, [id]: now } };
+    const { [id]: _d, ...done } = s.done; const { [id]: _h, ...help } = s.help; void _d; void _h; return { ...s, done, help };   // open
+  });
+  revalidatePath("/admin/go-live"); revalidatePath("/admin");
+  if (f.get("stay") !== "1") redirect("/admin/go-live");
+}
 export async function familyTodoAction(f: FormData): Promise<void> {
   const me = await requireStaff();
   const { changeTodos } = await import("@/lib/family-todos");
@@ -2000,7 +2021,7 @@ export async function saveQuickLinksAction(hrefs: string[] | null): Promise<void
   revalidatePath("/admin");
 }
 // ---------- customisable dashboard ----------
-const DASH_MODULES: Record<string, string[]> = { "admin-home": ["hero", "k-students", "k-places", "k-attendance", "k-collected", "k-next", "k-failed", "today", "attention", "collections", "bookings", "coming", "fullest", "tasters", "quick", "email", "messages", "marking", "students"] };   // every module adminModules() offers; one missing here is dropped when the layout is saved
+const DASH_MODULES: Record<string, string[]> = { "admin-home": ["hero", "countdown", "k-students", "k-places", "k-attendance", "k-collected", "k-next", "k-failed", "today", "attention", "collections", "bookings", "coming", "fullest", "tasters", "quick", "email", "messages", "marking", "students"] };   // every module adminModules() offers; one missing here is dropped when the layout is saved
 export async function saveDashLayoutAction(page: string, layout: { id: string; size: string }[] | null): Promise<void> {
   const me = await requireStaff();
   const { PAGE_MODULES } = await import("@/lib/dash-pages");

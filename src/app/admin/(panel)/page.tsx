@@ -17,6 +17,7 @@ export default async function Dashboard() {
 
 const DEFAULT_LAYOUT: { id: string; size: "s" | "m" | "l" | "xl" | "full" }[] = [
   { id: "hero", size: "full" },
+  { id: "countdown", size: "l" },
   { id: "k-students", size: "s" }, { id: "k-places", size: "s" }, { id: "k-attendance", size: "s" }, { id: "k-collected", size: "s" }, { id: "k-next", size: "s" }, { id: "k-failed", size: "s" },
   { id: "today", size: "l" }, { id: "attention", size: "l" },
   { id: "collections", size: "m" }, { id: "bookings", size: "m" }, { id: "tasters", size: "m" },

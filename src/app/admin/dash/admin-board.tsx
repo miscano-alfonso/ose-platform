@@ -20,6 +20,7 @@ import { LiveMessages } from "../LiveMessages";
 import { messagesStamp } from "@/lib/live-stamp";
 import { markingOverview } from "@/lib/marking";
 import { moreAttention, digestUsers } from "@/lib/attention";
+import { goLive, daysTo, PHASES } from "@/lib/golive";
 import { AttentionList } from "./AttentionList";
 import { attentionDigestAction } from "../actions";
 
@@ -51,7 +52,7 @@ const I = {
 
 /** The admin home's modules (also used by the Solo dashboard, which mixes them with the teacher's). */
 export async function adminModules(me: Staff, plan: PlanId | null): Promise<BoardModule[]> {
-  const [{ t, attention }, m, flags, box, threads, officeAll] = await Promise.all([getDashboard(), getDashboardMore(LOW), openFlags().catch(() => []), inboxStatus().catch(() => null), listThreads(null, "open").catch(() => []), officeThreads("replies").catch(() => [])]);
+  const [{ t, attention }, m, flags, box, threads, officeAll, gl] = await Promise.all([getDashboard(), getDashboardMore(LOW), openFlags().catch(() => []), inboxStatus().catch(() => null), listThreads(null, "open").catch(() => []), officeThreads("replies").catch(() => []), goLive().catch(() => null)]);
   const waitCut = Date.now() - 2 * 864e5, waiting = threads.filter((x) => x.last_sender === "parent" && Date.parse(x.last_message_at) < waitCut).length;
   const liveStamp = await messagesStamp();   // 26 Nov: the Messages box updates by itself
   // 28 Nov: the Tasters tile shows how tasters are going (came, enrolled) and where the latest ones are in their journey
@@ -159,6 +160,20 @@ export async function adminModules(me: Staff, plan: PlanId | null): Promise<Boar
       </div>
       {t.students === 0 && <Link className="dx-flag" href="/admin/import">No families imported yet: import them</Link>}
     </section> },
+    // 24 Dec (Alfonso): Countdown to the move from TechSaga
+    { id: "countdown", title: "Countdown to the switch", node: (() => {
+      if (!gl) return <section className="dx-card"><header><h2>Countdown</h2></header><p className="empty">Couldn’t load the countdown.</p></section>;
+      const n = daysTo(gl.date), isDone = (r: (typeof gl.rows)[number]) => r.status === "done" || r.check === true;
+      const done = gl.rows.filter(isDone).length, pct = gl.rows.length ? Math.round((done / gl.rows.length) * 100) : 0;
+      const order = (ph: string) => PHASES.findIndex((p) => p.id === ph);
+      const next = gl.rows.filter((r) => !isDone(r)).sort((a, b) => order(a.phase) - order(b.phase)).slice(0, 4);
+      return <section className="dx-card gl-mod"><header><h2>Countdown</h2><Link className="dx-more" href="/admin/go-live">Open the list →</Link></header>
+        <div className="gl-mtop"><div className="gl-days sm"><b>{n > 0 ? n : n === 0 ? "Today" : "Live"}</b><span>{n > 1 ? "days to go" : n === 1 ? "day to go" : n === 0 ? "switch day" : "switched"}</span></div>
+          <div className="gl-msum"><span>Switch day {new Date(`${gl.date}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}</span>
+            <div className="gl-bar"><i style={{ width: `${pct}%` }} /></div><span className="muted">{done} of {gl.rows.length} done</span></div></div>
+        {next.length === 0 ? <div className="dx-clear"><Ico d={I.check} /><b>All done</b><span>Everything on the list is resolved.</span></div>
+          : <ul className="gl-next">{next.map((r) => <li key={r.id}><Link href="/admin/go-live">{r.title}</Link><small>{PHASES[order(r.phase)]?.title ?? ""} · {r.who}{r.status === "help" ? " · assistance asked" : ""}</small></li>)}</ul>}
+      </section>; })() },
     { id: "k-students", title: "Students enrolled", node: kpi.students },
     { id: "k-places", title: "Class places filled", node: kpi.places },
     { id: "k-attendance", title: "Attendance", node: kpi.attendance },
