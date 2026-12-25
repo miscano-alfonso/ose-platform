@@ -23,6 +23,6 @@ export default async function GoLive() {
           <label className="fld">Change the switch day<input type="date" name="date" defaultValue={date} required /></label><button className="abtn sm" type="submit">Save</button></form>
       </div>
     </section>
-    <GoLiveList rows={rows} phases={PHASES} date={long(date)} />
+    <GoLiveList rows={rows} phases={PHASES} date={long(date)} iso={date} />
   </>;
 }

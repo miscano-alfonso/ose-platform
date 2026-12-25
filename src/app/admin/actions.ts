@@ -1492,20 +1492,37 @@ export async function attentionDigestAction(f: FormData): Promise<void> {
 /** 24 Dec (Alfonso): Countdown to the move from TechSaga: resolve / reopen / ask for assistance, the office's own items, the date. */
 export async function goLiveAction(f: FormData): Promise<void> {
   const me = await requireStaff();
-  const { changeGoLive, PHASES } = await import("@/lib/golive");
+  const { changeGoLive, PHASES, ITEMS, DEFAULT_OPTS } = await import("@/lib/golive");
   const op = str(f, "op", 10), id = str(f, "id", 40), now = new Date().toISOString();
-  if (!["done", "open", "help", "add", "del", "date"].includes(op)) return;
+  if (!["done", "open", "help", "add", "del", "date", "answer"].includes(op)) return;
   await changeGoLive(me.id, op, (s) => {
+    if (op === "answer") {
+      // 25 Dec: an item's own answer (e.g. "Keep it at GoDaddy"): recorded, and resolves it unless the answer says otherwise
+      const it = [...ITEMS, ...s.custom].find((x) => x.id === id), o = (it?.options ?? DEFAULT_OPTS).find((x) => x.v === str(f, "v", 30));
+      if (!it || !o) return s;
+      const answers = { ...s.answers, [id]: { v: o.v, label: o.label, at: now, by: me.name } };
+      let { done, help } = s; let date = s.date;
+      if (o.date) { const d = str(f, "date", 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return s; date = d; answers[id] = { ...answers[id], label: `${o.label}: ${d}` }; }
+      if (o.help) help = { ...help, [id]: now };
+      if (o.done !== false) { done = { ...done, [id]: { at: now, by: me.name } }; const { [id]: _h, ...rest } = help; void _h; help = rest; }
+      else { const { [id]: _d, ...rest } = done; void _d; done = rest; }
+      for (const k of o.skip ?? []) if (!done[k]) { done = { ...done, [k]: { at: now, by: me.name, via: id } }; answers[k] = { v: "na", label: `Not needed (${o.label})`, at: now, by: me.name, via: id }; }
+      return { ...s, date, done, help, answers };
+    }
     if (op === "date") { const d = str(f, "date", 10); return /^\d{4}-\d{2}-\d{2}$/.test(d) ? { ...s, date: d } : s; }
     if (op === "add") {
       const title = str(f, "title", 200), phase = str(f, "phase", 20);
       if (!title) return s;
       return { ...s, custom: [...s.custom, { id: `c-${globalThis.crypto.randomUUID().slice(0, 8)}`, phase: PHASES.some((p) => p.id === phase) ? phase : "data", title, detail: str(f, "detail", 1500), who: "Alfonso" as const, custom: true }].slice(-60) };
     }
-    if (op === "del") { const { [id]: _d, ...done } = s.done; const { [id]: _h, ...help } = s.help; void _d; void _h; return { ...s, done, help, custom: s.custom.filter((c) => c.id !== id) }; }
+    if (op === "del") { const { [id]: _d, ...done } = s.done; const { [id]: _h, ...help } = s.help; const { [id]: _a, ...answers } = s.answers; void _d; void _h; void _a; return { ...s, done, help, answers, custom: s.custom.filter((c) => c.id !== id) }; }
     if (op === "done") { const { [id]: _h, ...help } = s.help; void _h; return { ...s, help, done: { ...s.done, [id]: { at: now, by: me.name } } }; }
     if (op === "help") return { ...s, help: { ...s.help, [id]: now } };
-    const { [id]: _d, ...done } = s.done; const { [id]: _h, ...help } = s.help; void _d; void _h; return { ...s, done, help };   // open
+    // open: also reopens anything this item's answer marked not needed
+    const linked = Object.keys(s.answers).filter((k) => s.answers[k].via === id);
+    const done = Object.fromEntries(Object.entries(s.done).filter(([k]) => k !== id && !linked.includes(k)));
+    const answers = Object.fromEntries(Object.entries(s.answers).filter(([k]) => k !== id && !linked.includes(k)));
+    const { [id]: _h, ...help } = s.help; void _h; return { ...s, done, help, answers };
   });
   revalidatePath("/admin/go-live"); revalidatePath("/admin");
   if (f.get("stay") !== "1") redirect("/admin/go-live");

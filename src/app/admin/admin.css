@@ -2523,3 +2523,8 @@ html:has(.adm[data-theme=dark]),html:has(.adm[data-theme=dark]) body{background:
 .adm .gl-tags{display:flex;gap:6px;flex-wrap:wrap}
 .adm .gl-mtop{display:flex;gap:14px;align-items:center;margin:4px 0 10px}.adm .gl-msum{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;font-size:14.5px}
 .adm .gl-next{list-style:none;margin:0;padding:0;display:grid;gap:8px}.adm .gl-next li{display:flex;flex-direction:column;gap:2px}.adm .gl-next small{color:var(--muted);font-size:13px}
+.adm .gl-opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.adm .gl-opt{white-space:normal;text-align:left}
+.adm .gl-opt.on{background:var(--pop);border-color:var(--pop);color:var(--pop-ink)}
+.adm .gl-opt-help{border-style:dashed}
+.adm .gl-datef{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.adm .gl-datef input{min-height:36px}
