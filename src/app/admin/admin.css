@@ -2514,7 +2514,7 @@ html:has(.adm[data-theme=dark]),html:has(.adm[data-theme=dark]) body{background:
 
 /* 24 Dec: Countdown to the switch from TechSaga */
 .adm .gl-hero{display:flex;gap:28px;align-items:center;flex-wrap:wrap}
-.adm .gl-days{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:150px;padding:14px 18px;border-radius:18px;background:var(--brand-accent,#d7f75b);color:#0f1747}
+.adm .gl-days{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:150px;padding:14px 18px;border-radius:18px;background:var(--pop,#e9f56a);color:var(--pop-ink,#0d0f1c)}
 .adm .gl-days b{font:700 64px/1 Jost,sans-serif}.adm .gl-days span{font-size:14.5px;font-weight:600}
 .adm .gl-days.sm{min-width:96px;padding:10px 12px;border-radius:14px}.adm .gl-days.sm b{font-size:38px}.adm .gl-days.sm span{font-size:12.5px}
 .adm .gl-sum{flex:1 1 320px;min-width:0}.adm .gl-date{margin:0 0 8px;font-size:16px}
