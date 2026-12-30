@@ -2535,8 +2535,8 @@ html:has(.adm[data-theme=dark]),html:has(.adm[data-theme=dark]) body{background:
   .adm .app.side-fill:not(.side-mini) .side .nav{flex:1 1 0;display:flex;flex-direction:column;min-height:0}
   .adm .app.side-fill:not(.side-mini) .side .nav>.ngrp:has(.ngrp-list),.adm .app.side-fill:not(.side-mini) .side .nav>.ngrp-st:first-child{flex:1 1 0;display:flex;flex-direction:column;min-height:0}
   .adm .app.side-fill:not(.side-mini) .side .nav .ngrp-list{flex:1 1 0;min-height:0;container-type:size;overflow-y:auto;display:flex;flex-direction:column;justify-content:space-evenly;gap:0}
-  .adm .app.side-fill:not(.side-mini) .side .nav .ngrp-list>a{flex:none;font-size:clamp(13px,calc(100cqh / var(--nav-n,16) * .4),24px);padding-block:clamp(3px,calc(100cqh / var(--nav-n,16) * .1),14px)}
-  .adm .app.side-fill:not(.side-mini) .side .nav .ngrp-list>a>span:not(.cnt):not(.sr-only){font-size:inherit;padding:0;line-height:1.25}
+  .adm .app.side-fill:not(.side-mini) .side .nav .ngrp-list>a{flex:none;font-size:max(12px,min(clamp(13px,calc(100cqh / var(--nav-n,16) * .36),22px),calc((100cqw - 62px - var(--b,0) * 34px) / (var(--len,14) * .52))));padding-block:clamp(3px,calc(100cqh / var(--nav-n,16) * .1),14px)}
+  .adm .app.side-fill:not(.side-mini) .side .nav .ngrp-list>a>span:not(.cnt):not(.sr-only){font-size:inherit;padding:0;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
   .adm .app.side-fill:not(.side-mini) .side .nav .ngrp-list>a svg,.adm .app.side-fill:not(.side-mini) .side .nav .ngrp-list>a .nav-badge{width:1.15em;height:1.15em}
 }
 .adm .side-fill-btn{position:static;left:auto;bottom:auto}
