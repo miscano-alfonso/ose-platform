@@ -20,7 +20,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
   if (f && !sp.out) redirect(f.kind === "parent" ? (sp.next === "cart" ? "/cart" : taster ?? "/parent") : "/student");
   return (<>
     <section className="s-phead"><div className="wrap"><h1>{txt.account_title}</h1></div></section>
-    <section className="s-sec"><div className="wrap">
+    <section className="s-sec acct-sec"><div className="wrap">
       {sp.code && pending ? <form className="login" action={redeemCodeAction}>
         <h2 style={{ marginTop: 0 }}>Check your email</h2>
         <p>If {masked(pending)} is on our records, we’ve {sp.again ? "sent a new" : "sent a"} 6-digit code. It works for 10 minutes. It can take a minute to arrive; check your spam folder too.</p>

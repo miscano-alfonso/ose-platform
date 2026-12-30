@@ -1453,3 +1453,6 @@ html[data-theme=dark] .bh-dash-shot .l{display:none}html[data-theme=dark] .bh-da
 
 /* 30 Dec: My Account's email box says "Email" inside it (no label above) */
 .bt .login input::placeholder{color:var(--b-muted);opacity:1}
+/* 30 Dec: the sign-in box sits in the middle of the space between the heading and the footer */
+.bt main:has(>.acct-sec){display:flex;flex-direction:column}
+.bt .acct-sec{flex:1 0 auto;display:grid;align-content:center;padding:56px 0}
