@@ -1,16 +1,112 @@
 import Link from "next/link";
-import { siteText, getFaqs, DEFAULTS, listCoursePages } from "@/lib/site-content";
+import { siteText, getFaqs, listCoursePages } from "@/lib/site-content";
+import { DirtyForm } from "./DirtyForm";
 import { saveSiteTextAction, saveFaqAction, deleteFaqAction, saveBrandAction, resetBrandAction } from "../../actions";
 import { brandSrc } from "@/lib/brand";
 
-export default async function Website({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
+type Fld = { k: string; label: string; hint?: string; rows?: number; max: number; url?: boolean };
+type Sec = { name: string; fields?: Fld[]; note?: React.ReactNode };
+type Pg = { id: string; name: string; group: "Pages" | "Lists"; url: string; sub?: string; count?: number; sections?: Sec[] };
+
+// 30 Dec (Alfonso chose option A): pick a page on the left, edit it on the right; logo and icon at the bottom.
+export default async function Website({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string; p?: string }> }) {
   const sp = await searchParams;
   const [txt, faqs, pages, brand] = await Promise.all([siteText(), getFaqs(true), listCoursePages(), brandSrc()]);
+  const PAGES: Pg[] = [
+    { id: "home", name: "Homepage", group: "Pages", url: "/", sections: [
+      { name: "Top of the page", fields: [
+        { k: "home_eyebrow", label: "Small heading", max: 120 },
+        { k: "home_title", label: "Main heading", hint: "each line is a line on the homepage", rows: 3, max: 160 },
+        { k: "home_lead", label: "Introduction", rows: 4, max: 800 }] },
+      { name: "Yellow ticker", fields: [{ k: "ticker", label: "Messages", hint: "one per line", rows: 4, max: 600 }] },
+      { name: txt.head_title || "Meet the Principal", fields: [
+        { k: "head_title", label: "Heading", max: 80 },
+        { k: "head_text", label: "Text", hint: "each line is a paragraph", rows: 7, max: 1000 }] },
+      { name: "Facebook reviews", fields: [
+        { k: "reviews_url", label: "Facebook reviews link", max: 300, url: true },
+        { k: "reviews_widget", label: "Elfsight widget ID", max: 60 }],
+        note: <>The star rating, the number of reviews and the reviews themselves come from Facebook through the Elfsight widget, so they update on their own when a family leaves a review. There’s nothing to type in for them.</> }] },
+    { id: "account", name: "My Account (sign in)", group: "Pages", url: "/account", sections: [
+      { name: "Top of the page", fields: [{ k: "account_title", label: "Page title", max: 60 }] },
+      { name: "Sign-in box", fields: [
+        { k: "account_intro", label: "Text above the email box", rows: 3, max: 400 },
+        { k: "account_button", label: "Button", max: 60 },
+        { k: "account_note", label: "Note under the button", rows: 2, max: 300 }],
+        note: <>The note always ends with “New here? Register your family. Questions? Contact us.”, linked to those pages. The size of this text is in <Link href="/admin/styles">Page styles</Link> → “Sign-in and form text”.</> }] },
+    { id: "teachers", name: "Teachers", group: "Pages", url: "/teachers", sections: [
+      { name: "Introduction", fields: [{ k: "teachers_intro", label: "Introduction", max: 300 }] },
+      { name: "Teach with us", fields: [
+        { k: "teach_title", label: "Heading (under the teachers)", max: 120 },
+        { k: "teach_text", label: "Text", rows: 3, max: 600 },
+        { k: "teach_button", label: "Button (goes to Jobs)", max: 60 }] }] },
+    { id: "about", name: "About", group: "Pages", url: "/about", sections: [
+      { name: "About us", fields: [
+        { k: "about_title", label: "Heading", max: 80 },
+        { k: "about_text", label: "Text", hint: "each line is a paragraph", rows: 12, max: 4000 }] }] },
+    { id: "ppm", name: "Past Paper Marking", group: "Lists", url: "/other-services/past-paper-marking", sub: "In Workshops" },
+    { id: "faqs", name: "FAQs", group: "Lists", url: "/faq", count: faqs.length },
+    { id: "courses", name: "Course pages", group: "Lists", url: "/courses", count: pages.length },
+  ];
+  for (const x of PAGES) if (x.sections && !x.sub) x.sub = `${x.sections.length} section${x.sections.length === 1 ? "" : "s"}`;
+  const page = PAGES.find((x) => x.id === sp.p) ?? PAGES[0];
+
   return <>
-    <div className="top"><div><h1>Website</h1><div className="sub">Change the text on the website. Saved changes show straight away.</div></div><span className="grow" /><a className="abtn sm" href="/" target="_blank" rel="noreferrer">View the website</a></div>
+    <div className="top"><div><h1>Website</h1><div className="sub">Pick a page, edit it on the right. Saved changes show straight away.</div></div><span className="grow" />
+      <a className="abtn sm" href="#brand">Logo &amp; icon ↓</a>
+      <a className="abtn sm" href="/" target="_blank" rel="noreferrer">View the website ↗</a></div>
     {sp.ok && <p className="note msg">{sp.ok}</p>}
     {sp.err && <p className="note msg err">{sp.err}</p>}
-    <section className="card" id="brand"><h2>Logo and browser icon</h2>
+
+    <div className="we-grid">
+      <nav className="card we-pages" aria-label="Website pages">
+        {(["Pages", "Lists"] as const).map((g) => <div key={g} className="we-grp">
+          <div className="we-gname">{g}</div>
+          {PAGES.filter((x) => x.group === g).map((x) =>
+            // plain links (not client navigation), so the browser warns about unsaved changes
+            <a key={x.id} href={`/admin/website?p=${x.id}`} className="we-pg" aria-current={x.id === page.id ? "page" : undefined}>
+              <span className="we-pn">{x.name}{x.sub && <small>{x.sub}</small>}</span>
+              {x.count !== undefined && <span className="cnt">{x.count}</span>}
+            </a>)}
+        </div>)}
+      </nav>
+
+      <div className="card we-edit">
+        <div className="we-head"><div><h2>{page.name}</h2><span className="muted">ohsoed.co.uk{page.url}</span></div><span className="grow" />
+          <a className="abtn sm" href={page.url} target="_blank" rel="noreferrer">View this page ↗</a></div>
+
+        {page.sections && <DirtyForm action={saveSiteTextAction} hidden={{ p: page.id }}>
+          {page.sections.map((s) => <section key={s.name} className="we-sec">
+            <h3 className="we-sub">{s.name}</h3>
+            {s.fields?.map((f) => <label key={f.k} className="fld">
+              <span>{f.label}{f.hint && <span className="muted"> ({f.hint})</span>}</span>
+              {f.rows ? <textarea name={f.k} rows={f.rows} maxLength={f.max} defaultValue={txt[f.k] ?? ""} />
+                : <input name={f.k} type={f.url ? "url" : "text"} maxLength={f.max} defaultValue={txt[f.k] ?? ""} />}
+            </label>)}
+            {s.note && <p className="note we-note">{s.note}</p>}
+          </section>)}
+        </DirtyForm>}
+
+        {page.id === "ppm" && <section className="we-sec"><h3 className="we-sub">Past Paper Marking</h3>
+          <p>Subjects, the teacher for each and the Pay now link are kept with the workshops.</p>
+          <p><Link className="abtn" href="/admin/workshops?tab=papers#settings">Open Workshops › Past paper marking →</Link></p></section>}
+
+        {page.id === "courses" && <section className="we-sec"><h3 className="we-sub">Course pages</h3>
+          <p>Each course has its own page with its introduction, topics, exam board and sample lesson.</p>
+          <p><Link className="abtn" href="/admin/website/courses">Open Course pages ({pages.length}) →</Link></p></section>}
+
+        {page.id === "faqs" && <>
+          <section className="we-sec"><h3 className="we-sub">Questions</h3>
+            <p className="note" style={{ marginTop: 0 }}>Open a question to edit it. Lines starting with “- ” show as bullet points. Lower numbers come first.</p>
+            {faqs.map((f) => <details className="we-faq" key={f.id}><summary>{f.question}{!f.published && <> <span className="pill mute">Hidden</span></>}<span className="we-ed">Edit ›</span></summary>
+              <FaqForm id={f.id} q={f.question} a={f.answer} sort={f.sort_order} published={f.published} />
+              <form action={deleteFaqAction} style={{ marginTop: 8 }}><input type="hidden" name="id" value={f.id} /><button className="abtn sm" type="submit">Delete this question</button></form></details>)}
+          </section>
+          <section className="we-sec"><h3 className="we-sub">Add a question</h3><FaqForm id="" q="" a="" sort={(faqs.at(-1)?.sort_order ?? 0) + 10} published /></section>
+        </>}
+      </div>
+    </div>
+
+    <section className="card" id="brand" style={{ marginTop: 22 }}><h2>Logo and browser icon</h2>
       <div className="brand-grid">
         <div className="brand-box">
           <div className="brand-prev"><img src={brand.logo} alt="Current logo" /></div>
@@ -39,42 +135,6 @@ export default async function Website({ searchParams }: { searchParams: Promise<
         </div>
       </div>
     </section>
-    <form action={saveSiteTextAction} className="card" style={{ display: "grid", gap: 12 }}>
-      <h2>Homepage</h2>
-      <label className="fld">Small heading<input name="home_eyebrow" maxLength={120} defaultValue={txt.home_eyebrow} style={{ maxWidth: 560 }} /></label>
-      <label className="fld">Main heading <span className="muted">(each line here is a line on the homepage)</span><textarea name="home_title" rows={3} maxLength={160} defaultValue={txt.home_title} style={{ maxWidth: 560 }} /></label>
-      <label className="fld">Introduction<textarea name="home_lead" rows={4} maxLength={800} defaultValue={txt.home_lead} className="mini" style={{ width: "100%" }} /></label>
-      <label className="fld">Yellow ticker (one message per line)<textarea name="ticker" rows={4} maxLength={600} defaultValue={txt.ticker} className="mini" style={{ width: "100%", maxWidth: 560 }} /></label>
-      <h2 style={{ marginTop: 8 }}>Teachers page</h2>
-      <label className="fld">Introduction<input name="teachers_intro" maxLength={300} defaultValue={txt.teachers_intro} style={{ maxWidth: 720 }} /></label>
-      <label className="fld">“Teach with us” heading (under the teachers)<input name="teach_title" maxLength={120} defaultValue={txt.teach_title} style={{ maxWidth: 520 }} /></label>
-      <label className="fld">“Teach with us” text<textarea name="teach_text" rows={3} maxLength={600} defaultValue={txt.teach_text} className="mini" style={{ width: "100%", maxWidth: 720 }} /></label>
-      <label className="fld">“Teach with us” button (goes to Jobs)<input name="teach_button" maxLength={60} defaultValue={txt.teach_button} style={{ maxWidth: 360 }} /></label>
-      <h2 style={{ marginTop: 8 }}>Past paper marking</h2>
-      <p className="cs">Subjects, the teacher for each and the Pay now link are now in <a href="/admin/workshops?tab=papers#settings">Main → Workshops → Past paper marking</a>.</p>
-      <h2 style={{ marginTop: 8 }}>Homepage: Meet the Headteacher</h2>
-      <label className="fld">Heading<input name="head_title" maxLength={80} defaultValue={txt.head_title} style={{ maxWidth: 420 }} /></label>
-      <label className="fld">Text (each line is a paragraph)<textarea name="head_text" rows={6} maxLength={1000} defaultValue={txt.head_text} className="mini" style={{ width: "100%" }} /></label>
-      <h2 style={{ marginTop: 8 }}>About page</h2>
-      <label className="fld">Heading<input name="about_title" maxLength={80} defaultValue={txt.about_title} style={{ maxWidth: 420 }} /></label>
-      <label className="fld">Text (each line is a paragraph)<textarea name="about_text" rows={10} maxLength={4000} defaultValue={txt.about_text} className="mini" style={{ width: "100%" }} /></label>
-      <h2 style={{ marginTop: 8 }}>Homepage: Facebook reviews</h2>
-      <div className="eform"><input type="hidden" name="reviews_rating" value={txt.reviews_rating} /><input type="hidden" name="reviews_count" value={txt.reviews_count} />
-        <label className="fld">Facebook reviews link<input name="reviews_url" type="url" maxLength={300} defaultValue={txt.reviews_url} style={{ width: 360 }} /></label>
-        <label className="fld">Elfsight widget ID<input name="reviews_widget" maxLength={60} defaultValue={txt.reviews_widget} style={{ width: 330 }} /></label></div>
-      <p className="note" style={{ margin: 0 }}>The rating, stars and reviews come from the Elfsight widget. Its own title is hidden, and its button opens the reviews link above.</p>
-      <div><button className="abtn pri" type="submit">Save</button> <span className="muted" style={{ fontSize: 14 }}>Clear a box to go back to the original text.</span></div>
-      <input type="hidden" name="keys" value={Object.keys(DEFAULTS).join(",")} />
-    </form>
-
-    <section className="card"><h2>Course pages ({pages.length})</h2><p className="cs" style={{ margin: 0 }}>Each course’s introduction, topics, exam board and sample lesson now have their own page in the menu: <Link href="/admin/website/courses">Course pages</Link>.</p></section>
-
-    <h2 style={{ font: "600 20px Jost", margin: "22px 0 10px" }}>FAQs ({faqs.length})</h2>
-    <p className="note" style={{ marginTop: -4 }}>Lines starting with “- ” show as bullet points. Lower numbers come first.</p>
-    {faqs.map((f) => <details className="card" key={f.id} style={{ padding: "10px 16px" }}><summary style={{ cursor: "pointer", fontWeight: 600 }}>{f.question}{!f.published && <> <span className="pill mute">Hidden</span></>}</summary>
-      <FaqForm id={f.id} q={f.question} a={f.answer} sort={f.sort_order} published={f.published} />
-      <form action={deleteFaqAction} style={{ marginTop: 8 }}><input type="hidden" name="id" value={f.id} /><button className="abtn sm" type="submit">Delete this question</button></form></details>)}
-    <section className="card"><h2>Add a question</h2><FaqForm id="" q="" a="" sort={(faqs.at(-1)?.sort_order ?? 0) + 10} published /></section>
   </>;
 }
 function FaqForm({ id, q, a, sort, published }: { id: string; q: string; a: string; sort: number; published: boolean }) {

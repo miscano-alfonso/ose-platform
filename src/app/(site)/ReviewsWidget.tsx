@@ -14,6 +14,7 @@ export function ReviewsWidget({ widget, url, rating, count }: { widget: string; 
   const box = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(false);
   const [gaveUp, setGaveUp] = useState(!widget);
+  const [live, setLive] = useState<{ rating?: string; count?: string }>({});   // 30 Dec: the rating and count as Facebook has them, read from the widget
 
   useEffect(() => {
     const el = box.current;
@@ -31,6 +32,9 @@ export function ReviewsWidget({ widget, url, rating, count }: { widget: string; 
       }).filter((r) => r.name && r.text.length > 20);
       if (items.length >= 2) setRevs((old) => old.length >= items.length ? old : items);
       const all = leaves(el);
+      const rv = all.find((n) => /RatingValue__Container/.test(String(n.className)))?.textContent?.trim().match(/^\d(\.\d)?$/)?.[0];
+      const rc = all.find((n) => /HeaderRating__ReviewsCount/.test(String(n.className)))?.textContent?.replace(/\D/g, "");
+      if (rv || rc) setLive((o) => (o.rating === rv && o.count === rc) ? o : { rating: rv || o.rating, count: rc || o.count });
       if (all.length > 5) setShown(true);
       for (const n of all) {
         const t = (n.textContent || "").trim();
@@ -62,7 +66,7 @@ export function ReviewsWidget({ widget, url, rating, count }: { widget: string; 
     <figcaption><b>{r.name}</b><span>{r.date} · Facebook</span></figcaption></figure>);
   return <>
     {revs.length > 0 && <div className="rv-own">
-      <div className="rv-head"><span className="rv-score"><b>{rating ?? "4.8"}</b><span className="rv-stars" aria-hidden="true">★★★★★</span><span>{count ? `${count} reviews` : "Reviews"} on Facebook</span></span>
+      <div className="rv-head"><span className="rv-score"><b>{live.rating ?? rating ?? "4.8"}</b><span className="rv-stars" aria-hidden="true">★★★★★</span><span>{(live.count ?? count) ? `${live.count ?? count} reviews` : "Reviews"} on Facebook</span></span>
         <a className="btn btn-line sm" href={url} target="_blank" rel="noopener noreferrer">Read them all</a></div>
       <div className="rv-marquee" aria-label="Reviews from families" tabIndex={0}><div className="rv-track" style={{ ["--n" as string]: revs.length }}>{row}<div className="rv-dup" aria-hidden="true">{row}</div></div></div>
     </div>}

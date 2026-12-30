@@ -1036,19 +1036,20 @@ export async function saveSiteTextAction(f: FormData): Promise<void> {
   const vals: Record<string, string> = {};   // 26 Nov: only the boxes on the form (past paper marking moved to Workshops)
   for (const k of Object.keys(DEFAULTS)) if (f.has(k)) vals[k] = String(f.get(k) ?? "").replace(/\r\n/g, "\n").slice(0, k === "about_text" ? 4000 : 1000);
   await saveSiteText(me.id, vals);
-  revalidatePath("/", "layout"); redirect(`/admin/website?ok=${encodeURIComponent("Saved. The website shows the new text now.")}`);
+  const p = str(f, "p", 20).replace(/[^a-z]/g, "");   // 30 Dec: back to the page being edited (Website editor, option A)
+  revalidatePath("/", "layout"); redirect(`/admin/website?${p ? `p=${p}&` : ""}ok=${encodeURIComponent("Saved. The website shows the new text now.")}`);
 }
 export async function saveFaqAction(f: FormData): Promise<void> {
   const me = await requireStaff();
   const id = str(f, "id", 40) || null, question = str(f, "question", 300), answer = String(f.get("answer") ?? "").replace(/\r\n/g, "\n").trim().slice(0, 5000);
-  if (!question || !answer) redirect("/admin/website");
+  if (!question || !answer) redirect("/admin/website?p=faqs");
   await saveFaq(me.id, id, { question, answer, sort: parseInt(str(f, "sort", 6), 10) || 0, published: f.get("published") === "on" });
-  revalidatePath("/faq"); revalidatePath("/admin/website"); redirect(`/admin/website?ok=${encodeURIComponent(id ? "Question saved." : "Question added.")}`);
+  revalidatePath("/faq"); revalidatePath("/admin/website"); redirect(`/admin/website?p=faqs&ok=${encodeURIComponent(id ? "Question saved." : "Question added.")}`);
 }
 export async function deleteFaqAction(f: FormData): Promise<void> {
   const me = await requireStaff();
   await deleteFaq(me.id, str(f, "id", 40));
-  revalidatePath("/faq"); revalidatePath("/admin/website"); redirect(`/admin/website?ok=${encodeURIComponent("Question deleted.")}`);
+  revalidatePath("/faq"); revalidatePath("/admin/website"); redirect(`/admin/website?p=faqs&ok=${encodeURIComponent("Question deleted.")}`);
 }
 
 export async function saveCoursePageAction(f: FormData): Promise<void> {

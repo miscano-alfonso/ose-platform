@@ -19,8 +19,12 @@ export const DEFAULTS: Record<string, string> = {
   head_text: "I’m Leanne, Principal and English Teacher. OH-SO ED was born from the success of OH-SO ENGLISH, which I started in 2021 after leaving the mainstream classroom for good. We are now a fast-growing team, offering a number of secondary subjects to the home-educating community.\nOur OH-SO ED team are all outstanding ex-secondary practitioners who have worked for many years in secondary education within their specialisms. We’re all committed to delivering a curriculum that is more diverse, more inspirational and ultimately more fulfilling than the one delivered in the mainstream secondary classroom.",
   about_title: "About Us",
   about_text: "Hi everyone and welcome to OH-SO ED!\nI’m Leanne, Principal and English Teacher.\nOH-SO ED was born from the success of OH-SO ENGLISH, which I started in 2021 after leaving the mainstream classroom for good. We are now a fast-growing team, offering a number of secondary subjects to the home-educating community.\nOur OH-SO ED team are all outstanding ex-secondary practitioners who have worked for many years in secondary education within their specialisms. We’re all committed to delivering a curriculum that is more diverse, more inspirational and ultimately more fulfilling than the one delivered in the mainstream secondary classroom.\nWe offer Key Stage 3, pre-GCSE and GCSE courses in a range of secondary subjects, including the core subjects English, Science and Maths, and wider choices like History, Geography, Business, Media and more. Students who study with us all the way to GCSE are ready to progress to further education in line with college or workplace expectations.\nWe’d love you to join us for a free taster lesson. It’s a great way to sample our teaching, learn more about what we do and see if we’re the right fit for your child. Use the contact page to ask for a taster and we’ll get back to you with days and times. If you have any questions in the meantime, feel free to contact us.\nWe hope to meet you soon!",
-  reviews_rating: "4.8",
+  reviews_rating: "4.8",   // only shown if the Elfsight widget can't say (30 Dec: the live figures come from Facebook through the widget)
   reviews_count: "17",
+  account_title: "My Account",   // 30 Dec: the My Account (sign in) page
+  account_intro: "Parents: your children’s lessons, attendance, reports and payments. Students: your classes, chat and rewards.",
+  account_button: "Email me a sign-in code",
+  account_note: "Parents: use the email you booked with. Students: use your own Google account.",
   reviews_url: "https://www.facebook.com/ohsoedonline/reviews",
   reviews_widget: "05669bd0-25f2-40a8-a78f-2dedcfc3dd82",
 };

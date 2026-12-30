@@ -122,7 +122,7 @@ function NotInPlan({ plan }: { plan: string }) {
 function GettingStarted({ name }: { name: string }) {
   const steps: [string, string, string][] = [
     ["/admin/school", "Your school", "Check the name and pick your colours."],
-    ["/admin/website", "Your logo", "Upload your logo and browser icon."],
+    ["/admin/website#brand", "Your logo", "Upload your logo and browser icon."],
     ["/admin/school#live", "Live lessons", "Choose Google Meet, Zoom, Teams or any video tool, and connect Zoom if you use it."],
     ["/admin/term-dates", "Term dates", "UK term dates are in already. Change them to yours."],
     ["/admin/prices", "Prices", "Set your price per lesson for each level."],
