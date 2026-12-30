@@ -2566,7 +2566,7 @@ html:has(.adm[data-theme=dark]),html:has(.adm[data-theme=dark]) body{background:
 .adm .we-sec .fld textarea{resize:vertical}
 .adm .we-note{margin:0}
 .adm .we-bar{position:sticky;bottom:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:10px -20px 0;padding:12px 20px;background:var(--panel);border-top:1px solid var(--line);border-radius:0 0 14px 14px;z-index:2}
-.adm .we-dirty{font-size:14.5px;color:var(--muted)}
+.adm .we-dirty{font-size:14.5px;color:var(--muted);margin-left:6px;padding-right:130px}
 .adm .we-bar.on .we-dirty{color:var(--ink);font-weight:600}
 .adm .we-bar.on .we-dirty .dot{color:var(--warn)}
 .adm .we-faq{border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:var(--panel)}
@@ -2583,3 +2583,4 @@ html:has(.adm[data-theme=dark]),html:has(.adm[data-theme=dark]) body{background:
   .adm .we-pg{border:1px solid var(--line);padding:6px 10px}
   .adm .we-pn small{display:none}
 }
+.adm .we-bar .abtn:disabled{opacity:.45;cursor:default}

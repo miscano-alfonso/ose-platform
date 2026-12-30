@@ -28,10 +28,10 @@ export function DirtyForm({ action, children, hidden }: { action: (f: FormData) 
     {hidden && Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
     {children}
     <div className={`we-bar${dirty ? " on" : ""}`}>
-      <span className="we-dirty" aria-live="polite">{dirty ? <><span className="dot" aria-hidden="true">●</span> {dirty} unsaved change{dirty === 1 ? "" : "s"}</> : "No changes yet. Clear a box to go back to the original text."}</span>
-      <span className="grow" />
-      <button className="abtn" type="button" disabled={!dirty} onClick={() => { form.current?.reset(); setDirty(0); }}>Discard</button>
+      {/* buttons on the left, so the Assistant button (bottom right) never covers Save */}
       <button className="abtn pri" type="submit" disabled={!dirty || saving}>{saving ? "Saving…" : "Save"}</button>
+      <button className="abtn" type="button" disabled={!dirty} onClick={() => { form.current?.reset(); setDirty(0); }}>Discard</button>
+      <span className="we-dirty" aria-live="polite">{dirty ? <><span className="dot" aria-hidden="true">●</span> {dirty} unsaved change{dirty === 1 ? "" : "s"}</> : "No changes yet. Clear a box to go back to the original text."}</span>
     </div>
   </form>;
 }
