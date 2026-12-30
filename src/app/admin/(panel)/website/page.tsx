@@ -29,7 +29,7 @@ export default async function Website({ searchParams }: { searchParams: Promise<
     { id: "account", name: "My Account (sign in)", group: "Pages", url: "/account", sections: [
       { name: "Top of the page", fields: [{ k: "account_title", label: "Page title", max: 60 }] },
       { name: "Sign-in box", fields: [
-        { k: "account_intro", label: "Text above the email box", rows: 3, max: 400 },
+        { k: "account_intro", label: "Text above the email box", hint: "one line each; “Parents: …” shows Parents in yellow, with the words on the line under it", rows: 3, max: 400 },
         { k: "account_button", label: "Button", max: 60 },
         { k: "account_note", label: "Note under the button", rows: 2, max: 300 }],
         note: <>The note always ends with “New here? Register your family. Questions? Contact us.”, linked to those pages. The size of this text is in <Link href="/admin/styles">Page styles</Link> → “Sign-in and form text”.</> }] },

@@ -22,7 +22,7 @@ export const DEFAULTS: Record<string, string> = {
   reviews_rating: "4.8",   // only shown if the Elfsight widget can't say (30 Dec: the live figures come from Facebook through the widget)
   reviews_count: "17",
   account_title: "My Account",   // 30 Dec: the My Account (sign in) page
-  account_intro: "Parents: your children’s lessons, attendance, reports and payments. Students: your classes, chat and rewards.",
+  account_intro: "Parents: Your children’s lessons, attendance, reports and payments.\nStudents: Your classes, assignments and chats.",   // 30 Dec: one line each; the word before the colon shows in yellow above it
   account_button: "Email me a sign-in code",
   account_note: "Parents: use the email you booked with. Students: use your own Google account.",
   reviews_url: "https://www.facebook.com/ohsoedonline/reviews",

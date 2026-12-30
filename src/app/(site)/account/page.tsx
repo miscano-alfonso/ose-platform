@@ -38,7 +38,10 @@ export default async function Account({ searchParams }: { searchParams: Promise<
         {join?.startsWith("/student/quiz/") ? <div className="note" style={{ marginBottom: 12 }}><b>Sign in to do your quiz.</b> Use your own email address (the Google account we have for you), not a parent’s. We’ll email you a code; once you’re signed in, you’ll go straight to the quiz.</div> : join && <div className="note" style={{ marginBottom: 12 }}><b>Sign in to join your lesson.</b> Use your own email address (the Google account we have for you), not a parent’s. We’ll email you a code; once you’re signed in, the Join button takes you straight in for 30 days. Staff: open lessons from your register.</div>}
         {sp.next && <input type="hidden" name="next" value={join ?? taster ?? sp.next.slice(0, 20)} />}
         {/* 30 Dec (Alfonso): what the account is for, just above the email box (was under the page heading) */}
-        {txt.account_intro && <p className="login-intro">{txt.account_intro}</p>}
+        {txt.account_intro.trim() && <div className="login-intro">{txt.account_intro.split("\n").map((l) => l.trim()).filter(Boolean).map((l, i) => {
+          const m = l.match(/^([^:]{1,30}):\s*(.+)$/);   // "Parents: Your children’s…" → Parents in yellow, the words on the line under it
+          return <p key={i}>{m ? <><b className="login-who">{m[1]}</b>{m[2]}</> : l}</p>;
+        })}</div>}
         <label>Email<input type="email" name="email" autoComplete="email" required /></label>
         <button className="btn btn-brand" type="submit">{txt.account_button}</button>
         <p className="note">{txt.account_note} New here? <Link href="/register">Register your family</Link>. Questions? <Link href="/contact">Contact us</Link>.</p>
