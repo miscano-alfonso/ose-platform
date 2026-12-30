@@ -9,7 +9,7 @@ export function StaffLinkButton({ id, name, email }: { id: string; name: string;
   const [copied, setCopied] = useState(false);
   return <div className="sl-wrap">
     <div className="sl-form">
-      {email && <form action={emAct}><input type="hidden" name="email" value={email} /><button className="abtn sm" type="submit" disabled={emPending}>{emPending ? "Sending…" : "Email sign-in link"}</button></form>}
+      {email && <form action={emAct}><input type="hidden" name="email" value={email} /><button className="abtn sm" type="submit" disabled={emPending}>{emPending ? "Sending…" : "Email sign-in code"}</button></form>}
       {!st.url && <form action={act}><input type="hidden" name="id" value={id} /><button className="abtn sm" type="submit" disabled={pending} title={`Make a sign-in link for ${name} to send another way`}>{pending ? "Making…" : "Copy sign-in link"}</button></form>}
     </div>
     {em.ok && <span className="sl-st">{em.ok}</span>}{em.error && <span className="sl-st bad-t">{em.error}</span>}

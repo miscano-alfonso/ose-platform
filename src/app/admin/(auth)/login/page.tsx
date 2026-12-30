@@ -31,15 +31,17 @@ export default async function AdminLogin({ searchParams }: { searchParams: Promi
   return <>
     <SchoolNote />
     <h1>Staff sign in</h1>
-    {sp.code && pending ? <>
-      <p className="ok" role="status"><b>Check your email.</b> If {masked(pending)} is a {school} teacher’s address, we’ve {sp.again ? "sent a new" : "sent a"} 6-digit code. It works for 10 minutes.</p>
+    {sp.code ? <>
+      {pending ? <p className="ok" role="status"><b>Check your email.</b> If {masked(pending)} is a {school} teacher’s address, we’ve {sp.again ? "sent a new" : "sent a"} 6-digit code. It works for 10 minutes.</p>
+        : <p>Type your email address and the 6-digit code from your sign-in email.</p>}
       {sp.err && <p className="err" role="alert">{sp.err}</p>}
       <form action={staffRedeemCodeAction} style={{ display: "grid", gap: 14 }}>
-        <label>Sign-in code<input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 \-]{6,8}" maxLength={8} required autoFocus placeholder="123 456" style={{ letterSpacing: ".2em", fontSize: 22 }} /></label>
+        {!pending && <label>Email<input type="email" name="email" autoComplete="username" required /></label>}
+        <label>Sign-in code<input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 \-]{6,8}" maxLength={8} required autoFocus={!!pending} placeholder="123 456" style={{ letterSpacing: ".2em", fontSize: 22 }} /></label>
         <label style={{ display: "flex", gap: 10, alignItems: "center", fontWeight: 500 }}><input type="checkbox" name="keep" value="1" defaultChecked style={{ width: 18, height: 18, margin: 0 }} /> Keep me signed in on this device for 30 days</label>
         <button type="submit">Sign in</button>
         <p className="muted" style={{ margin: 0, fontSize: 14 }}>Using a shared computer? Untick the box, and you’ll be signed out when the browser closes.</p>
-        <p style={{ margin: 0 }}><button type="submit" formAction={staffResendCodeAction} formNoValidate style={{ background: "none", border: 0, padding: 0, color: "inherit", textDecoration: "underline", cursor: "pointer", font: "inherit" }}>Send a new code</button> · <Link href="/admin/login">Use a different email</Link></p>
+        <p style={{ margin: 0 }}>{pending && <><button type="submit" formAction={staffResendCodeAction} formNoValidate style={{ background: "none", border: 0, padding: 0, color: "inherit", textDecoration: "underline", cursor: "pointer", font: "inherit" }}>Send a new code</button> · </>}<Link href="/admin/login">{pending ? "Use a different email" : "Get a new code"}</Link></p>
       </form>
     </> : sp.sent ? <>
       <p className="ok" role="status"><b>Check your email.</b> If that’s a {school} teacher’s address, we’ve sent a sign-in link. It works once, for the next 30 minutes.</p>
@@ -52,6 +54,7 @@ export default async function AdminLogin({ searchParams }: { searchParams: Promi
         <label>Email<input type="email" name="email" autoComplete="username" required autoFocus /></label>
         <button type="submit">Email me a sign-in code</button>
       </form>
+      <p style={{ margin: 0 }}><Link href="/admin/login?code=1">I already have a code</Link></p>
     </>}
     <p style={{ marginTop: 4 }}>Office staff: <Link href="/admin/login?pw=1">sign in with your password</Link></p>
   </>;

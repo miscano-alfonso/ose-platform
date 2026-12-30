@@ -15,7 +15,7 @@ export function AddPerson({ teachers }: { teachers: { id: string; name: string; 
         <label className="fld">Full name<input name="name" required maxLength={80} /></label>
         <label className="fld">Email<input name="email" type="email" required maxLength={120} /></label>
         <button className="abtn pri" type="submit">Add teacher</button></form>
-      <p className="cs" style={{ margin: 0 }}>Then fill in their website profile and photo. They sign in with a link: press <b>Email sign-in link</b> beside their name (or <b>Copy sign-in link</b> to send it yourself).</p></>
+      <p className="cs" style={{ margin: 0 }}>Then fill in their website profile and photo. They sign in with a code: press <b>Email sign-in code</b> beside their name (or <b>Copy sign-in link</b> to send them a link yourself).</p></>
     : <>
       <InviteForm teachers={teachers} adminOnly />
       <p className="cs" style={{ margin: 0 }}>Admins see and change everything and sign in with a password; the invitation link lets them set it. If they also teach, choose their teacher profile and it joins their admin account (they get the Admin | Teacher switch).</p></>}

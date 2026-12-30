@@ -43,18 +43,19 @@ export async function signInAction(_: unknown, f: FormData): Promise<{ error?: s
 /** 27 Nov: Staff & teachers → "Email sign-in link": sends the teacher the same one-time link as the sign-in page. */
 export async function emailStaffLinkAction(_: unknown, f: FormData): Promise<{ ok?: string; error?: string }> {
   await requireStaff();
-  const { sendStaffLink } = await import("@/lib/auth");
   const email = str(f, "email").toLowerCase();
   if (!EMAIL.test(email) || /\.example$/.test(email)) return { error: "Add their real email address on their profile first." };
   const h = await headers();
   const host = h.get("x-forwarded-host") || h.get("host") || "dev.ohsoed.co.uk";
   const base = (process.env.SITE_URL && host === new URL(process.env.SITE_URL).host ? process.env.SITE_URL : `${h.get("x-forwarded-proto") || "https"}://${host}`).replace(/\/$/, "");
-  const err = await sendStaffLink(email, base);
+  // 30 Dec (Alfonso): the office's button sends a sign-in code too (it lasts an hour)
+  const { sendStaffCode } = await import("@/lib/auth");
+  const err = await sendStaffCode(email, base, { office: true });
   if (err) return { error: err };
   const [m] = await withSchool((q) => q<{ ok: boolean; held: boolean; error: string | null }>(`select coalesce((detail->>'ok')::boolean, false) as ok, coalesce((detail->>'held')::boolean, false) as held, detail->>'error' as error
     from audit_log where action = 'staff_link_email' and lower(detail->>'email') = $1 order by created_at desc limit 1`, [email]));
   revalidatePath("/admin/teachers");
-  return m?.held ? { error: "Held by test mode (switch on Beta in Test mode), so use Copy sign-in link instead." } : m && !m.ok ? { error: `It didn’t send: ${m.error ?? "unknown error"}. Use Copy sign-in link instead.` } : { ok: "Sign-in link emailed (works once, for 30 minutes)." };
+  return m?.held ? { error: "Held by test mode (switch on Beta in Test mode), so use Copy sign-in link instead." } : m && !m.ok ? { error: `It didn’t send: ${m.error ?? "unknown error"}. Use Copy sign-in link instead.` } : { ok: "Sign-in code emailed (works once, for an hour). They type it at Staff sign in." };
 }
 /** 27 Nov: Staff & access → "Sign-in link": a link the office can send a teacher another way (24 hours, works once). */
 export async function staffSignInLinkAction(_: unknown, f: FormData): Promise<{ url?: string; error?: string }> {
@@ -96,7 +97,7 @@ export async function staffResendCodeAction(): Promise<void> {
 }
 export async function staffRedeemCodeAction(f: FormData): Promise<void> {
   const { redeemStaffCode } = await import("@/lib/auth");
-  const err = await redeemStaffCode(str(f, "code", 20), f.get("keep") === "1");
+  const err = await redeemStaffCode(str(f, "code", 20), f.get("keep") === "1", str(f, "email", 200) || undefined);
   redirect(err ? `/admin/login?code=1&err=${encodeURIComponent(err)}` : "/admin");
 }
 /** 27 Nov: "Forgotten your password?": email a reset link (admins) or a sign-in link (teachers). */

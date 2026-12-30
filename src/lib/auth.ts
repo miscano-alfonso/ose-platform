@@ -114,12 +114,13 @@ export async function sendStaffLink(email: string, base: string): Promise<string
 
 /** 30 Dec (Alfonso): staff sign in → "Email me a sign-in code". A teacher gets a 6-digit code (once, 10 minutes); an admin
  *  gets the usual note to use their password (with a link to set a new one); anyone else gets nothing. Same answer every time. */
-export async function sendStaffCode(email: string, base: string): Promise<string | null> {
+/** opts.office: sent by the office from Staff & teachers: lasts an hour, says where to type it, and leaves the office's own browser alone. */
+export async function sendStaffCode(email: string, base: string, opts: { office?: boolean } = {}): Promise<string | null> {
   const C = await import("./sign-in-code");
   email = email.trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 200) return "Enter your email address.";
   const role = (await withSchool((q) => q<{ role: string }>(`select role::text from users where lower(email::text) = $1 and role in ('school_admin', 'teacher') and disabled_at is null limit 1`, [email])))[0]?.role;
-  if (role && role !== "teacher") { const err = await sendStaffLink(email, base); if (!err) await C.setPending("staff", email); return err; }
+  if (role && role !== "teacher") { const err = await sendStaffLink(email, base); if (!err && !opts.office) await C.setPending("staff", email); return err; }
   const { ip } = await clientInfo();
   const r = await withSchool(async (q) => {
     const [n] = await q<{ e: number; i: number }>(`select count(*) filter (where email = $1)::int as e, count(*) filter (where ip = $2)::int as i
@@ -131,25 +132,28 @@ export async function sendStaffCode(email: string, base: string): Promise<string
     const id = globalThis.crypto.randomUUID(), code = C.newCode();
     await q(`update sign_in_codes set used_at = now() where email = $1 and kind = 'staff' and used_at is null`, [email]);
     await q(`insert into sign_in_codes (id, school_id, email, kind, user_id, code_hash, expires_at) values ($1, current_school(), $2, 'staff', $3, $4, now() + make_interval(mins => $5))`,
-      [id, email, u.id, C.hashCode(id, code), C.CODE_MINUTES]);
+      [id, email, u.id, C.hashCode(id, code), opts.office ? 60 : C.CODE_MINUTES]);
     const school = (await q<{ name: string }>(`select name from schools where id = current_school()`))[0]?.name ?? "OH-SO ED";
     return { name: u.name, school, code };
   });
   if (r === "busy") return "Too many tries. Please wait 15 minutes and try again.";
-  await C.setPending("staff", email);
+  if (!opts.office) await C.setPending("staff", email);
   if (!r) return null;
   const first = (r.name || "").split(" ")[0] || "there";
+  const how = opts.office ? `Go to ${base}/admin/login?code=1, enter your email address and this code. It works once, for the next hour.` : `Type it on the sign-in page. It works once, for the next ${C.CODE_MINUTES} minutes.`;
   const { sendOne } = await import("./email");
   const res = await sendOne([{ name: r.name, email }], `Your ${r.school} sign-in code: ${C.spaced(r.code)}`,
-    `Hello ${first},\n\nYour ${r.school} teacher sign-in code is:\n\n${C.spaced(r.code)}\n\nType it on the sign-in page. It works once, for the next ${C.CODE_MINUTES} minutes.\n\nNever share this code: ${r.school} will never ask you for it.\n\nIf you didn’t ask for it, you can ignore this email.\n\n${r.school}`, { tag: "staff-sign-in-code" });
+    `Hello ${first},\n\nYour ${r.school} teacher sign-in code is:\n\n${C.spaced(r.code)}\n\n${how}\n\nNever share this code: ${r.school} will never ask you for it.\n\nIf you didn’t ask for it, you can ignore this email.\n\n${r.school}`, { tag: "staff-sign-in-code" });
   await withSchool((q) => q(`insert into audit_log (school_id, actor_user_id, action, entity, entity_id, detail) values (current_school(), null, 'staff_link_email', 'user', null, $1)`,
     [JSON.stringify({ email, admin: false, code: true, ok: res.ok, held: !!(res as { held?: boolean }).held, error: res.error ?? null })])).catch(() => null);
   return null;
 }
 /** The code typed on the staff sign-in page. */
-export async function redeemStaffCode(typed: string, keep: boolean): Promise<string | null> {
+export async function redeemStaffCode(typed: string, keep: boolean, typedEmail?: string): Promise<string | null> {
   const C = await import("./sign-in-code");
-  const email = await C.getPending("staff"), code = C.cleanCode(typed);
+  const te = (typedEmail ?? "").trim().toLowerCase();
+  // the address typed beside the code (a code the office sent), else the one this browser asked a code for
+  const email = (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(te) && te.length <= 200 ? te : null) ?? await C.getPending("staff"), code = C.cleanCode(typed);
   if (!email) return "Enter your email address first.";
   if (code.length !== 6) return "Type the 6-digit code from the email.";
   const { ip, ua } = await clientInfo();
