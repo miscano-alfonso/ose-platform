@@ -2528,3 +2528,17 @@ html:has(.adm[data-theme=dark]),html:has(.adm[data-theme=dark]) body{background:
 .adm .gl-opt.on{background:var(--pop);border-color:var(--pop);color:var(--pop-ink)}
 .adm .gl-opt-help{border-style:dashed}
 .adm .gl-datef{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.adm .gl-datef input{min-height:36px}
+
+/* 30 Dec (Alfonso): "spread the menu" (SideFill, per browser): the open section's items share the menu's height evenly,
+   text and icons sized from the window height and the number of items (15–24px) */
+@media (min-width:821px){
+  .adm .app.side-fill:not(.side-mini) .side .nav{flex:1 1 auto;display:flex;flex-direction:column;min-height:0}
+  .adm .app.side-fill:not(.side-mini) .side .nav>.ngrp:has(.ngrp-list),.adm .app.side-fill:not(.side-mini) .side .nav>.ngrp-st:first-child{flex:1 1 auto;display:flex;flex-direction:column}
+  .adm .app.side-fill:not(.side-mini) .side .nav .ngrp-list{flex:1 1 auto;display:flex;flex-direction:column;justify-content:space-evenly;gap:0}
+  .adm .app.side-fill:not(.side-mini) .side .nav .ngrp-list>a{font-size:clamp(15px,calc((100vh - 420px) / var(--nav-n,16) * .45),24px);padding-block:clamp(6px,calc((100vh - 420px) / var(--nav-n,16) * .14),14px)}
+  .adm .app.side-fill:not(.side-mini) .side .nav .ngrp-list>a svg,.adm .app.side-fill:not(.side-mini) .side .nav .ngrp-list>a .nav-badge{width:1.15em;height:1.15em}
+}
+.adm .side-fill-btn{position:static;left:auto;bottom:auto}
+.adm .side .sf-row .side-fill-btn[aria-pressed=true]{background:var(--rail-on,rgba(255,255,255,.18));border-color:var(--rail-on,rgba(255,255,255,.28));color:var(--rail-on-ink,#fff)}
+.adm .app.side-mini .side-fill-btn,.adm .app.side-closed .side-fill-btn{display:none!important}
+@media (max-width:820px){.adm .side-fill-btn{display:none}}

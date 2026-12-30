@@ -66,7 +66,7 @@ export function MenuNav({ id, label, groups, counts = {}, root, alias = {}, tabb
   const { section, pick: setSection, start } = useSection(groups, path, root);
   // 5 Dec (Alfonso): a class link is a circle in its subject's colour with the subject's first letter
   const icon = (x: ResolvedGroup["items"][number]) => x.colour ? <i className="nav-badge" aria-hidden="true" style={{ background: x.colour, color: inkFor(x.colour) }}>{x.label.trim().charAt(0).toUpperCase()}</i> : <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[x.icon] ?? ICONS.home} /></svg>;
-  const list = (g: ResolvedGroup) => <div className="ngrp-list">{g.items.filter((x) => !(tabbed && x.href === root)).map((x) => x.newTab
+  const list = (g: ResolvedGroup) => <div className="ngrp-list" style={{ ["--nav-n" as string]: g.items.filter((x) => !(tabbed && x.href === root)).length }}>{g.items.filter((x) => !(tabbed && x.href === root)).map((x) => x.newTab
     // 5 Dec: View the website opens in a new tab
     ? <a key={x.href} href={x.href} target="_blank" rel="noopener" onClick={() => setOpen(false)}>{icon(x)}<span>{x.label}</span><span className="sr-only"> (opens in a new tab)</span></a>
     : <Link key={x.href} href={x.href} aria-current={here(x.href) ? "page" : undefined} onClick={() => setOpen(false)} className={x.off ? "off" : undefined} title={x.off ? "Switched off for now" : undefined}>
