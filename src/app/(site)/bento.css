@@ -1450,12 +1450,6 @@ html[data-theme=dark] .bh-dash-shot .l{display:none}html[data-theme=dark] .bh-da
 /* 30 Dec (Alfonso): sign-in and form text the same size as the footer (17px); Page styles › Text › "Sign-in and form text" changes it */
 .bt .login{font-size:17px}
 .bt .login label,.bt .login .note{font-size:inherit}
-.bt .login .login-intro{margin:0}
 
-/* 30 Dec: My Account intro, one line per reader, their name in yellow (a yellow tag on light pages) */
-.bt .login:has(.login-intro){max-width:480px}
-.bt .login .login-intro{display:grid;gap:12px}
-.bt .login .login-intro p{margin:0}
-.bt .login .login-who{display:table;font-weight:700;margin-bottom:2px;background:var(--b-pop);color:#0d0f1c;padding:0 8px;border-radius:6px}
-@media (prefers-color-scheme:dark){html:not([data-theme=light]) .bt .login .login-who{background:none;color:var(--b-pop);padding:0}}
-html[data-theme=dark] .bt .login .login-who{background:none;color:var(--b-pop);padding:0}
+/* 30 Dec: My Account's email box says "Email" inside it (no label above) */
+.bt .login input::placeholder{color:var(--b-muted);opacity:1}
