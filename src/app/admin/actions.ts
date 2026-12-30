@@ -73,6 +73,32 @@ export async function staffLinkAction(f: FormData): Promise<void> {
   const err = await sendStaffLink(str(f, "email"), base);
   redirect(err ? `/admin/login?err=${encodeURIComponent(err)}` : "/admin/login?sent=1");
 }
+/** 30 Dec (Alfonso): teachers sign in with a 6-digit emailed code. */
+export async function staffCodeAction(f: FormData): Promise<void> {
+  const { sendStaffCode } = await import("@/lib/auth");
+  const h = await headers();
+  const host = h.get("x-forwarded-host") || h.get("host") || "dev.ohsoed.co.uk";
+  const base = (process.env.SITE_URL && host === new URL(process.env.SITE_URL).host ? process.env.SITE_URL : `${h.get("x-forwarded-proto") || "https"}://${host}`).replace(/\/$/, "");
+  const err = await sendStaffCode(str(f, "email"), base);
+  redirect(err ? `/admin/login?err=${encodeURIComponent(err)}` : "/admin/login?code=1");
+}
+export async function staffResendCodeAction(): Promise<void> {
+  const { getPending } = await import("@/lib/sign-in-code");
+  const email = await getPending("staff");
+  if (!email) redirect("/admin/login");
+  const fd = new FormData(); fd.set("email", email);
+  const { sendStaffCode } = await import("@/lib/auth");
+  const h = await headers();
+  const host = h.get("x-forwarded-host") || h.get("host") || "dev.ohsoed.co.uk";
+  const base = (process.env.SITE_URL && host === new URL(process.env.SITE_URL).host ? process.env.SITE_URL : `${h.get("x-forwarded-proto") || "https"}://${host}`).replace(/\/$/, "");
+  const err = await sendStaffCode(email, base);
+  redirect(err ? `/admin/login?code=1&err=${encodeURIComponent(err)}` : "/admin/login?code=1&again=1");
+}
+export async function staffRedeemCodeAction(f: FormData): Promise<void> {
+  const { redeemStaffCode } = await import("@/lib/auth");
+  const err = await redeemStaffCode(str(f, "code", 20), f.get("keep") === "1");
+  redirect(err ? `/admin/login?code=1&err=${encodeURIComponent(err)}` : "/admin");
+}
 /** 27 Nov: "Forgotten your password?": email a reset link (admins) or a sign-in link (teachers). */
 export async function passwordResetRequestAction(f: FormData): Promise<void> {
   const { sendPasswordReset } = await import("@/lib/auth");

@@ -4,7 +4,7 @@ import { threadFields } from "@/lib/chat-threads";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
-import { sendSignInLink, redeemSignInLink, actingParent, actingStudent, familySignOut, currentFamily } from "@/lib/family-auth";
+import { sendSignInLink, redeemSignInLink, sendSignInCode, redeemSignInCode, actingParent, actingStudent, familySignOut, currentFamily } from "@/lib/family-auth";
 import * as F from "@/lib/family";
 import { siteBase } from "@/lib/social";
 
@@ -38,6 +38,26 @@ export async function redeemLinkAction(f: FormData): Promise<void> {
   const { cartCodes } = await import("@/lib/cart");
   const jar = await cookies(), back = jar.get(NEXT_COOKIE)?.value; if (back) jar.delete(NEXT_COOKIE);
   redirect(kind === "parent" ? (back?.startsWith("/taster") ? ((await import("@/lib/taster-link")).safeTaster(back) ?? "/taster") : (await cartCodes()).length ? "/cart" : "/parent") : kind === "student" ? (back?.startsWith("/join/") || back?.startsWith("/student/quiz/") ? back : "/student") : "/account?expired=1");
+}
+// 30 Dec (Alfonso): sign in with a 6-digit emailed code instead of a link
+export async function sendCodeAction(f: FormData): Promise<void> {
+  const err = await sendSignInCode(str(f, "email", 200));
+  await rememberNext(str(f, "next", 300));
+  redirect(err ? `/account?err=${encodeURIComponent(err)}` : "/account?code=1");
+}
+export async function resendCodeAction(): Promise<void> {
+  const { getPending } = await import("@/lib/sign-in-code");
+  const email = await getPending("family");
+  if (!email) redirect("/account");
+  const err = await sendSignInCode(email);
+  redirect(err ? `/account?code=1&err=${encodeURIComponent(err)}` : "/account?code=1&again=1");
+}
+export async function redeemCodeAction(f: FormData): Promise<void> {
+  const r = await redeemSignInCode(str(f, "code", 20), f.get("keep") === "1");
+  if (r.error) redirect(`/account?code=1&err=${encodeURIComponent(r.error)}`);
+  const { cartCodes } = await import("@/lib/cart");
+  const jar = await cookies(), back = jar.get(NEXT_COOKIE)?.value; if (back) jar.delete(NEXT_COOKIE);
+  redirect(r.kind === "parent" ? (back?.startsWith("/taster") ? ((await import("@/lib/taster-link")).safeTaster(back) ?? "/taster") : (await cartCodes()).length ? "/cart" : "/parent") : (back?.startsWith("/join/") || back?.startsWith("/student/quiz/") ? back : "/student"));
 }
 export async function familySignOutAction(): Promise<void> {
   const f = await currentFamily();

@@ -112,6 +112,70 @@ export async function sendStaffLink(email: string, base: string): Promise<string
   return null;
 }
 
+/** 30 Dec (Alfonso): staff sign in → "Email me a sign-in code". A teacher gets a 6-digit code (once, 10 minutes); an admin
+ *  gets the usual note to use their password (with a link to set a new one); anyone else gets nothing. Same answer every time. */
+export async function sendStaffCode(email: string, base: string): Promise<string | null> {
+  const C = await import("./sign-in-code");
+  email = email.trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 200) return "Enter your email address.";
+  const role = (await withSchool((q) => q<{ role: string }>(`select role::text from users where lower(email::text) = $1 and role in ('school_admin', 'teacher') and disabled_at is null limit 1`, [email])))[0]?.role;
+  if (role && role !== "teacher") { const err = await sendStaffLink(email, base); if (!err) await C.setPending("staff", email); return err; }
+  const { ip } = await clientInfo();
+  const r = await withSchool(async (q) => {
+    const [n] = await q<{ e: number; i: number }>(`select count(*) filter (where email = $1)::int as e, count(*) filter (where ip = $2)::int as i
+      from staff_link_requests where created_at > now() - interval '15 minutes'`, [email, ip]);
+    if (n.e >= 5 || n.i >= 20) return "busy" as const;
+    await q(`insert into staff_link_requests (school_id, email, ip) values (current_school(), $1, $2)`, [email, ip]);
+    const u = (await q<{ id: string; name: string }>(`select id, name from users where lower(email::text) = $1 and role = 'teacher' and disabled_at is null limit 1`, [email]))[0];
+    if (!u) return null;
+    const id = globalThis.crypto.randomUUID(), code = C.newCode();
+    await q(`update sign_in_codes set used_at = now() where email = $1 and kind = 'staff' and used_at is null`, [email]);
+    await q(`insert into sign_in_codes (id, school_id, email, kind, user_id, code_hash, expires_at) values ($1, current_school(), $2, 'staff', $3, $4, now() + make_interval(mins => $5))`,
+      [id, email, u.id, C.hashCode(id, code), C.CODE_MINUTES]);
+    const school = (await q<{ name: string }>(`select name from schools where id = current_school()`))[0]?.name ?? "OH-SO ED";
+    return { name: u.name, school, code };
+  });
+  if (r === "busy") return "Too many tries. Please wait 15 minutes and try again.";
+  await C.setPending("staff", email);
+  if (!r) return null;
+  const first = (r.name || "").split(" ")[0] || "there";
+  const { sendOne } = await import("./email");
+  const res = await sendOne([{ name: r.name, email }], `Your ${r.school} sign-in code: ${C.spaced(r.code)}`,
+    `Hello ${first},\n\nYour ${r.school} teacher sign-in code is:\n\n${C.spaced(r.code)}\n\nType it on the sign-in page. It works once, for the next ${C.CODE_MINUTES} minutes.\n\nNever share this code: ${r.school} will never ask you for it.\n\nIf you didn’t ask for it, you can ignore this email.\n\n${r.school}`, { tag: "staff-sign-in-code" });
+  await withSchool((q) => q(`insert into audit_log (school_id, actor_user_id, action, entity, entity_id, detail) values (current_school(), null, 'staff_link_email', 'user', null, $1)`,
+    [JSON.stringify({ email, admin: false, code: true, ok: res.ok, held: !!(res as { held?: boolean }).held, error: res.error ?? null })])).catch(() => null);
+  return null;
+}
+/** The code typed on the staff sign-in page. */
+export async function redeemStaffCode(typed: string, keep: boolean): Promise<string | null> {
+  const C = await import("./sign-in-code");
+  const email = await C.getPending("staff"), code = C.cleanCode(typed);
+  if (!email) return "Enter your email address first.";
+  if (code.length !== 6) return "Type the 6-digit code from the email.";
+  const { ip, ua } = await clientInfo();
+  const r = await withSchool(async (q) => {
+    const c = (await q<{ id: string; code_hash: string; attempts: number; user_id: string }>(`select c.id, c.code_hash, c.attempts, c.user_id from sign_in_codes c join users u on u.id = c.user_id
+      where c.email = $1 and c.kind = 'staff' and c.used_at is null and c.expires_at > now() and u.role = 'teacher' and u.disabled_at is null order by c.created_at desc limit 1`, [email]))[0];
+    if (!c || c.attempts >= C.MAX_TRIES) return { error: "That code has expired. Send a new one below." };
+    if (!C.sameHash(c.code_hash, C.hashCode(c.id, code))) {
+      await q(`update sign_in_codes set attempts = attempts + 1, used_at = case when attempts + 1 >= $2 then now() else used_at end where id = $1`, [c.id, C.MAX_TRIES]);
+      const left = C.MAX_TRIES - c.attempts - 1;
+      return { error: left > 0 ? `That code isn’t right. ${left} ${left === 1 ? "try" : "tries"} left.` : "Too many wrong codes. Send a new one below." };
+    }
+    await q(`update sign_in_codes set used_at = now() where id = $1`, [c.id]);
+    const token = randomBytes(32).toString("base64url");
+    await q(`insert into staff_sessions (school_id, user_id, token_hash, expires_at, ip, user_agent)
+             values (current_school(), $1, $2, now() + make_interval(hours => $3), $4, $5)`, [c.user_id, sha256(token), keep ? TEACHER_SESSION_HOURS : 12, ip, ua]);
+    await q(`update users set last_sign_in_at = now() where id = $1`, [c.user_id]);
+    await q(`insert into audit_log (school_id, actor_user_id, action, entity, entity_id, detail) values (current_school(), $1, 'sign_in', 'user', $1, '{"by":"email code"}')`, [c.user_id]);
+    return { token };
+  });
+  if ("error" in r) return r.error ?? "That didn’t work.";
+  (await cookies()).set(await sessionCookie(), r.token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/admin", ...(keep ? { maxAge: TEACHER_SESSION_HOURS * 3600 } : {}) });
+  await C.clearPending("staff");
+  return null;
+}
+
 /** The button on the emailed link's page: signs the teacher in on this device. False when the link is used up or too old. */
 /** 27 Nov: the office makes a sign-in link for a teacher (to send another way, e.g. WhatsApp, when the email doesn't arrive).
  *  Works once, for 24 hours. Teachers only (admins sign in with their password). */

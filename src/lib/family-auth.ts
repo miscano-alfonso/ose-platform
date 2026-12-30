@@ -35,11 +35,67 @@ export async function sendSignInLink(email: string, base: string): Promise<strin
   return null;
 }
 
-async function startSession(parentId: string | null, studentId: string | null, viewer: string | null, hours: number) {
+async function startSession(parentId: string | null, studentId: string | null, viewer: string | null, hours: number, keep = true) {
   const token = randomBytes(32).toString("base64url");
   await withSchool((q) => q(`insert into family_sessions (school_id, parent_id, student_id, viewer_user_id, token_hash, expires_at) values (current_school(), $1, $2, $3, $4, now() + make_interval(hours => $5))`,
     [parentId, studentId, viewer, sha256(token), hours]));
-  (await cookies()).set(FAMILY_COOKIE, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: hours * 3600 });
+  // 30 Dec: "Keep me signed in" unticked: the sign-in ends when the browser closes (no maxAge), and within 12 hours at most
+  (await cookies()).set(FAMILY_COOKIE, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", ...(keep ? { maxAge: hours * 3600 } : {}) });
+}
+
+/** 30 Dec (Alfonso): email a 6-digit sign-in code if the address belongs to a parent or a student. Answers the same way
+ *  whether or not it does (no account fishing); the page then asks for the code. */
+export async function sendSignInCode(email: string): Promise<string | null> {
+  const C = await import("./sign-in-code");
+  email = email.trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 200) return "Enter your email address.";
+  const ip = ((await headers()).get("x-forwarded-for") || "").split(",")[0].trim() || null;
+  const r = await withSchool(async (q) => {
+    const [f] = await q<{ n: number; m: number }>(`select count(*) filter (where email = $1)::int as n, count(*) filter (where ip = $2)::int as m from sign_in_attempts where created_at > now() - interval '15 minutes'`, [email, ip]);
+    if (f.n >= 5 || f.m >= 20) return "busy";
+    await q(`insert into sign_in_attempts (school_id, email, ip, ok) values (current_school(), $1, $2, false)`, [email, ip]);
+    const p = (await q<{ id: string; first: string }>(`select id, first_name as first from parents where email = $1`, [email]))[0];
+    const s = p ? null : (await q<{ id: string; first: string }>(`select id, first_name as first from students where lower(email::text) = $1
+      and exists (select 1 from enrolments e where e.student_id = students.id and e.status = 'active')`, [email]))[0];
+    if (!p && !s) return null;
+    const id = globalThis.crypto.randomUUID(), code = C.newCode();
+    // a new code replaces any earlier one still waiting
+    await q(`update sign_in_codes set used_at = now() where email = $1 and kind = 'family' and used_at is null`, [email]);
+    await q(`insert into sign_in_codes (id, school_id, email, kind, parent_id, student_id, code_hash, expires_at) values ($1, current_school(), $2, 'family', $3, $4, $5, now() + make_interval(mins => $6))`,
+      [id, email, p?.id ?? null, s?.id ?? null, C.hashCode(id, code), C.CODE_MINUTES]);
+    const school = (await q<{ name: string }>(`select name from schools where id = current_school()`))[0]?.name ?? "OH-SO ED";
+    return { code, first: (p ?? s)!.first, school };
+  });
+  if (r === "busy") return "Too many tries. Please wait 15 minutes and try again.";
+  await C.setPending("family", email);
+  if (r) await sendOne([{ name: r.first, email }], `Your ${r.school} sign-in code: ${C.spaced(r.code)}`,
+    `Hello ${r.first},\n\nYour ${r.school} sign-in code is:\n\n${C.spaced(r.code)}\n\nType it on the sign-in page. It works once, for the next ${C.CODE_MINUTES} minutes.\n\nNever share this code: ${r.school} will never ask you for it.\n\nIf you didn’t ask for it, you can ignore this email.\n\n${r.school}`, { tag: "sign-in-code" });
+  return null;
+}
+
+/** The code typed on the sign-in page: start a session and say who signed in. */
+export async function redeemSignInCode(typed: string, keep: boolean): Promise<{ kind?: "parent" | "student"; error?: string }> {
+  const C = await import("./sign-in-code");
+  const email = await C.getPending("family"), code = C.cleanCode(typed);
+  if (!email) return { error: "Enter your email address first." };
+  if (code.length !== 6) return { error: "Type the 6-digit code from the email." };
+  const r = await withSchool(async (q) => {
+    const c = (await q<{ id: string; code_hash: string; attempts: number; parent_id: string | null; student_id: string | null }>(`select id, code_hash, attempts, parent_id, student_id from sign_in_codes
+      where email = $1 and kind = 'family' and used_at is null and expires_at > now() order by created_at desc limit 1`, [email]))[0];
+    if (!c || c.attempts >= C.MAX_TRIES) return { error: "That code has expired. Send a new one below." };
+    if (!C.sameHash(c.code_hash, C.hashCode(c.id, code))) {
+      await q(`update sign_in_codes set attempts = attempts + 1, used_at = case when attempts + 1 >= $2 then now() else used_at end where id = $1`, [c.id, C.MAX_TRIES]);
+      const left = C.MAX_TRIES - c.attempts - 1;
+      return { error: left > 0 ? `That code isn’t right. ${left} ${left === 1 ? "try" : "tries"} left.` : "Too many wrong codes. Send a new one below." };
+    }
+    await q(`update sign_in_codes set used_at = now() where id = $1`, [c.id]);
+    return { parent: c.parent_id, student: c.student_id };
+  });
+  if ("error" in r) return { error: r.error };
+  await startSession(r.parent, r.student, null, keep ? DAYS * 24 : 12, keep);
+  if (r.parent) await withSchool((q) => q(`update parents set email_verified_at = coalesce(email_verified_at, now()) where id = $1`, [r.parent]));
+  await C.clearPending("family");
+  return { kind: r.parent ? "parent" : "student" };
 }
 
 /** A parent who has just registered on the website: email a link to confirm the address. Pressing it signs them in (and marks the email
