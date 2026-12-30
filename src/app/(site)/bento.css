@@ -1447,3 +1447,7 @@ html[data-theme=dark] .bh-dash-shot .l{display:none}html[data-theme=dark] .bh-da
 .bt .login .keep{display:flex;gap:10px;align-items:center;font-weight:500}
 .bt .login .keep input{width:auto;min-width:0;margin:0;padding:0;accent-color:var(--b-accent,#e9f56a);width:18px;height:18px}
 .bt .login .lnk{background:none;border:0;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit}
+/* 30 Dec (Alfonso): sign-in and form text the same size as the footer (17px); Page styles › Text › "Sign-in and form text" changes it */
+.bt .login{font-size:17px}
+.bt .login label,.bt .login .note{font-size:inherit}
+.bt .login .login-intro{margin:0}

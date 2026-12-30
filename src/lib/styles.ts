@@ -66,6 +66,7 @@ export const STYLE_TOKENS: StyleToken[] = [
   { id: "ticker", group: "Text", label: "Yellow ticker", sel: ".ticker-track span", prop: "font-size", min: 12, max: 56, step: 1, unit: "px" },
   { id: "faq_q", group: "Text", label: "FAQ questions", sel: ".faq summary", prop: "font-size", min: 13, max: 30, step: 0.5, unit: "px" },
   { id: "footer", group: "Text", label: "Footer text", sel: ".s-foot", prop: "font-size", min: 11, max: 22, step: 0.5, unit: "px" },
+  { id: "forms", group: "Text", label: "Sign-in and form text", hint: "My Account and the sign-in boxes: the words, labels and notes around the boxes", sel: ".bt .login", prop: "font-size", min: 12, max: 24, step: 0.5, unit: "px" },
 
   { id: "nav", group: "Navigation & buttons", label: "Menu links", hint: "On phones and tablets: the text in the opened menu list", sel: ".s-nav .s-links, .s-nav .s-links a", prop: "font-size", min: 10, max: 28, step: 0.5, unit: "px", bp: 1080 },
   // 1 Dec (Alfonso asked for 1180px; at the menu size he set it wraps up to ~1230px, so it starts at 1240px), the menu links get smaller so they stay on one line

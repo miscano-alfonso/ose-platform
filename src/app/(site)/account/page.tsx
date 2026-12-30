@@ -18,7 +18,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
   const taster = safeTaster(sp.next);   // 21 Nov: back to the taster form, course already chosen
   if (f && !sp.out) redirect(f.kind === "parent" ? (sp.next === "cart" ? "/cart" : taster ?? "/parent") : "/student");
   return (<>
-    <section className="s-phead"><div className="wrap"><h1>My Account</h1><p>Parents: your children’s lessons, attendance, reports and payments. Students: your classes, chat and rewards.</p></div></section>
+    <section className="s-phead"><div className="wrap"><h1>My Account</h1></div></section>
     <section className="s-sec"><div className="wrap">
       {sp.code && pending ? <form className="login" action={redeemCodeAction}>
         <h2 style={{ marginTop: 0 }}>Check your email</h2>
@@ -36,6 +36,8 @@ export default async function Account({ searchParams }: { searchParams: Promise<
         {sp.err && <p className="note" role="alert">{sp.err}</p>}
         {join?.startsWith("/student/quiz/") ? <div className="note" style={{ marginBottom: 12 }}><b>Sign in to do your quiz.</b> Use your own email address (the Google account we have for you), not a parent’s. We’ll email you a code; once you’re signed in, you’ll go straight to the quiz.</div> : join && <div className="note" style={{ marginBottom: 12 }}><b>Sign in to join your lesson.</b> Use your own email address (the Google account we have for you), not a parent’s. We’ll email you a code; once you’re signed in, the Join button takes you straight in for 30 days. Staff: open lessons from your register.</div>}
         {sp.next && <input type="hidden" name="next" value={join ?? taster ?? sp.next.slice(0, 20)} />}
+        {/* 30 Dec (Alfonso): what the account is for, just above the email box (was under the page heading) */}
+        <p className="login-intro">Parents: your children’s lessons, attendance, reports and payments. Students: your classes, chat and rewards.</p>
         <label>Email<input type="email" name="email" autoComplete="email" required /></label>
         <button className="btn btn-brand" type="submit">Email me a sign-in code</button>
         <p className="note">Parents: use the email you booked with. Students: use your own Google account. New here? <Link href="/register">Register your family</Link>. Questions? <Link href="/contact">Contact us</Link>.</p>
