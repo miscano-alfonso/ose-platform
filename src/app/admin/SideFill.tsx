@@ -1,18 +1,41 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
-/** 30 Dec (Alfonso): "spread the menu": the side menu's items share out the menu's height evenly, and their text and
- *  icons grow or shrink to fit (bigger on a tall wide screen, smaller on a laptop). Remembered in this browser, as each
- *  screen is different. Computers only; not while the menu is collapsed to icons. */
+/** 2 Jan (Alfonso): no button any more. When the side menu's links are too long for the panel (it would have to scroll),
+ *  the menu fits itself automatically: the open section's links share the height evenly, each on one line, at the size
+ *  that fits (30 Dec "spread the menu" styles, class side-fill). When everything fits, the menu stays as Page styles set it.
+ *  Computers only; not while the menu is collapsed to icons. */
 export function SideFill() {
-  const [on, setOn] = useState(false);
-  useEffect(() => { try { setOn(localStorage.getItem("ose-side-fill") === "on"); } catch { /* private browsing */ } }, []);
   useEffect(() => {
-    document.querySelector(".adm .app")?.classList.toggle("side-fill", on);
-    try { localStorage.setItem("ose-side-fill", on ? "on" : "off"); } catch { /* */ }
-  }, [on]);
-  return <button type="button" className="side-toggle side-fill-btn" onClick={() => setOn(!on)} aria-pressed={on}
-    aria-label={on ? "Menu: back to normal spacing" : "Menu: spread to fill the height"} title={on ? "Menu: back to normal spacing" : "Menu: spread to fill the height"}>
-    <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {on ? <path d="M10 2.5v4M7.5 4.5L10 7l2.5-2.5M10 17.5v-4M7.5 15.5L10 13l2.5 2.5M5 10h10" /> : <path d="M10 2.5v15M7.5 5L10 2.5 12.5 5M7.5 15l2.5 2.5 2.5-2.5M5 10h10" />}</svg></button>;
+    const app = document.querySelector<HTMLElement>(".adm .app");
+    const side = app?.querySelector<HTMLElement>(".side");
+    if (!app || !side) return;
+    try { localStorage.removeItem("ose-side-fill"); } catch { /* private browsing */ }
+    const wide = window.matchMedia("(min-width:821px)");
+    let busy = false;
+    const fit = () => {
+      if (busy) return;
+      busy = true;
+      app.classList.remove("side-fill");
+      // measured without the fit styles, in the same frame, so nothing flickers
+      const tooLong = wide.matches && !app.classList.contains("side-mini") && side.scrollHeight > side.clientHeight + 1;
+      if (tooLong) app.classList.add("side-fill");
+      busy = false;
+    };
+    let frame = 0;
+    const soon = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(fit); };
+    fit();
+    const ro = new ResizeObserver(soon);
+    ro.observe(side);   // the panel follows the window's height and width
+    const nav = side.querySelector(".nav");
+    const mo = new MutationObserver((list) => {
+      // the menu's own class change (side-fill) isn't a reason to measure again; collapsing, or a new section, is
+      if (list.some((m) => m.type === "childList" || (m.type === "attributes" && m.target === app && (m.oldValue ?? "").replace(/\bside-fill\b/, "").trim().split(/\s+/).sort().join(" ") !== app.className.replace(/\bside-fill\b/, "").trim().split(/\s+/).sort().join(" ")))) soon();
+    });
+    mo.observe(app, { attributes: true, attributeFilter: ["class"], attributeOldValue: true });
+    if (nav) mo.observe(nav, { childList: true, subtree: true });
+    wide.addEventListener("change", soon);
+    return () => { ro.disconnect(); mo.disconnect(); wide.removeEventListener("change", soon); cancelAnimationFrame(frame); };
+  }, []);
+  return null;
 }
