@@ -2584,3 +2584,10 @@ html:has(.adm[data-theme=dark]),html:has(.adm[data-theme=dark]) body{background:
   .adm .we-pn small{display:none}
 }
 .adm .we-bar .abtn:disabled{opacity:.45;cursor:default}
+
+/* 2 Jan (Alfonso): the greeting never scrolls; the date line and "Next: …" each stay on one line */
+.adm .bb-body>.dx-hero:not(.has-clock){overflow:hidden;grid-template-columns:minmax(0,1fr) max-content}
+.adm .dx-hero .dx-hi .dx-date{white-space:nowrap;display:flex;align-items:center;gap:6px;padding-bottom:14px}
+.adm .dx-hero .dx-hi .dx-date .ntf-bellwrap{flex:none}
+.adm .dx-hero .dx-today small{white-space:nowrap}
+@media (max-width:760px){.adm .bb-body>.dx-hero:not(.has-clock){grid-template-columns:1fr}.adm .dx-hero .dx-hi .dx-date{white-space:normal;flex-wrap:wrap}}
