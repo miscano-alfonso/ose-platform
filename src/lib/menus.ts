@@ -30,6 +30,7 @@ export const ICONS: Record<string, string> = {
 
 const it = (label: string, href: string, icon: string): MenuItem => ({ label, href, icon });
 /** 5 Dec (Alfonso): the school's website as a menu item in every dashboard (opens in a new tab; can be hidden in Admin → Menus). */
+// 30 Dec (Alfonso): EdTech website and Sketch Studio open in a new tab too
 const SITE: MenuItem = { label: "View the website", href: "/", icon: "ext", newTab: true };
 /** The student's class links change with their enrolments, so the menu holds one placeholder that becomes one link per class. */
 export const CLASSES_TOKEN = "@classes";
@@ -42,7 +43,7 @@ export const CATALOGUE: Record<MenuArea, MenuItem[]> = {
     it("Tasters", "/admin/tasters", "att"), it("Waiting list & enquiries", "/admin/enquiries", "wait"), it("Messages", "/admin/messages", "chat"), it("Student chat", "/admin/student-chat", "chat"),
     it("Data protection", "/admin/privacy", "set"), it("Rewards", "/admin/rewards", "star"), it("Email", "/admin/email", "mail"), it("Automations", "/admin/automations", "auto"), it("Jobs", "/admin/jobs", "job"),
     it("Overview", "/admin/marketing", "mkt"), it("Moments", "/admin/moments", "cal"), it("Newsletter", "/admin/newsletter", "mail"), it("Subscribers", "/admin/subscribers", "fam"), it("Email stats", "/admin/email-stats", "rep"), it("Social", "/admin/social", "mkt"), it("Fill a class", "/admin/fill-classes", "mkt"),
-    it("Website", "/admin/website", "web"), it("Course pages", "/admin/website/courses", "web"), it("EdTech website", "/admin/cms", "web"), it("Home page symbols", "/admin/hero-symbols", "star"), it("Home Ed hub", "/admin/home-ed", "web"), it("Guides", "/admin/guides", "rep"), it("Resources", "/admin/resources", "rep"), it("Sketch Studio", "/studio", "star"), it("Page styles", "/admin/styles", "set"),
+    it("Website", "/admin/website", "web"), it("Course pages", "/admin/website/courses", "web"), { ...it("EdTech website", "/admin/cms", "web"), newTab: true }, it("Home page symbols", "/admin/hero-symbols", "star"), it("Home Ed hub", "/admin/home-ed", "web"), it("Guides", "/admin/guides", "rep"), it("Resources", "/admin/resources", "rep"), { ...it("Sketch Studio", "/studio", "star"), newTab: true }, it("Page styles", "/admin/styles", "set"),
     it("School settings", "/admin/school", "set"), it("Lesson slides", "/admin/lesson-slides", "set"), it("Staff & teachers", "/admin/teachers", "fam"), it("Account", "/admin/account", "set"),
     it("EdTech trials", "/admin/edtech", "set"), it("Solo dashboard", "/admin/solo-dashboard", "home"), it("Menus", "/admin/menus", "menu"), it("Timetable setup", "/admin/timetable-setup", "cal"), it("1:1 tutoring setup", "/admin/tutoring-setup", "fam"), it("Test mode", "/admin/test-mode", "set"), it("Countdown", "/admin/go-live", "cal"), it("Notifications", "/admin/notifications", "set"), it("Email", "/admin/email-settings", "mail"), it("Course labels", "/admin/course-labels", "set"), it("Subject colours", "/admin/subject-colours", "set"), SITE
   ],
