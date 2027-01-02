@@ -2585,9 +2585,16 @@ html:has(.adm[data-theme=dark]),html:has(.adm[data-theme=dark]) body{background:
 }
 .adm .we-bar .abtn:disabled{opacity:.45;cursor:default}
 
-/* 2 Jan (Alfonso): the greeting never scrolls; the date line and "Next: …" each stay on one line */
-.adm .bb-body>.dx-hero:not(.has-clock){overflow:hidden;grid-template-columns:minmax(0,1fr) max-content}
-.adm .dx-hero .dx-hi .dx-date{white-space:nowrap;display:flex;align-items:center;gap:6px;padding-bottom:14px}
-.adm .dx-hero .dx-hi .dx-date .ntf-bellwrap{flex:none}
-.adm .dx-hero .dx-today small{white-space:nowrap}
-@media (max-width:760px){.adm .bb-body>.dx-hero:not(.has-clock){grid-template-columns:1fr}.adm .dx-hero .dx-hi .dx-date{white-space:normal;flex-wrap:wrap}}
+/* 2 Jan (Alfonso): the greeting never scrolls and always has the same look, scaled to the module's width:
+   "Good morning," on one line with the name under it, the date line and "Next: …" each on one line.
+   Sizes are the usual ones at a 717px-wide greeting (13px date, 44px heading, 52px count), in container units. */
+.adm .bb-body:has(>.dx-hero:not(.has-clock)){container-type:inline-size}
+.adm .bb-body>.dx-hero:not(.has-clock){overflow:hidden;grid-template-columns:minmax(0,1fr) max-content;padding:4.75cqw;gap:3.3cqw}
+.adm .bb-body>.dx-hero:not(.has-clock) .dx-date{white-space:nowrap;display:flex;align-items:center;gap:.5em;padding-bottom:2cqw;font-size:max(10px,1.82cqw)}
+.adm .bb-body>.dx-hero:not(.has-clock) .dx-date .ntf-bellwrap{flex:none;margin-left:.6em}
+.adm .bb-body>.dx-hero:not(.has-clock) h1{font-size:max(22px,6.15cqw)}
+.adm .bb-body>.dx-hero:not(.has-clock) .dx-hello{display:block;white-space:nowrap}
+.adm .bb-body>.dx-hero:not(.has-clock) .dx-term{font-size:max(12px,2.25cqw)}
+.adm .bb-body>.dx-hero:not(.has-clock) .dx-big{font-size:max(34px,7.25cqw)}
+.adm .bb-body>.dx-hero:not(.has-clock) .dx-today{font-size:max(12px,2.25cqw)}
+.adm .bb-body>.dx-hero:not(.has-clock) .dx-today small{font-size:max(11px,1.95cqw);white-space:nowrap}
