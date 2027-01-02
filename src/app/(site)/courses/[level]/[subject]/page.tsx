@@ -37,10 +37,10 @@ export default async function CoursePage({ params }: { params: Promise<{ level: 
   return (<>
     <section className="s-phead"><div className="wrap cd-head">
       <div><div className="cd-title"><h1>{p.subject}</h1></div>
-        <div className="cd-hbtns"><Link href={`/courses?level=${encodeURIComponent(p.level)}`}>← Back to courses</Link>{taster && !g?.trial && <Link href={taster}>Book a taster</Link>}
+        <div className="cd-hrow"><div className="cd-hbtns"><Link href={`/courses?level=${encodeURIComponent(p.level)}`}>← Back to courses</Link>{taster && !g?.trial && <Link href={taster}>Book a taster</Link>}
           {g && (g.trial ? <Link className="cd-cart" href={tasterHref(p.level, p.subject)}>Book a free taster</Link> : g.shows_waitlist || !g.bookable ? <span aria-disabled="true" title="Booking opens in the next update">{g.shows_waitlist ? "Join waiting list" : "Full"}</span> : <AddToCart code={g.code} label={`${p.level} ${p.subject}`} className="cd-cart" />)}</div>
-        {/* 2 Jan (Alfonso): the label sits under the buttons, not over the title */}
-        {st && <span className={`sticky ${st.cls} cd-blabel`}>{st.text}</span>}</div>
+        {/* 2 Jan (Alfonso): the label sits just after the buttons, not over the title */}
+        {st && <span className={`sticky ${st.cls} cd-blabel`}>{st.text}</span>}</div></div>
     </div></section>
     {/* once the title panel scrolls up, a slim band with the title stays under the menu, the roundel sticking on its edge */}
     <div className="cd-sticky"><div className="cd-stitle"><b>{p.subject}</b>{st && <span className={`sticky ${st.cls}`}>{st.text}</span>}</div>
