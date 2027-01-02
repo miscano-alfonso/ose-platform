@@ -64,7 +64,8 @@ export async function CourseCard({ c, mark = "OH–SO" }: { c: Course; mark?: st
       </div>
       <div className="cc-head"><div className="lvl">{c.level}</div><h3>{c.subject}</h3></div>
       <ul className="facts">
-        <li>{c.course_years} year Course</li>
+        {/* 2 Jan: the label sits at the end of the first line */}
+        <li className="cc-first"><span>{c.course_years} year Course</span>{stickerOf(c) && <span className={`sticky cc-stick ${stickerOf(c)!.cls}`}>{stickerOf(c)!.text}</span>}</li>
         <li>{lessons}</li>
       </ul>
       {c.is_full
@@ -84,7 +85,6 @@ export async function CourseCard({ c, mark = "OH–SO" }: { c: Course; mark?: st
             : <AddToCart code={c.code} label={`${c.level} ${c.subject}`} icon />}
         </div>
       </div>
-      {stickerOf(c) && <span className={`sticky cc-stick ${stickerOf(c)!.cls}`}>{stickerOf(c)!.text}</span>}
     </article>
   );
 }
