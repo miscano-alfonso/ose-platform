@@ -1474,5 +1474,6 @@ html[data-theme=dark] .bh-dash-shot .l{display:none}html[data-theme=dark] .bh-da
 .course .cc-ico.off{opacity:.45;cursor:default}
 .course .cc-ico.off:hover{background:transparent;border-color:var(--b-ink,#0f1747);color:var(--b-ink,#0f1747)}
 .course .cc-ico[aria-busy=true]{opacity:.6}
-.course .cc-first{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px}
-.course .cc-first>.sticky.cc-stick{position:static;transform:rotate(-3deg);font-size:11px;padding:4px 10px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.3);margin-right:-4px;line-height:1.3}
+.course .cc-first{display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:6px}
+.course .cc-first>span:first-child{white-space:nowrap}
+.course .cc-first>.sticky.cc-stick{position:static;transform:rotate(-3deg);font-size:10.5px;padding:4px 9px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.3);margin-right:-14px;line-height:1.3;flex:none}
