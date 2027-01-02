@@ -1456,3 +1456,23 @@ html[data-theme=dark] .bh-dash-shot .l{display:none}html[data-theme=dark] .bh-da
 /* 30 Dec: the sign-in box sits in the middle of the space between the heading and the footer */
 .bt main:has(>.acct-sec){display:flex;flex-direction:column}
 .bt .acct-sec,.bt .s-phead+.s-sec.acct-sec{flex:1 0 auto;display:grid;align-content:center;padding:56px 0}
+
+/* 2 Jan (Alfonso, "Course card" design): roundel on top; level, title and details above the bottom row;
+   price + round menu/cart icons along the bottom; the label sticks out of the bottom-right corner */
+.bt .cgrid>.course,.cgrid>.course{overflow:visible;padding:22px;gap:14px;position:relative}
+.course:has(> .sticky){padding-top:22px}
+.course .top{justify-content:flex-end}
+.course .cc-head{margin-top:auto;padding-top:4px}
+.course .cc-head h3{margin:7px 0 0;line-height:1.2}
+.bt .course .price{margin:0;line-height:1}
+.course .cc-foot{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin-top:12px}
+.course .cc-icons{display:flex;gap:6px;flex:none}
+.course .cc-ico{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--b-ink,#0f1747);color:var(--b-ink,#0f1747);background:transparent;display:grid;place-items:center;padding:0;cursor:pointer;text-decoration:none;flex:none;transition:background-color .15s,color .15s,border-color .15s}
+.course .cc-ico:hover,.course .cc-ico:focus-visible{background:#68bbe4;border-color:#68bbe4;color:#050f2d}
+.course .cc-ico:focus-visible{outline:2px solid var(--b-pop,#e9f56a);outline-offset:2px}
+.course .cc-ico.in-cart{background:#68bbe4;border-color:#68bbe4;color:#050f2d}
+.course .cc-ico.off{opacity:.45;cursor:default}
+.course .cc-ico.off:hover{background:transparent;border-color:var(--b-ink,#0f1747);color:var(--b-ink,#0f1747)}
+.course .cc-ico[aria-busy=true]{opacity:.6}
+.course>.sticky.cc-stick{position:absolute;top:auto;left:auto;right:-12px;bottom:-13px;z-index:2;transform:rotate(-4deg);font-size:11px;padding:5px 11px;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.35);pointer-events:none}
+.bt .cgrid{row-gap:30px}

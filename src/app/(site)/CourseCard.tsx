@@ -44,19 +44,25 @@ export function Roundel({ subject, className, size }: { subject: string; classNa
 /** (23 Nov) The subject's own colour, set in Settings → Subject colours (the brand sheet's), else its roundel's. */
 export const subjectColour = (subject: string, colour: string) => colour || (FACE.find(([re]) => re.test(subject))?.[1] ?? "#8494c2");
 
+const IcoMenu = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>;
+export const IcoCart = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 4h2.2l2.3 11h10.4l2-7.5H6.4" /><circle cx="9.5" cy="19.5" r="1.4" /><circle cx="17" cy="19.5" r="1.4" /></svg>;
+const IcoTaster = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg>;
+
 export async function CourseCard({ c, mark = "OH–SO" }: { c: Course; mark?: string }) {
   const ct = await cardTexts();   // 4 Dec: wording set in Settings → Course labels
   const lessons = `${c.lessons_per_week} lesson${c.lessons_per_week > 1 ? "s" : ""} per week`;
   return (
     <article className={`course${c.is_full ? " is-full" : ""}`} style={{ ["--c" as string]: mark === "OH–SO" ? subjectColour(c.subject, c.colour) : c.colour }}>
+      {/* 2 Jan (Alfonso, "Course card" design): roundel on top; level and title under it, just above the details;
+          price with the menu (course page) and cart icons along the bottom; the label sticks out of the bottom corner */}
       <div className="top">
-        <div><div className="lvl">{c.level}</div><h3>{c.subject}</h3></div>
         <div className="roundel" style={{ ["--c" as string]: c.colour }} aria-hidden="true">
           <span>{mark}<br />{c.subject.split(" ")[0]}</span>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {mark === "OH–SO" && <img src={roundelSrc(c.subject)} alt="" width={86} height={86} />}
         </div>
       </div>
+      <div className="cc-head"><div className="lvl">{c.level}</div><h3>{c.subject}</h3></div>
       <ul className="facts">
         <li>{c.course_years} year Course</li>
         <li>{lessons}</li>
@@ -69,15 +75,16 @@ export async function CourseCard({ c, mark = "OH–SO" }: { c: Course; mark?: st
             <p className="when wl">{c.slots?.length ? ct.wl_times : ct.wl_no_times}</p></>
         : c.slots?.length ? <ul className="slots">{c.slots.map((s, i) => <li key={i}>{DAYS[s.d]} – {s.t}</li>)}</ul> : null}
       {c.is_next && <p className="starts">Starts {monthYear(c.year_start)}</p>}
-      <p className="price">{money(c.course_total_pence)}</p>
-      <div className="cbtns">
-        {stickerOf(c) && <span className={`sticky ${stickerOf(c)!.cls}`}>{stickerOf(c)!.text}</span>}
-        <Link className="btn sm btn-line cread" href={`/courses/${c.page_slug}`}>Read more</Link>
-        {c.trial ? <Link className="btn sm btn-line" href={`/taster?level=${encodeURIComponent(c.level)}&subject=${encodeURIComponent(c.subject)}`}>Book a free taster</Link>
-          : c.shows_waitlist || !c.bookable || mark !== "OH–SO" ? <span className="btn sm btn-line" aria-disabled="true" title="Booking opens in the next update">
-          {c.shows_waitlist ? "Join waiting list" : c.is_full ? "Full" : "Add to cart"}
-        </span> : <AddToCart code={c.code} label={`${c.level} ${c.subject}`} />}
+      <div className="cc-foot">
+        <p className="price">{money(c.course_total_pence)}</p>
+        <div className="cc-icons">
+          <Link className="cc-ico" href={`/courses/${c.page_slug}`} aria-label={`${c.level} ${c.subject}: course details`} title="Course details"><IcoMenu /></Link>
+          {c.trial ? <Link className="cc-ico" href={`/taster?level=${encodeURIComponent(c.level)}&subject=${encodeURIComponent(c.subject)}`} aria-label="Book a free taster" title="Book a free taster"><IcoTaster /></Link>
+            : c.shows_waitlist || !c.bookable || mark !== "OH–SO" ? <span className="cc-ico off" role="img" aria-label={c.shows_waitlist ? "Join the waiting list on the course page" : c.is_full ? "Full" : "Booking opens soon"} title={c.shows_waitlist ? "Join the waiting list on the course page" : c.is_full ? "Full" : "Booking opens soon"}><IcoCart /></span>
+            : <AddToCart code={c.code} label={`${c.level} ${c.subject}`} icon />}
+        </div>
       </div>
+      {stickerOf(c) && <span className={`sticky cc-stick ${stickerOf(c)!.cls}`}>{stickerOf(c)!.text}</span>}
     </article>
   );
 }
