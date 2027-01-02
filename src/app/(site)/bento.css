@@ -1483,3 +1483,7 @@ html[data-theme=dark] .bh-dash-shot .l{display:none}html[data-theme=dark] .bh-da
 .bt .s-phead .cd-hrow>.cd-hbtns{margin-top:0}
 .bt .s-phead .sticky.cd-blabel{position:static;display:inline-block;margin:0;transform:translateY(-10px) rotate(-4deg);font-size:15px;padding:7px 15px;white-space:nowrap;top:auto;right:auto}
 @media (max-width:600px){.bt .s-phead .sticky.cd-blabel{font-size:12.5px;padding:5px 11px;transform:rotate(-3deg)}}
+/* the band that stays on scroll: the label in the same place, just after the buttons */
+.bt .cd-sticky .cd-hrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.bt .cd-sticky .sticky.cd-blabel{position:static;display:inline-block;margin:0;transform:translateY(-6px) rotate(-4deg);font-size:13.5px;padding:5px 12px;white-space:nowrap;top:auto;right:auto;color:#050f2d;flex:none}
+@media (max-width:600px){.bt .cd-sticky .sticky.cd-blabel{font-size:11px;padding:3px 9px;transform:rotate(-3deg)}}
